@@ -19,13 +19,41 @@ class HW20_HueEventReceiver extends IPSModule
         parent::Destroy();
     }
 
+
     public function ApplyChanges()
     {
         //Never delete this line!
         parent::ApplyChanges();
-
-        // Noch kein Verbindungsaufbau.
+    
+        $bridgeKey = $this->ReadPropertyString('BridgeKey');
+        $receiverEnabled = $this->ReadPropertyBoolean('ReceiverEnabled');
+    
+        $this->SendDebug(
+            'HW20 Hue Event Receiver',
+            'ApplyChanges ausgeführt',
+            0
+        );
+    
+        $this->SendDebug(
+            'BridgeKey',
+            $bridgeKey,
+            0
+        );
+    
+        $this->SendDebug(
+            'ReceiverEnabled',
+            $receiverEnabled ? 'TRUE' : 'FALSE',
+            0
+        );
+    
+        $this->SendDebug(
+            'SSE-Verbindung',
+            'Noch kein Verbindungsaufbau',
+            0
+        );
     }
+
+
 
     private function LoadHW20Definitions(): bool
     {
