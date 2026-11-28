@@ -1,23 +1,84 @@
+
 <?php
 
 declare(strict_types=1);
-	class HW20_HueEventReceiver extends IPSModule
-	{
-		public function Create()
-		{
-			//Never delete this line!
-			parent::Create();
-		}
 
-		public function Destroy()
-		{
-			//Never delete this line!
-			parent::Destroy();
-		}
+class HW20_HueEventReceiver extends IPSModule
+{
+    public function Create()
+    {
+        //Never delete this line!
+        parent::Create();
 
-		public function ApplyChanges()
-		{
-			//Never delete this line!
-			parent::ApplyChanges();
-		}
-	}
+        $this->RegisterPropertyString('BridgeKey', 'PENTHAUS');
+        $this->RegisterPropertyBoolean('ReceiverEnabled', false);
+    }
+
+    public function Destroy()
+    {
+        //Never delete this line!
+        parent::Destroy();
+    }
+
+    public function ApplyChanges()
+    {
+        //Never delete this line!
+        parent::ApplyChanges();
+
+        // Noch kein Verbindungsaufbau.
+    }
+
+    private function LoadHW20Definitions(): bool
+    {
+        if (defined('HW20_HUE_BRIDGES')) {
+            return true;
+        }
+
+        $categoryID = 32396;
+        $scriptID = @IPS_GetObjectIDByIdent(
+            'HW20_Definitions',
+            $categoryID
+        );
+
+        if ($scriptID === false) {
+            return false;
+        }
+
+        $scriptFile = IPS_GetScriptFile($scriptID);
+
+        if (!is_string($scriptFile) || $scriptFile === '') {
+            return false;
+        }
+
+        include_once $scriptFile;
+
+        return defined('HW20_HUE_BRIDGES');
+    }
+
+    public function GetConfigurationForm()
+    {
+        $form = json_decode(
+            file_get_contents(__DIR__ . '/form.json'),
+            true
+        );
+
+        if (!is_array($form)) {
+            return '{}';
+        }
+
+        $options = [];
+
+        if ($this->LoadHW20Definitions()) {
+            foreach (HW20_HUE_BRIDGES as $key => $bridge) {
+                $options[] = [
+                    'label' => $bridge['name'] ?? $key,
+                    'value' => $key
+                ];
+            }
+        }
+
+        $form['elements'][0]['options'] = $options;
+
+        return json_encode($form);
+    }
+}
