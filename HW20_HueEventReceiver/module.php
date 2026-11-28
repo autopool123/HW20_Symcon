@@ -54,11 +54,19 @@ class HW20_HueEventReceiver extends IPSModule
     }
 
 
-
+    /**
+     * Prüft, ob die zentralen HW20-Definitionen verfügbar sind.
+     *
+     * Sucht das Definitionsskript anhand seines Idents,
+     * bindet es ein und prüft anschließend die benötigten Konstanten.
+     *
+     * @return bool TRUE bei erfolgreicher Bereitstellung,
+     *              andernfalls FALSE.
+     */
     private function LoadHW20Definitions(): bool
     {
         if (defined('HW20_HUE_BRIDGES')) {
-            return true;
+            return true;//falls bereits vorhanden sofort raus
         }
 
         $categoryID = 32396;
