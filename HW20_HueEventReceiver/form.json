@@ -1,5 +1,22 @@
+
 {
-    "elements": [],
+    "elements": [
+        {
+            "type": "Select",
+            "name": "BridgeKey",
+            "caption": "Hue Bridge",
+            "options": []
+        },
+        {
+            "type": "CheckBox",
+            "name": "ReceiverEnabled",
+            "caption": "Event-Empfang freigeben"
+        },
+        {
+            "type": "Label",
+            "caption": "Diagnosebetrieb: Noch kein Verbindungsaufbau und keine Änderungen an HueData."
+        }
+    ],
     "actions": [],
     "status": []
 }
