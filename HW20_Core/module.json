@@ -1,0 +1,12 @@
+{
+    "id": "{9B403F7F-29CA-4EF8-263E-DD8F896F56E8}",
+    "name": "HW20_Core",
+    "type": 3,
+    "vendor": "WFE",
+    "aliases": [],
+    "parentRequirements": [],
+    "childRequirements": [],
+    "implemented": [],
+    "prefix": "HWCORE",
+    "url": "https://github.com/autopool123/HW20_Symcon"
+}
