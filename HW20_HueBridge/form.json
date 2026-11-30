@@ -1,0 +1,21 @@
+{
+    "elements": [
+        {
+            "type": "Select",
+            "name": "BridgeKey",
+            "caption": "Hue Bridge",
+            "options": []
+        },
+        {
+            "type": "CheckBox",
+            "name": "BridgeEnabled",
+            "caption": "Hue Bridge aktivieren"
+        },
+        {
+            "type": "Label",
+            "caption": "Verwaltet die Kommunikation mit der Hue Bridge einschließlich Event-Empfang."
+        }
+    ],
+    "actions": [],
+    "status": []
+}
