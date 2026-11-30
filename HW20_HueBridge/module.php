@@ -1,4 +1,3 @@
-
 <?php
 /**
  * HW20_HueBridge----HW20_HueBridge----HW20_HueBridge----HW20_HueBridge----HW20_HueBridge----
