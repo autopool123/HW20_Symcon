@@ -11,6 +11,7 @@ class HW20_HueEventReceiver extends IPSModule
 
         $this->RegisterPropertyString('BridgeKey', 'PENTHAUS');
         $this->RegisterPropertyBoolean('ReceiverEnabled', false);
+        $this->RegisterPropertyInteger('CoreInstanceID', 0);
     }
 
     public function Destroy()
