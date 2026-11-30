@@ -66,11 +66,7 @@ class HW20_HueBridge extends IPSModule
             return;
         }
 
-        $this->SendDebug(
-            'ApplyChanges',
-            'Hue Bridge aktiviert. Verbindungsaufbau noch nicht implementiert.',
-            0
-        );
+
     }
 
     private function LoadHW20Definitions(): bool
@@ -107,14 +103,15 @@ class HW20_HueBridge extends IPSModule
      * Empfängt und dekodiert SSE-Ereignisse der Hue Bridge.
      */
 
+
     public function ReceiveData($JSONString)
     {
+        // Keine Events verarbeiten, wenn die Bridge deaktiviert ist
         if (!$this->ReadPropertyBoolean('BridgeEnabled')) {
             return;
         }
 
-    // Ab hier bisherige Verarbeitung
-        // 1. Äußere Symcon-Nachricht dekodieren
+        // Äußere Symcon-Nachricht dekodieren
         $message = json_decode($JSONString, true);
 
         if (json_last_error() !== JSON_ERROR_NONE) {
@@ -126,7 +123,7 @@ class HW20_HueBridge extends IPSModule
             return;
         }
 
-        // 2. Data muss ein JSON-String sein
+        // Data muss ein JSON-String sein
         if (!isset($message['Data']) || !is_string($message['Data'])) {
             $this->SendDebug(
                 'ReceiveData',
@@ -136,7 +133,7 @@ class HW20_HueBridge extends IPSModule
             return;
         }
 
-        // 3. Inhalt von Data nochmals dekodieren
+        // Inhalt von Data nochmals dekodieren
         $events = json_decode($message['Data'], true);
 
         if (json_last_error() !== JSON_ERROR_NONE) {
@@ -152,9 +149,8 @@ class HW20_HueBridge extends IPSModule
             return;
         }
 
-        // 4. Einzelne SSE-Ereignisse verarbeiten
+        // Einzelne SSE-Ereignisse verarbeiten
         foreach ($events as $event) {
-
             if (!is_array($event)) {
                 continue;
             }
@@ -167,11 +163,40 @@ class HW20_HueBridge extends IPSModule
             }
 
             foreach ($resources as $resource) {
-
                 if (!is_array($resource)) {
                     continue;
                 }
 
+                // Ressourcentyp ermitteln
+                $resourceType = (string)($resource['type'] ?? '');
+
+                // Passendes Symcon-Objekt suchen
+                $target = $this->FindHueSymconObject(
+                    $resourceType,
+                    $resource
+                );
+
+                if ($target !== null) {
+
+                    $this->SendDebug(
+                        'Hue Event Zuordnung',
+                        'Typ: ' . $target['resource_type'] .
+                        "\nResourceID: " . $target['resource_id'] .
+                        "\nSymcon-ID: " . $target['symcon_id'] .
+                        "\nName: " . $target['name'],
+                        0
+                    );
+
+                } else {
+
+                    $this->SendDebug(
+                        'Hue Event Zuordnung',
+                        'Kein Ziel gefunden für Typ: ' . $resourceType,
+                        0
+                    );
+                }
+
+                // Vollständiges Ressourcen-Event weiterhin protokollieren
                 $this->SendDebug(
                     'Hue Resource Event',
                     'CreationTime: ' . $creationTime .
@@ -182,7 +207,103 @@ class HW20_HueBridge extends IPSModule
         }
     }
 
+    private function FindHueSymconObject(
+        string $ResourceType,
+        array $Resource
+    ): ?array {
 
+        $ParentID = 35328; // PENTHAUS
+
+        $BridgeKey = strtoupper(
+            $this->ReadPropertyString('BridgeKey')
+        );
+
+        $ResourceID = '';
+
+        if ($ResourceType === 'light') {
+            $ResourceID = (string)($Resource['id'] ?? '');
+        } elseif ($ResourceType === 'grouped_light') {
+            $ResourceID = (string)(
+                $Resource['owner']['rid'] ?? ''
+            );
+
+            $ResourceType = strtolower(
+                (string)($Resource['owner']['rtype'] ?? '')
+            );
+        } else {
+            return null;
+        }
+
+        if ($ResourceID === '') {
+            return null;
+        }
+
+        foreach (IPS_GetChildrenIDs($ParentID) as $ChildID) {
+
+            if (
+                IPS_GetObject($ChildID)['ObjectType']
+                !== OBJECTTYPE_CATEGORY
+            ) {
+                continue;
+            }
+
+            $HueDataID = @IPS_GetObjectIDByIdent(
+                'HueData',
+                $ChildID
+            );
+
+            if ($HueDataID === false) {
+                continue;
+            }
+
+            $HueData = json_decode(
+                GetValueString($HueDataID),
+                true
+            );
+
+            if (!is_array($HueData)) {
+                continue;
+            }
+
+            if (
+                strtoupper((string)($HueData['bridge'] ?? ''))
+                !== $BridgeKey
+            ) {
+                continue;
+            }
+
+            if ($ResourceType === 'light') {
+
+                $Match = (
+                    (string)($HueData['light_rid'] ?? '')
+                    === $ResourceID
+                );
+
+            } else {
+
+                $Match = (
+                    strtolower((string)($HueData['resource_type'] ?? ''))
+                    === $ResourceType
+                    &&
+                    (string)($HueData['resource_id'] ?? '')
+                    === $ResourceID
+                );
+            }
+
+            if ($Match) {
+                return [
+                    'symcon_id' => (int)(
+                        $HueData['symcon_id'] ?? $ChildID
+                    ),
+                    'name' => $HueData['name'] ?? IPS_GetName($ChildID),
+                    'resource_id' => $ResourceID,
+                    'resource_type' => $ResourceType
+                ];
+            }
+        }
+
+        return null;
+    }
 
 
 
