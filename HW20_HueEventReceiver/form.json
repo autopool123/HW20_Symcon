@@ -1,12 +1,10 @@
 {
     "elements": [
         {
-            "type": "SelectInstance",
+            "type": "SelectModule",
             "name": "CoreInstanceID",
             "caption": "HW20 Core",
-            "validModules": [
-                "{9B403F7F-29CA-4EF8-263E-DD8F896F56E8}"
-            ]
+            "moduleID": "{9B403F7F-29CA-4EF8-263E-DD8F896F56E8}"
         },
         {
             "type": "Select",
