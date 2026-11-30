@@ -1,4 +1,4 @@
-# HW20_HueEventReceiver
+# HW20_HueBridge
 Beschreibung des Moduls.
 
 ### Inhaltsverzeichnis
