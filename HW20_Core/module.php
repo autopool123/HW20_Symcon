@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * HW20 Core
+ * HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core
  *
  * Zentrale Basiskomponente des HW20-Frameworks.
  *
@@ -302,4 +302,29 @@ class HW20_Core extends IPSModule
             'PENTHAUS'
         ];
     }
+
+	/**
+	 * Prüft eine HW20_Core-Instanz auf Gültigkeit und Betriebsbereitschaft.
+	 *
+	 * @param int $instanceID Zu prüfende Instanz-ID
+	 * @return bool TRUE bei gültiger und aktiver Core-Instanz
+	 */
+	public function ValidateCoreInstance(int $instanceID): bool
+	{
+		if ($instanceID <= 0) {
+			return false;
+		}
+
+		try {
+			$instance = IPS_GetInstance($instanceID);
+
+			return
+				$instance['ModuleInfo']['ModuleID'] ===
+					'{9B403F7F-29CA-4EF8-263E-DD8F896F56E8}' &&
+				$instance['InstanceStatus'] === 102;
+
+		} catch (Throwable $e) {
+			return false;
+		}
+	}
 }
