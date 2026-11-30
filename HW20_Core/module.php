@@ -173,7 +173,7 @@ class HW20_Core extends IPSModule
      * @param string $Ident Aktionskennung
      * @param mixed $Value Übergebener Wert
      */
-    public function RequestAction(string $Ident, mixed $Value): void
+    public function RequestAction($Ident, $Value)
     {
         switch ($Ident) {
             case 'TestHueEnvironment':
