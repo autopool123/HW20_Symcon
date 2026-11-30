@@ -1,5 +1,16 @@
 <?php
 
+/**
+ * HW20_HueEventReceiver-----HW20_HueEventReceiver-----HW20_HueEventReceiver-----HW20_HueEventReceiver-----HW20_HueEventReceiver-----HW20_HueEventReceiver-----HW20_HueEventReceiver-----
+ *
+ * Ueberwacht Aenderungstelegramme der Hue Bridges
+ *
+ *
+ *
+ * @version 1.0
+ */
+
+
 declare(strict_types=1);
 
 class HW20_HueEventReceiver extends IPSModule
@@ -21,38 +32,82 @@ class HW20_HueEventReceiver extends IPSModule
     }
 
 
+
     public function ApplyChanges()
     {
         //Never delete this line!
         parent::ApplyChanges();
-    
+
+        // Core-Instanz prüfen
+        $coreInstanceID = $this->ReadPropertyInteger('CoreInstanceID');
+
+        if ($coreInstanceID <= 0) {
+            $this->SendDebug(
+                'HW20 Core',
+                'FEHLER: Keine Core-Instanz ausgewählt',
+                0
+            );
+            return;
+        }
+
+        try {
+            $coreInstance = IPS_GetInstance($coreInstanceID);
+
+            $validCore =
+                $coreInstance['ModuleInfo']['ModuleID'] ===
+                    '{9B403F7F-29CA-4EF8-263E-DD8F896F56E8}' &&
+                $coreInstance['InstanceStatus'] === 102;
+
+        } catch (Throwable $e) {
+            $validCore = false;
+
+            $this->SendDebug(
+                'HW20 Core',
+                'Prüfung fehlgeschlagen: ' . $e->getMessage(),
+                0
+            );
+        }
+
+        if (!$validCore) {
+            $this->SendDebug(
+                'HW20 Core',
+                'FEHLER: Core-Instanz ungültig oder nicht aktiv',
+                0
+            );
+            return;
+        }
+
+        $this->SendDebug(
+            'HW20 Core',
+            'Core-Instanz ' . $coreInstanceID . ' erfolgreich validiert',
+            0
+        );
+
+        // Bestehende Konfiguration
         $bridgeKey = $this->ReadPropertyString('BridgeKey');
         $receiverEnabled = $this->ReadPropertyBoolean('ReceiverEnabled');
-    
+
         $this->SendDebug(
             'HW20 Hue Event Receiver',
             'ApplyChanges ausgeführt',
             0
         );
-    
-        $this->SendDebug(
-            'BridgeKey',
-            $bridgeKey,
-            0
-        );
-    
+
+        $this->SendDebug('BridgeKey', $bridgeKey, 0);
+
         $this->SendDebug(
             'ReceiverEnabled',
             $receiverEnabled ? 'TRUE' : 'FALSE',
             0
         );
-    
+
         $this->SendDebug(
             'SSE-Verbindung',
             'Noch kein Verbindungsaufbau',
             0
         );
     }
+
 
 
     /**
