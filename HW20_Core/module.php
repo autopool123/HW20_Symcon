@@ -173,6 +173,7 @@ class HW20_Core extends IPSModule
      * @param string $Ident Aktionskennung
      * @param mixed $Value Übergebener Wert
      */
+
     public function RequestAction($Ident, $Value)
     {
         switch ($Ident) {
@@ -184,23 +185,65 @@ class HW20_Core extends IPSModule
                     0
                 );
 
-                if ($this->LoadSecrets()) {
+                if (!$this->LoadSecrets()) {
                     $this->SendDebug(
                         'HW20_Core',
-                        'Hue Environment erfolgreich geladen',
+                        'FEHLER: Hue Secrets konnten nicht geladen werden',
                         0
                     );
-
-                    $this->SetStatus(102);
-                } else {
-                    $this->SendDebug(
-                        'HW20_Core',
-                        'Hue Environment konnte nicht geladen werden',
-                        0
-                    );
-
-                    $this->SetStatus(201);
+                    return;
                 }
+
+                $this->SendDebug(
+                    'HW20_Core',
+                    'Hue Secrets erfolgreich geladen',
+                    0
+                );
+
+                // Beide Bridge-Konfigurationen prüfen.
+                foreach (['SPA', 'PENTHAUS'] as $bridgeKey) {
+
+                    $config = $this->GetBridgeConfig($bridgeKey);
+
+                    if ($config === null) {
+                        $this->SendDebug(
+                            'HW20_Core',
+                            'FEHLER: Bridge ' . $bridgeKey .
+                            ' konnte nicht geladen werden',
+                            0
+                        );
+                        continue;
+                    }
+
+                    // Pflichtangaben prüfen, Zugangsdaten nicht ausgeben.
+                    $valid =
+                        !empty($config['name']) &&
+                        !empty($config['ip']) &&
+                        !empty($config['api_user']);
+
+                    if ($valid) {
+                        $this->SendDebug(
+                            'HW20_Core',
+                            'Bridge ' . $bridgeKey .
+                            ' erfolgreich konfiguriert: ' .
+                            $config['name'] . ' (' . $config['ip'] . ')',
+                            0
+                        );
+                    } else {
+                        $this->SendDebug(
+                            'HW20_Core',
+                            'FEHLER: Bridge ' . $bridgeKey .
+                            ' hat unvollständige Konfigurationsdaten',
+                            0
+                        );
+                    }
+                }
+
+                $this->SendDebug(
+                    'HW20_Core',
+                    'Hue Environment Test abgeschlossen',
+                    0
+                );
 
                 break;
 
