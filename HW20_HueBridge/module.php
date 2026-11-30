@@ -101,6 +101,37 @@ class HW20_HueBridge extends IPSModule
         return defined('HW20_HUE_BRIDGES');
     }
 
+
+    /**
+     * Empfängt Daten vom übergeordneten SSE Client.
+     */
+    public function ReceiveData(string $JSONString): void
+    {
+        $this->SendDebug(
+            'ReceiveData RAW',
+            $JSONString,
+            0
+        );
+
+        $data = json_decode($JSONString, true);
+
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            $this->SendDebug(
+                'ReceiveData',
+                'JSON-Fehler: ' . json_last_error_msg(),
+                0
+            );
+            return;
+        }
+
+        $this->SendDebug(
+            'ReceiveData DECODED',
+            print_r($data, true),
+            0
+        );
+    }
+
+
     public function GetConfigurationForm()
     {
         $form = json_decode(
