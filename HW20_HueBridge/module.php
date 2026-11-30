@@ -105,7 +105,8 @@ class HW20_HueBridge extends IPSModule
     /**
      * Empfängt Daten vom übergeordneten SSE Client.
      */
-    public function ReceiveData(string $JSONString): void
+
+    public function ReceiveData($JSONString)
     {
         $this->SendDebug(
             'ReceiveData RAW',
@@ -129,7 +130,8 @@ class HW20_HueBridge extends IPSModule
             print_r($data, true),
             0
         );
-    }
+}
+
 
 
     public function GetConfigurationForm()
