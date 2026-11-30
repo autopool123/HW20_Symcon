@@ -109,6 +109,11 @@ class HW20_HueBridge extends IPSModule
 
     public function ReceiveData($JSONString)
     {
+        if (!$this->ReadPropertyBoolean('BridgeEnabled')) {
+            return;
+        }
+
+    // Ab hier bisherige Verarbeitung
         // 1. Äußere Symcon-Nachricht dekodieren
         $message = json_decode($JSONString, true);
 
