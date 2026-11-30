@@ -102,35 +102,74 @@ class HW20_HueBridge extends IPSModule
     }
 
 
-    /**
-     * Empfängt Daten vom übergeordneten SSE Client.
-     */
 
+    /**
+     * Empfängt und dekodiert SSE-Ereignisse der Hue Bridge.
+     */
     public function ReceiveData($JSONString)
     {
-        $this->SendDebug(
-            'ReceiveData RAW',
-            $JSONString,
-            0
-        );
-
-        $data = json_decode($JSONString, true);
+        // Äußere Symcon-Nachricht dekodieren
+        $message = json_decode($JSONString, true);
 
         if (json_last_error() !== JSON_ERROR_NONE) {
             $this->SendDebug(
                 'ReceiveData',
-                'JSON-Fehler: ' . json_last_error_msg(),
+                'Äußerer JSON-Fehler: ' . json_last_error_msg(),
                 0
             );
             return;
         }
 
-        $this->SendDebug(
-            'ReceiveData DECODED',
-            print_r($data, true),
-            0
-        );
-}
+        if (!isset($message['Data']) || !is_array($message['Data'])) {
+            $this->SendDebug(
+                'ReceiveData',
+                'Keine Data-Struktur vorhanden.',
+                0
+            );
+            return;
+        }
+
+        // Enthaltene SSE-Nachrichten einzeln dekodieren
+        foreach ($message['Data'] as $sseMessage) {
+
+            if (!is_string($sseMessage)) {
+                continue;
+            }
+
+            $event = json_decode($sseMessage, true);
+
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                $this->SendDebug(
+                    'SSE Event',
+                    'Innerer JSON-Fehler: ' . json_last_error_msg(),
+                    0
+                );
+                continue;
+            }
+
+            $creationTime = $event['creationtime'] ?? '';
+            $resources = $event['data'] ?? [];
+
+            if (!is_array($resources)) {
+                continue;
+            }
+
+            foreach ($resources as $resource) {
+
+                if (!is_array($resource)) {
+                    continue;
+                }
+
+                $this->SendDebug(
+                    'Hue Resource Event',
+                    'CreationTime: ' . $creationTime .
+                    "\n" . print_r($resource, true),
+                    0
+                );
+            }
+        }
+    }
+
 
 
 
