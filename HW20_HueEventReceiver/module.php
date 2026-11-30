@@ -113,7 +113,7 @@ class HW20_HueEventReceiver extends IPSModule
             }
         }
 
-        $form['elements'][0]['options'] = $options;
+        $form['elements'][1]['options'] = $options;
 
         return json_encode($form);
     }
