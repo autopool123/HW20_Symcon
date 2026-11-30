@@ -1,12 +1,18 @@
 {
     "id": "{17F063A6-7590-88F0-CE2E-9AD735D8B1E8}",
     "name": "HW20_HueBridge",
-    "type": 3,
+    "type": 2,
     "vendor": "WFE",
     "aliases": [],
-    "parentRequirements": [],
+    "parentRequirements": [
+        "{79827379-F36E-4ADA-8A95-5F8D1DC92FA9}"
+    ],
     "childRequirements": [],
-    "implemented": [],
+    "implemented": [
+        "{5A709184-B602-D394-227F-207611A33BDF}"
+    ],
     "prefix": "HWHUE",
     "url": "https://github.com/autopool123/HW20_Symcon"
 }
+
+
