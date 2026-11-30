@@ -122,8 +122,8 @@ class HW20_HueBridge extends IPSModule
 
         if (!isset($message['Data']) || !is_array($message['Data'])) {
             $this->SendDebug(
-                'ReceiveData',
-                'Keine Data-Struktur vorhanden.',
+                'ReceiveData NO DATA',
+                $JSONString,
                 0
             );
             return;
