@@ -166,6 +166,52 @@ class HW20_Core extends IPSModule
             defined('HW20_HUE_PH_API_USER');
     }
 
+
+    /**
+     * Verarbeitet Aktionen aus der Modulkonfiguration.
+     *
+     * @param string $Ident Aktionskennung
+     * @param mixed $Value Übergebener Wert
+     */
+    public function RequestAction(string $Ident, mixed $Value): void
+    {
+        switch ($Ident) {
+            case 'TestHueEnvironment':
+
+                $this->SendDebug(
+                    'HW20_Core',
+                    'Hue Environment Test gestartet',
+                    0
+                );
+
+                if ($this->LoadSecrets()) {
+                    $this->SendDebug(
+                        'HW20_Core',
+                        'Hue Environment erfolgreich geladen',
+                        0
+                    );
+
+                    $this->SetStatus(102);
+                } else {
+                    $this->SendDebug(
+                        'HW20_Core',
+                        'Hue Environment konnte nicht geladen werden',
+                        0
+                    );
+
+                    $this->SetStatus(201);
+                }
+
+                break;
+
+            default:
+                throw new InvalidArgumentException(
+                    'Unbekannte Aktion: ' . $Ident
+                );
+        }
+    }
+
+
     /**
      * Liefert die Konfiguration einer Hue Bridge.
      *
@@ -173,7 +219,7 @@ class HW20_Core extends IPSModule
      *
      * @return array|null Bridge-Konfiguration oder NULL
      */
-    public function GetBridgeConfig(string $bridgeKey): ?array
+	public function GetBridgeConfig(string $bridgeKey): ?array
     {
         if (!$this->LoadSecrets()) {
             return null;
