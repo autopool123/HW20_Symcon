@@ -106,9 +106,10 @@ class HW20_HueBridge extends IPSModule
     /**
      * Empfängt und dekodiert SSE-Ereignisse der Hue Bridge.
      */
+
     public function ReceiveData($JSONString)
     {
-        // Äußere Symcon-Nachricht dekodieren
+        // 1. Äußere Symcon-Nachricht dekodieren
         $message = json_decode($JSONString, true);
 
         if (json_last_error() !== JSON_ERROR_NONE) {
@@ -120,30 +121,36 @@ class HW20_HueBridge extends IPSModule
             return;
         }
 
-        if (!isset($message['Data']) || !is_array($message['Data'])) {
+        // 2. Data muss ein JSON-String sein
+        if (!isset($message['Data']) || !is_string($message['Data'])) {
             $this->SendDebug(
-                'ReceiveData NO DATA',
-                $JSONString,
+                'ReceiveData',
+                'Data fehlt oder ist kein String.',
                 0
             );
             return;
         }
 
-        // Enthaltene SSE-Nachrichten einzeln dekodieren
-        foreach ($message['Data'] as $sseMessage) {
+        // 3. Inhalt von Data nochmals dekodieren
+        $events = json_decode($message['Data'], true);
 
-            if (!is_string($sseMessage)) {
-                continue;
-            }
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            $this->SendDebug(
+                'ReceiveData',
+                'Data-JSON-Fehler: ' . json_last_error_msg(),
+                0
+            );
+            return;
+        }
 
-            $event = json_decode($sseMessage, true);
+        if (!is_array($events)) {
+            return;
+        }
 
-            if (json_last_error() !== JSON_ERROR_NONE) {
-                $this->SendDebug(
-                    'SSE Event',
-                    'Innerer JSON-Fehler: ' . json_last_error_msg(),
-                    0
-                );
+        // 4. Einzelne SSE-Ereignisse verarbeiten
+        foreach ($events as $event) {
+
+            if (!is_array($event)) {
                 continue;
             }
 
@@ -169,6 +176,7 @@ class HW20_HueBridge extends IPSModule
             }
         }
     }
+
 
 
 
