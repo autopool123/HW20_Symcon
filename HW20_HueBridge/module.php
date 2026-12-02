@@ -216,6 +216,10 @@ class HW20_HueBridge extends IPSModule
                     );
                     continue;
                 }
+                // Bewusst ignorierte Ereignisse überspringen
+                if (!empty($NormalizedEvent['ignored'])) {
+                    continue;
+                }
 
                 // ------------------------------------------
                 // 1. Einzellicht
