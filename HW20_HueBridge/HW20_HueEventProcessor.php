@@ -100,6 +100,15 @@ class HW20_HueEventProcessor
                 $ResourceType = strtolower(
                     trim((string)($Owner['rtype'] ?? ''))
                 );
+                
+                // Bridge-Home-Ereignisse werden nicht verarbeitet.
+                if ($ResourceType === 'bridge_home') {
+                    return [
+                        'ok' => true,
+                        'ignored' => true,
+                        'reason' => 'Bridge-Home-Ereignis wird ignoriert.'
+                    ];
+                }
 
                 if (!in_array(
                     $ResourceType,
