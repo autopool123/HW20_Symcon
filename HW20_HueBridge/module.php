@@ -3,14 +3,25 @@
  * HW20_HueBridge----HW20_HueBridge----HW20_HueBridge----HW20_HueBridge----HW20_HueBridge----
  *
  * Verwaltet die Verbindung zu einer Hue Bridge.
+ * 
  *
  * @version 1.0
  */
 
 declare(strict_types=1);
+//einbinden weiterer Modulklassen
+require_once __DIR__ . '/HW20_HueDeviceManager.php';
+require_once __DIR__ . '/HW20_HueEventProcessor.php';
 
-class HW20_HueBridge extends IPSModule
+class HW20_HueBridge extends IPSModule 
+// Die Klasse HW20_HueBridge erbt von der IP-Symcon-Basisklasse IPSModule.
 {
+    // Referenz auf den Hue DeviceManager
+    private ?HW20_HueDeviceManager $DeviceManager = null;
+
+    // Referenz auf den Hue EventProcessor
+    private ?HW20_HueEventProcessor $EventProcessor = null;
+    
     public function Create()
     {
         parent::Create();
@@ -99,15 +110,25 @@ class HW20_HueBridge extends IPSModule
 
 
 
+
+    
     /**
      * Empfängt und dekodiert SSE-Ereignisse der Hue Bridge.
      */
-
-
     public function ReceiveData($JSONString)
     {
         // Keine Events verarbeiten, wenn die Bridge deaktiviert ist
         if (!$this->ReadPropertyBoolean('BridgeEnabled')) {
+            return;
+        }
+
+        // HW20-Definitionen sicherstellen
+        if (!$this->LoadHW20Definitions()) {
+            $this->SendDebug(
+                'ReceiveData',
+                'HW20-Definitionen konnten nicht geladen werden.',
+                0
+            );
             return;
         }
 
@@ -149,6 +170,11 @@ class HW20_HueBridge extends IPSModule
             return;
         }
 
+        // EventProcessor-Objekt bei Bedarf erzeugen
+        if ($this->EventProcessor === null) {
+            $this->EventProcessor = new HW20_HueEventProcessor();
+        }
+
         // Einzelne SSE-Ereignisse verarbeiten
         foreach ($events as $event) {
             if (!is_array($event)) {
@@ -167,45 +193,129 @@ class HW20_HueBridge extends IPSModule
                     continue;
                 }
 
-                // Ressourcentyp ermitteln
-                $resourceType = (string)($resource['type'] ?? '');
-
-                // Passendes Symcon-Objekt suchen
-                $target = $this->FindHueSymconObject(
-                    $resourceType,
-                    $resource
-                );
-
-                if ($target !== null) {
-
-                    $this->SendDebug(
-                        'Hue Event Zuordnung',
-                        'Typ: ' . $target['resource_type'] .
-                        "\nResourceID: " . $target['resource_id'] .
-                        "\nSymcon-ID: " . $target['symcon_id'] .
-                        "\nName: " . $target['name'],
-                        0
-                    );
-
-                } else {
-
-                    $this->SendDebug(
-                        'Hue Event Zuordnung',
-                        'Kein Ziel gefunden für Typ: ' . $resourceType,
-                        0
-                    );
-                }
-
-                // Vollständiges Ressourcen-Event weiterhin protokollieren
+                // Vollständiges Ressourcen-Event protokollieren
                 $this->SendDebug(
                     'Hue Resource Event',
                     'CreationTime: ' . $creationTime .
                     "\n" . print_r($resource, true),
                     0
                 );
+
+                // Hue-Ereignis normalisieren
+                $NormalizedEvent = $this->EventProcessor->NormalizeEvent(
+                    $this->ReadPropertyString('BridgeKey'),
+                    $resource
+                );
+
+                // Ergebnis prüfen
+                if (!$NormalizedEvent['ok']) {
+                    $this->SendDebug(
+                        'Hue Event Normalisierung',
+                        $NormalizedEvent['error'],
+                        0
+                    );
+                    continue;
+                }
+
+                // ------------------------------------------
+                // 1. Einzellicht
+                // ------------------------------------------
+
+                if ($NormalizedEvent['resource_type'] === 'light') {
+
+                    // Passendes Symcon-Objekt suchen
+                    $target = $this->FindHueSymconObject(
+                        'light',
+                        $resource
+                    );
+
+                    if ($target === null) {
+                        $this->SendDebug(
+                            'Hue Event Zuordnung',
+                            'Kein Ziel gefunden für Light: '
+                                . $NormalizedEvent['resource_id'],
+                            0
+                        );
+                        continue;
+                    }
+
+                    // DeviceManager-Objekt bei Bedarf erzeugen
+                    if ($this->DeviceManager === null) {
+                        $this->DeviceManager = new HW20_HueDeviceManager();
+                    }
+
+                    // Normalisierten Zustand in das Symcon-Gerät übernehmen
+                    try {
+                        $this->DeviceManager->ApplyDeviceState(
+                            (int)$target['symcon_id'],
+                            $NormalizedEvent['bridge'],
+                            $NormalizedEvent['light_rid'],
+                            $NormalizedEvent['state'],
+                            'Hue SSE'
+                        );
+
+                        $this->SendDebug(
+                            'Hue Event Zuordnung',
+                            'Typ: light' .
+                            "\nResourceID: " . $NormalizedEvent['resource_id'] .
+                            "\nSymcon-ID: " . $target['symcon_id'] .
+                            "\nName: " . $target['name'],
+                            0
+                        );
+
+                    } catch (Throwable $e) {
+                        $this->SendDebug(
+                            'Hue Device Update',
+                            'Fehler bei der Geräteaktualisierung: '
+                                . $e->getMessage(),
+                            0
+                        );
+                    }
+
+                    continue;
+                }
+
+                // ------------------------------------------
+                // 2. Gruppen / Zonen
+                // ------------------------------------------
+
+                if (
+                    in_array(
+                        $NormalizedEvent['resource_type'],
+                        ['room', 'zone'],
+                        true
+                    )
+                ) {
+                    $this->SendDebug(
+                        'Hue Gruppen-Event erkannt',
+                        'Typ: ' . $NormalizedEvent['resource_type'] .
+                        "\nResourceID: " . $NormalizedEvent['resource_id'] .
+                        "\nGroupedLightID: "
+                            . $NormalizedEvent['grouped_light_id'] .
+                        "\nBridge: " . $NormalizedEvent['bridge'],
+                        0
+                    );
+
+                    // Objektauflösung und Aktualisierung
+                    // werden im nächsten Schritt ergänzt.
+
+                    continue;
+                }
+
+                // ------------------------------------------
+                // 3. Nicht unterstützte Ressourcen
+                // ------------------------------------------
+
+                $this->SendDebug(
+                    'Hue Event',
+                    'Nicht unterstützter Ressourcentyp: '
+                        . $NormalizedEvent['resource_type'],
+                    0
+                );
             }
         }
     }
+
 
     private function FindHueSymconObject(
         string $ResourceType,
