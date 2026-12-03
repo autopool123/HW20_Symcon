@@ -384,8 +384,81 @@ class HW20_HueBridge extends IPSModule
     }
 
 
+    /**
+     * Ruft mehrere Hue-API-Ressourcen einer Bridge nacheinander ab.
+     * Die Einzelantworten bleiben unter ihrem jeweiligen Resource-Namen erhalten.
+     *
+     * @param string $BridgeKey
+     * @param array $ResourcePaths
+     * @return array
+     */
+    public function HueRequestMultiple(
+        string $BridgeKey,
+        array $ResourcePaths
+    ): array {
 
-    
+        $BridgeKey = strtoupper(trim($BridgeKey));
+
+        if ($BridgeKey === '') {
+            return [
+                'ok' => false,
+                'bridge' => '',
+                'resources' => [],
+                'errors' => ['BridgeKey darf nicht leer sein.']
+            ];
+        }
+
+        if ($ResourcePaths === []) {
+            return [
+                'ok' => false,
+                'bridge' => $BridgeKey,
+                'resources' => [],
+                'errors' => ['Es wurden keine Ressourcen angegeben.']
+            ];
+        }
+
+        $Results = [];
+        $Errors = [];
+
+        foreach ($ResourcePaths as $ResourcePath) {
+
+            if (!is_string($ResourcePath) || trim($ResourcePath) === '') {
+                $Errors[] = 'Ungültiger Resource-Pfad in der Sammelabfrage.';
+                continue;
+            }
+
+            $ResourcePath = trim($ResourcePath);
+
+            if (array_key_exists($ResourcePath, $Results)) {
+                $Errors[] = 'Ressource mehrfach angegeben: ' . $ResourcePath;
+                continue;
+            }
+
+            $Result = $this->HueRequest(
+                $BridgeKey,
+                'GET',
+                $ResourcePath
+            );
+
+            $Results[$ResourcePath] = $Result;
+
+            if (empty($Result['ok'])) {
+                $Errors[] = $ResourcePath . ': ' . (
+                    (string)($Result['error'] ?? 'Unbekannter API-Fehler')
+                );
+            }
+        }
+
+        return [
+            'ok' => count($Errors) === 0
+                && count($Results) === count($ResourcePaths),
+            'bridge' => $BridgeKey,
+            'resources' => $Results,
+            'errors' => $Errors
+        ];
+    }
+
+
     public function RequestAction($Ident, $Value)
     {
         if ($Ident !== 'APIRequest' || !is_string($Value)) {
@@ -401,22 +474,51 @@ class HW20_HueBridge extends IPSModule
             ];
         } else {
             $BridgeKey = (string)($Request['bridge'] ?? '');
-            $Method = (string)($Request['method'] ?? 'GET');
-            $ResourcePath = (string)($Request['resource'] ?? '');
-            $Payload = $Request['payload'] ?? null;
 
-            if ($Payload !== null && !is_array($Payload)) {
-                $Result = [
-                    'ok' => false,
-                    'error' => 'Payload muss ein Array oder null sein.'
-                ];
+            // Sammelabfrage: mehrere GET-Ressourcen in einem Modulaufruf.
+            if (array_key_exists('resources', $Request)) {
+                $ResourcePaths = $Request['resources'];
+                $Method = strtoupper(trim((string)($Request['method'] ?? 'GET')));
+
+                if ($Method !== 'GET') {
+                    $Result = [
+                        'ok' => false,
+                        'bridge' => strtoupper(trim($BridgeKey)),
+                        'resources' => [],
+                        'errors' => ['Sammelabfragen unterstützen ausschließlich GET.']
+                    ];
+                } elseif (!is_array($ResourcePaths)) {
+                    $Result = [
+                        'ok' => false,
+                        'bridge' => strtoupper(trim($BridgeKey)),
+                        'resources' => [],
+                        'errors' => ['resources muss ein Array von Resource-Pfaden sein.']
+                    ];
+                } else {
+                    $Result = $this->HueRequestMultiple(
+                        $BridgeKey,
+                        $ResourcePaths
+                    );
+                }
             } else {
-                $Result = $this->HueRequest(
-                    $BridgeKey,
-                    $Method,
-                    $ResourcePath,
-                    $Payload
-                );
+                // Bisherige Einzelabfrage bleibt vollständig kompatibel.
+                $Method = (string)($Request['method'] ?? 'GET');
+                $ResourcePath = (string)($Request['resource'] ?? '');
+                $Payload = $Request['payload'] ?? null;
+
+                if ($Payload !== null && !is_array($Payload)) {
+                    $Result = [
+                        'ok' => false,
+                        'error' => 'Payload muss ein Array oder null sein.'
+                    ];
+                } else {
+                    $Result = $this->HueRequest(
+                        $BridgeKey,
+                        $Method,
+                        $ResourcePath,
+                        $Payload
+                    );
+                }
             }
         }
 
