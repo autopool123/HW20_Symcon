@@ -114,6 +114,16 @@ class HW20_HueBridge extends IPSModule
     
     /**
      * Empfängt und dekodiert SSE-Ereignisse der Hue Bridge.
+     * Zur Info:
+     * Der genaue Ablauf bei uns ist:
+     *   1. Der SSE Client (I/O) empfängt ein Hue-Ereignis.
+     *   2. Der SSE Client übergibt die Daten mit SendDataToChildren() an seine verbundenen Kindinstanzen.
+     *   3. IP-Symcon erkennt anhand der Modulverbindungen, dass unsere HW20_HueBridge der zuständige Splitter ist.
+     *   4. IP-Symcon ruft daraufhin automatisch deren ReceiveData($JSONString) auf.
+     *   5. Unsere Methode startet die weitere Verarbeitung.
+     *  Der SSE Client löst durch SendDataToChildren(), Bestandteil von IPSModule, die Weitergabe aus. IP-Symcon ruft daraufhin ReceiveData() in unserer HW20_HueBridge auf.
+     *  Das ist der automatische Übergang zwischen IO und Splitter.
+     *  Der IO sendet, IP-Symcon vermittelt, der Splitter empfängt, weshalb wir ReceiveData() nicht selbst aufrufen müssen
      */
     public function ReceiveData($JSONString)
     {
@@ -326,17 +336,35 @@ class HW20_HueBridge extends IPSModule
         array $Resource
     ): ?array {
 
-        $ParentID = 35328; // PENTHAUS
+        $ParentID = @IPS_GetObjectIDByIdent(
+            HW20_HUE_BRIDGE_PENTHAUS_IDENT,
+            0
+        );
+
+        if ($ParentID === false) {
+            $this->SendDebug(
+                __FUNCTION__,
+                'Hue-Bridge-Kategorie nicht gefunden.',
+                0
+            );
+            return null;
+        }
 
         $BridgeKey = strtoupper(
             $this->ReadPropertyString('BridgeKey')
         );
 
         $ResourceID = '';
+        $GroupedLightID = '';
 
         if ($ResourceType === 'light') {
+
             $ResourceID = (string)($Resource['id'] ?? '');
+
         } elseif ($ResourceType === 'grouped_light') {
+
+            $GroupedLightID = (string)($Resource['id'] ?? '');
+
             $ResourceID = (string)(
                 $Resource['owner']['rid'] ?? ''
             );
@@ -344,6 +372,11 @@ class HW20_HueBridge extends IPSModule
             $ResourceType = strtolower(
                 (string)($Resource['owner']['rtype'] ?? '')
             );
+
+            if (!in_array($ResourceType, ['room', 'zone'], true)) {
+                return null;
+            }
+
         } else {
             return null;
         }
@@ -401,6 +434,9 @@ class HW20_HueBridge extends IPSModule
                     &&
                     (string)($HueData['resource_id'] ?? '')
                     === $ResourceID
+                    &&
+                    (string)($HueData['grouped_light_id'] ?? '')
+                    === $GroupedLightID
                 );
             }
 
@@ -418,8 +454,6 @@ class HW20_HueBridge extends IPSModule
 
         return null;
     }
-
-
 
     public function GetConfigurationForm()
     {
