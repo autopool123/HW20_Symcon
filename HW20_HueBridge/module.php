@@ -126,6 +126,7 @@ class HW20_HueBridge extends IPSModule
      *  Der IO sendet, IP-Symcon vermittelt, der Splitter empfängt, weshalb wir ReceiveData() nicht selbst aufrufen müssen
      */
 
+
     public function ReceiveData($JSONString)
     {
         // Keine Events verarbeiten, wenn die Bridge deaktiviert ist
@@ -219,10 +220,10 @@ class HW20_HueBridge extends IPSModule
                 );
 
                 // Ergebnis prüfen
-                if (!$NormalizedEvent['ok']) {
+                if (empty($NormalizedEvent['ok'])) {
                     $this->SendDebug(
                         'Hue Event Normalisierung',
-                        $NormalizedEvent['error'],
+                        $NormalizedEvent['error'] ?? 'Unbekannter Normalisierungsfehler.',
                         0
                     );
                     continue;
@@ -320,17 +321,42 @@ class HW20_HueBridge extends IPSModule
                         continue;
                     }
 
-                    // Gefundenes Gruppenobjekt protokollieren
-                    $this->SendDebug(
-                        'Hue Gruppen-Zuordnung',
-                        'Typ: ' . $target['resource_type'] .
-                        "\nResourceID: " . $target['resource_id'] .
-                        "\nGroupedLightID: " .
-                            ($NormalizedEvent['grouped_light_id'] ?? '') .
-                        "\nSymcon-ID: " . $target['symcon_id'] .
-                        "\nName: " . $target['name'],
-                        0
-                    );
+                    // DeviceManager-Objekt bei Bedarf erzeugen
+                    if ($this->DeviceManager === null) {
+                        $this->DeviceManager = new HW20_HueDeviceManager();
+                    }
+
+                    // Gruppenstatus aktualisieren
+                    try {
+                        $Result = $this->DeviceManager->ApplyGroupState(
+                            (int)$target['symcon_id'],
+                            $NormalizedEvent['bridge'],
+                            $NormalizedEvent['resource_type'],
+                            $NormalizedEvent['resource_id'],
+                            $NormalizedEvent['grouped_light_id'],
+                            $NormalizedEvent['state'],
+                            'Hue SSE'
+                        );
+
+                        $this->SendDebug(
+                            'Hue Gruppen-Update',
+                            'Typ: ' . $target['resource_type'] .
+                            "\nResourceID: " . $target['resource_id'] .
+                            "\nGroupedLightID: " . $NormalizedEvent['grouped_light_id'] .
+                            "\nSymcon-ID: " . $target['symcon_id'] .
+                            "\nName: " . $target['name'] .
+                            "\nErgebnis: " . ($Result ? 'OK' : 'Fehler'),
+                            0
+                        );
+
+                    } catch (Throwable $e) {
+                        $this->SendDebug(
+                            'Hue Gruppen-Update',
+                            'Fehler bei der Gruppenaktualisierung: '
+                                . $e->getMessage(),
+                            0
+                        );
+                    }
 
                     continue;
                 }
@@ -348,6 +374,7 @@ class HW20_HueBridge extends IPSModule
             }
         }
     }
+
 
 
     private function FindHueSymconObject(

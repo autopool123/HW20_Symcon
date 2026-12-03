@@ -302,6 +302,254 @@ class HW20_HueDeviceManager
         return true;
     }
 
+
+    /**
+     * Übernimmt einen Hue-Gruppenzustand in ein bestehendes
+     * IP-Symcon-Raum- oder Zonenobjekt.
+     *
+     * Es erfolgt kein eigener Aufruf der Hue Bridge.
+     * Nicht übergebene Zustandswerte bleiben unverändert.
+     *
+     * @param int    $GroupObjectID
+     * @param string $BridgeKey
+     * @param string $ResourceType room oder zone
+     * @param string $ResourceID
+     * @param string $GroupedLightID
+     * @param array  $State
+     * @param string $Source
+     *
+     * @return bool
+     */
+    public function ApplyGroupState(
+        int $GroupObjectID,
+        string $BridgeKey,
+        string $ResourceType,
+        string $ResourceID,
+        string $GroupedLightID,
+        array $State,
+        string $Source = 'Hue SSE'
+    ): bool {
+
+        $BridgeKey = strtoupper(trim($BridgeKey));
+        $ResourceType = strtolower(trim($ResourceType));
+        $ResourceID = trim($ResourceID);
+        $GroupedLightID = trim($GroupedLightID);
+
+        // --------------------------------------------------
+        // 1. Parameter prüfen
+        // --------------------------------------------------
+
+        if (
+            $BridgeKey === ''
+            || !in_array($ResourceType, ['room', 'zone'], true)
+            || $ResourceID === ''
+            || $GroupedLightID === ''
+        ) {
+            throw new InvalidArgumentException(
+                'Ungültige Parameter für die Gruppenaktualisierung.'
+            );
+        }
+
+        // --------------------------------------------------
+        // 2. HueData einlesen
+        // --------------------------------------------------
+
+        $HueDataID = @IPS_GetObjectIDByIdent(
+            'HueData',
+            $GroupObjectID
+        );
+
+        if ($HueDataID === false) {
+            throw new RuntimeException(
+                'HueData des Gruppenobjekts fehlt.'
+            );
+        }
+
+        $GroupData = json_decode(
+            GetValueString($HueDataID),
+            true
+        );
+
+        if (!is_array($GroupData)) {
+            throw new RuntimeException(
+                'Gruppen-HueData enthält kein gültiges JSON.'
+            );
+        }
+
+        // --------------------------------------------------
+        // 3. Stammdaten aktualisieren
+        // --------------------------------------------------
+
+        $GroupData['symcon_id'] = $GroupObjectID;
+        $GroupData['name'] = IPS_GetName($GroupObjectID);
+        $GroupData['bridge'] = $BridgeKey;
+        $GroupData['resource_type'] = $ResourceType;
+        $GroupData['resource_id'] = $ResourceID;
+        $GroupData['grouped_light_id'] = $GroupedLightID;
+
+        // --------------------------------------------------
+        // 4. Nur übergebene Zustandswerte übernehmen
+        // --------------------------------------------------
+
+        if (
+            !isset($GroupData['state'])
+            || !is_array($GroupData['state'])
+        ) {
+            $GroupData['state'] = [];
+        }
+
+        if (array_key_exists('on', $State)) {
+            $GroupData['state']['on'] = $State['on'];
+        }
+
+        if (array_key_exists('brightness', $State)) {
+            $GroupData['state']['brightness'] =
+                $State['brightness'];
+        }
+
+        // XY-Farbe
+        if (
+            isset($State['color']['xy'])
+            && is_array($State['color']['xy'])
+        ) {
+            $GroupData['state']['xy'] = $State['color']['xy'];
+        }
+
+        // Farbtemperatur (Mirek)
+        if (array_key_exists('color_temperature', $State)) {
+            $GroupData['state']['mirek'] =
+                $State['color_temperature']['mirek'] ?? null;
+        }
+
+        // --------------------------------------------------
+        // 5. Aktualisierungsinformationen
+        // --------------------------------------------------
+
+        $Timestamp = time();
+
+        $GroupData['last_update'] = [
+            'unix' => $Timestamp,
+            'datetime' => date('d.m.Y H:i:s', $Timestamp)
+        ];
+
+        $GroupData['last_source'] = $Source;
+
+        $JSON = json_encode(
+            $GroupData,
+            JSON_PRETTY_PRINT |
+            JSON_UNESCAPED_UNICODE |
+            JSON_UNESCAPED_SLASHES
+        );
+
+        if ($JSON === false) {
+            throw new RuntimeException(
+                'Gruppen-HueData konnte nicht kodiert werden.'
+            );
+        }
+
+        SetValueString($HueDataID, $JSON);
+
+        // --------------------------------------------------
+        // 6. Native Symcon-Variablen aktualisieren
+        // --------------------------------------------------
+
+        // Ein/Aus
+        if (
+            array_key_exists('on', $State)
+            && $State['on'] !== null
+        ) {
+            $ID = @IPS_GetObjectIDByIdent(
+                HW20_HUE_IDENT_ON,
+                $GroupObjectID
+            );
+
+            if ($ID !== false) {
+                SetValueBoolean($ID, (bool)$State['on']);
+            }
+        }
+
+        // Helligkeit
+        if (
+            array_key_exists('brightness', $State)
+            && $State['brightness'] !== null
+        ) {
+            $ID = @IPS_GetObjectIDByIdent(
+                HW20_HUE_IDENT_BRIGHTNESS,
+                $GroupObjectID
+            );
+
+            if ($ID !== false) {
+                SetValueFloat($ID, (float)$State['brightness']);
+            }
+        }
+
+        // XY-Farbe
+        if (
+            isset($State['color']['xy'])
+            && is_array($State['color']['xy'])
+            && isset(
+                $State['color']['xy']['x'],
+                $State['color']['xy']['y']
+            )
+        ) {
+            $ID = @IPS_GetObjectIDByIdent(
+                HW20_HUE_IDENT_COLOR_X,
+                $GroupObjectID
+            );
+
+            if ($ID !== false) {
+                SetValueFloat(
+                    $ID,
+                    (float)$State['color']['xy']['x']
+                );
+            }
+
+            $ID = @IPS_GetObjectIDByIdent(
+                HW20_HUE_IDENT_COLOR_Y,
+                $GroupObjectID
+            );
+
+            if ($ID !== false) {
+                SetValueFloat(
+                    $ID,
+                    (float)$State['color']['xy']['y']
+                );
+            }
+        }
+
+        // Farbtemperatur (Mirek)
+        if (array_key_exists('color_temperature', $State)) {
+            $Mirek = $State['color_temperature']['mirek'] ?? null;
+
+            $ID = @IPS_GetObjectIDByIdent(
+                HW20_HUE_IDENT_MIREK_VALID,
+                $GroupObjectID
+            );
+
+            if ($Mirek !== null) {
+                $MirekID = @IPS_GetObjectIDByIdent(
+                    HW20_HUE_IDENT_MIREK,
+                    $GroupObjectID
+                );
+
+                if ($MirekID !== false) {
+                    SetValueInteger($MirekID, (int)$Mirek);
+                }
+
+                if ($ID !== false) {
+                    SetValueBoolean($ID, true);
+                }
+            } elseif ($ID !== false) {
+                SetValueBoolean($ID, false);
+            }
+        }
+
+
+        return true;
+    }
+
+
+
         /**
      * Erstellt die standardisierte Hue-Gerätedatenstruktur.
      *
