@@ -28,6 +28,20 @@ class HW20_HueBridge extends IPSModule
 
         $this->RegisterPropertyString('BridgeKey', 'PENTHAUS');
         $this->RegisterPropertyBoolean('BridgeEnabled', false);
+
+        $this->RegisterVariableString(
+            'APIRequest',
+            'Hue API Request',
+            '~TextBox',
+            90
+        );
+
+        $this->RegisterVariableString(
+            'APIResponse',
+            'Hue API Response',
+            '~TextBox',
+            91
+        );
     }
 
     public function Destroy()
@@ -38,6 +52,8 @@ class HW20_HueBridge extends IPSModule
     public function ApplyChanges()
     {
         parent::ApplyChanges();
+
+        $this->EnableAction('APIRequest');
 
         $bridgeKey = $this->ReadPropertyString('BridgeKey');
         $bridgeEnabled = $this->ReadPropertyBoolean('BridgeEnabled');
@@ -368,6 +384,51 @@ class HW20_HueBridge extends IPSModule
     }
 
 
+
+    public function RequestAction(string $Ident, mixed $Value): void
+    {
+        if ($Ident !== 'APIRequest' || !is_string($Value)) {
+            return;
+        }
+
+        $Request = json_decode($Value, true);
+
+        if (!is_array($Request)) {
+            $Result = [
+                'ok' => false,
+                'error' => 'Ungültiges JSON im API-Auftrag.'
+            ];
+        } else {
+            $BridgeKey = (string)($Request['bridge'] ?? '');
+            $Method = (string)($Request['method'] ?? 'GET');
+            $ResourcePath = (string)($Request['resource'] ?? '');
+            $Payload = $Request['payload'] ?? null;
+
+            if ($Payload !== null && !is_array($Payload)) {
+                $Result = [
+                    'ok' => false,
+                    'error' => 'Payload muss ein Array oder null sein.'
+                ];
+            } else {
+                $Result = $this->HueRequest(
+                    $BridgeKey,
+                    $Method,
+                    $ResourcePath,
+                    $Payload
+                );
+            }
+        }
+
+        $JSON = json_encode(
+            $Result,
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE
+        );
+
+        SetValueString(
+            $this->GetIDForIdent('APIResponse'),
+            $JSON !== false ? $JSON : '{}'
+        );
+    }
 
     
     /**
