@@ -125,6 +125,7 @@ class HW20_HueBridge extends IPSModule
      *  Das ist der automatische Übergang zwischen IO und Splitter.
      *  Der IO sendet, IP-Symcon vermittelt, der Splitter empfängt, weshalb wir ReceiveData() nicht selbst aufrufen müssen
      */
+
     public function ReceiveData($JSONString)
     {
         // Keine Events verarbeiten, wenn die Bridge deaktiviert ist
@@ -226,6 +227,7 @@ class HW20_HueBridge extends IPSModule
                     );
                     continue;
                 }
+
                 // Bewusst ignorierte Ereignisse überspringen
                 if (!empty($NormalizedEvent['ignored'])) {
                     continue;
@@ -300,18 +302,35 @@ class HW20_HueBridge extends IPSModule
                         true
                     )
                 ) {
-                    $this->SendDebug(
-                        'Hue Gruppen-Event erkannt',
-                        'Typ: ' . $NormalizedEvent['resource_type'] .
-                        "\nResourceID: " . $NormalizedEvent['resource_id'] .
-                        "\nGroupedLightID: "
-                            . $NormalizedEvent['grouped_light_id'] .
-                        "\nBridge: " . $NormalizedEvent['bridge'],
-                        0
+
+                    // Passendes Symcon-Gruppenobjekt suchen
+                    $target = $this->FindHueSymconObject(
+                        'grouped_light',
+                        $resource
                     );
 
-                    // Objektauflösung und Aktualisierung
-                    // werden im nächsten Schritt ergänzt.
+                    if ($target === null) {
+                        $this->SendDebug(
+                            'Hue Gruppen-Zuordnung',
+                            'Kein Ziel gefunden für ' .
+                            $NormalizedEvent['resource_type'] .
+                            ': ' . $NormalizedEvent['resource_id'],
+                            0
+                        );
+                        continue;
+                    }
+
+                    // Gefundenes Gruppenobjekt protokollieren
+                    $this->SendDebug(
+                        'Hue Gruppen-Zuordnung',
+                        'Typ: ' . $target['resource_type'] .
+                        "\nResourceID: " . $target['resource_id'] .
+                        "\nGroupedLightID: " .
+                            ($NormalizedEvent['grouped_light_id'] ?? '') .
+                        "\nSymcon-ID: " . $target['symcon_id'] .
+                        "\nName: " . $target['name'],
+                        0
+                    );
 
                     continue;
                 }
