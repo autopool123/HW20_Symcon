@@ -336,9 +336,23 @@ class HW20_HueBridge extends IPSModule
         array $Resource
     ): ?array {
 
+        $HueDevicesID = @IPS_GetObjectIDByIdent(
+            HW20_HUE_DEVICES_IDENT,
+            0
+        );
+
+        if ($HueDevicesID === false) {
+            $this->SendDebug(
+                __FUNCTION__,
+                'HW20_HueDevices-Kategorie nicht gefunden.',
+                0
+            );
+            return null;
+        }
+
         $ParentID = @IPS_GetObjectIDByIdent(
             HW20_HUE_BRIDGE_PENTHAUS_IDENT,
-            0
+            $HueDevicesID
         );
 
         if ($ParentID === false) {
