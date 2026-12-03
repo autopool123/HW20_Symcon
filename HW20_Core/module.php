@@ -35,13 +35,7 @@ class HW20_Core extends IPSModule
 
 
 
-		$result = $this->ValidateCoreInstance($this->InstanceID);
 
-		$this->SendDebug(
-			'Core-Validierung',
-			$result ? 'ERFOLGREICH' : 'FEHLGESCHLAGEN',
-			0
-		);
 
 
 
