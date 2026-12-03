@@ -411,6 +411,10 @@ class HW20_HueDeviceManager
         if (
             isset($State['color']['xy'])
             && is_array($State['color']['xy'])
+            && isset(
+                $State['color']['xy']['x'],
+                $State['color']['xy']['y']
+            )
         ) {
             $GroupData['state']['xy'] = $State['color']['xy'];
         }
