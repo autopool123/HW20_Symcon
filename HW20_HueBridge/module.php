@@ -385,7 +385,8 @@ class HW20_HueBridge extends IPSModule
 
 
 
-    public function RequestAction(string $Ident, mixed $Value): void
+    
+    public function RequestAction($Ident, $Value)
     {
         if ($Ident !== 'APIRequest' || !is_string($Value)) {
             return;
