@@ -338,8 +338,9 @@ class HW20_HueBridge extends IPSModule
 
         $HueDevicesID = @IPS_GetObjectIDByIdent(
             HW20_HUE_DEVICES_IDENT,
-            0
+            HW20_FRAMEWORK_CATEGORY_ID
         );
+
 
         if ($HueDevicesID === false) {
             $this->SendDebug(
