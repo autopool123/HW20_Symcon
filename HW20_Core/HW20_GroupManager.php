@@ -279,7 +279,7 @@ class HW20_GroupManager
             );
         }
 
-        IPS_DeleteObject($GroupObjectID);
+        IPS_DeleteCategory($GroupObjectID);
     }
 
     /**
