@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+require_once __DIR__ . '/HW20_GroupManager.php';
 
 /**
  * HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core-----HW20 Core
