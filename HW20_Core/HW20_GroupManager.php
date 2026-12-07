@@ -264,7 +264,7 @@ class HW20_GroupManager
      * Es werden nur Gruppen gelöscht, deren Kategorie ausschließlich
      * die zugehörige GroupData-Variable enthält.
      */
-    public function DeleteGroup(int $GroupObjectID): void
+    public function DeleteGroup(int $GroupObjectID): bool
     {
         // Gruppendaten und Gruppenstruktur prüfen.
         $this->GetGroupData($GroupObjectID);
@@ -281,6 +281,7 @@ class HW20_GroupManager
 
         IPS_DeleteVariable($DataID);
         IPS_DeleteCategory($GroupObjectID);
+        return !IPS_ObjectExists($GroupObjectID);
     }
 
     /**
