@@ -266,6 +266,11 @@ class HW20_GroupManager
      */
     public function DeleteGroup(int $GroupObjectID): bool
     {
+        // Existenz der Gruppe prüfen.
+        if (!$this->GroupExists($GroupObjectID)) {
+            return false;
+        }
+
         // Gruppendaten und Gruppenstruktur prüfen.
         $this->GetGroupData($GroupObjectID);
 
@@ -281,6 +286,7 @@ class HW20_GroupManager
 
         IPS_DeleteVariable($DataID);
         IPS_DeleteCategory($GroupObjectID);
+
         return !IPS_ObjectExists($GroupObjectID);
     }
 
