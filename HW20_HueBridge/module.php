@@ -12,7 +12,7 @@ declare(strict_types=1);
 //einbinden weiterer Modulklassen
 require_once __DIR__ . '/HW20_HueDeviceManager.php';
 require_once __DIR__ . '/HW20_HueEventProcessor.php';
-require_once __DIR__ . '/HW20_GroupManager.php';
+//require_once __DIR__ . '/HW20_GroupManager.php';
 
 class HW20_HueBridge extends IPSModule 
 // Die Klasse HW20_HueBridge erbt von der IP-Symcon-Basisklasse IPSModule.
