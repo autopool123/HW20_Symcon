@@ -12,6 +12,7 @@ declare(strict_types=1);
 //einbinden weiterer Modulklassen
 require_once __DIR__ . '/HW20_HueDeviceManager.php';
 require_once __DIR__ . '/HW20_HueEventProcessor.php';
+require_once __DIR__ . '/HW20_GroupManager.php';
 
 class HW20_HueBridge extends IPSModule 
 // Die Klasse HW20_HueBridge erbt von der IP-Symcon-Basisklasse IPSModule.
@@ -656,6 +657,69 @@ class HW20_HueBridge extends IPSModule
                     continue;
                 }
 
+
+
+                // ------------------------------------------
+                // 0. Geräteverfügbarkeit
+                // ------------------------------------------
+
+                if (
+                    $NormalizedEvent['resource_type']
+                    === 'zigbee_connectivity'
+                ) {
+
+                    $target = $this->FindHueDeviceByDeviceID(
+                        $NormalizedEvent['bridge'],
+                        $NormalizedEvent['device_id']
+                    );
+
+                    if ($target === null) {
+                        $this->SendDebug(
+                            'Hue Presence Zuordnung',
+                            'Kein Symcon-Gerät gefunden für DeviceID: '
+                                . $NormalizedEvent['device_id'],
+                            0
+                        );
+                        continue;
+                    }
+
+                    if ($this->DeviceManager === null) {
+                        $this->DeviceManager =
+                            new HW20_HueDeviceManager();
+                    }
+
+                    try {
+                        $this->DeviceManager->ApplyPresence(
+                            (int)$target['symcon_id'],
+                            $NormalizedEvent['presence_status'],
+                            'Hue SSE'
+                        );
+
+                        $this->SendDebug(
+                            'Hue Presence Update',
+                            'DeviceID: '
+                                . $NormalizedEvent['device_id']
+                                . "\nStatus: "
+                                . $NormalizedEvent['presence_status']
+                                . "\nSymcon-ID: "
+                                . $target['symcon_id']
+                                . "\nName: "
+                                . $target['name'],
+                            0
+                        );
+
+                    } catch (Throwable $e) {
+                        $this->SendDebug(
+                            'Hue Presence Update',
+                            'Fehler bei der Verfügbarkeitsaktualisierung: '
+                                . $e->getMessage(),
+                            0
+                        );
+                    }
+
+                    continue;
+                }
+
                 // ------------------------------------------
                 // 1. Einzellicht
                 // ------------------------------------------
@@ -799,10 +863,129 @@ class HW20_HueBridge extends IPSModule
 
 
 
+    /**
+     * Sucht ein Hue-Gerät anhand seiner technischen Device-ID.
+     *
+     * Die Suche berücksichtigt alle Bridge-Kategorien.
+     *
+     * @param string $BridgeKey
+     * @param string $DeviceID
+     * @return array|null
+     */
+    private function FindHueDeviceByDeviceID(
+        string $BridgeKey,
+        string $DeviceID
+    ): ?array {
+
+        $BridgeKey = strtoupper(trim($BridgeKey));
+        $DeviceID = trim($DeviceID);
+
+        if ($BridgeKey === '' || $DeviceID === '') {
+            return null;
+        }
+
+        $HueDataCategoryID = @IPS_GetObjectIDByIdent(
+            HW20_HUE_DATA_IDENT,
+            HW20_FRAMEWORK_CATEGORY_ID
+        );
+
+        if ($HueDataCategoryID === false) {
+            return null;
+        }
+
+        $HueDevicesID = @IPS_GetObjectIDByIdent(
+            HW20_HUE_DEVICES_IDENT,
+            $HueDataCategoryID
+        );
+
+        if ($HueDevicesID === false) {
+            return null;
+        }
+
+        // Alle Bridge-Kategorien durchsuchen.
+        foreach (IPS_GetChildrenIDs($HueDevicesID) as $BridgeID) {
+
+            if (
+                IPS_GetObject($BridgeID)['ObjectType']
+                !== OBJECTTYPE_CATEGORY
+            ) {
+                continue;
+            }
+
+            // Geräte unterhalb dieser Bridge durchsuchen.
+            foreach (IPS_GetChildrenIDs($BridgeID) as $ChildID) {
+
+                if (
+                    IPS_GetObject($ChildID)['ObjectType']
+                    !== OBJECTTYPE_CATEGORY
+                ) {
+                    continue;
+                }
+
+                $HueDataID = @IPS_GetObjectIDByIdent(
+                    'HueData',
+                    $ChildID
+                );
+
+                if ($HueDataID === false) {
+                    continue;
+                }
+
+                $HueData = json_decode(
+                    GetValueString($HueDataID),
+                    true
+                );
+
+                if (!is_array($HueData)) {
+                    continue;
+                }
+
+                // Bridge-Zuordnung prüfen.
+                if (
+                    strtoupper((string)($HueData['bridge'] ?? ''))
+                    !== $BridgeKey
+                ) {
+                    continue;
+                }
+
+                // Technische Geräte-ID vergleichen.
+                if (
+                    (string)($HueData['device_id'] ?? '')
+                    !== $DeviceID
+                ) {
+                    continue;
+                }
+
+                return [
+                    'symcon_id' => (int)(
+                        $HueData['symcon_id'] ?? $ChildID
+                    ),
+                    'name' => $HueData['name']
+                        ?? IPS_GetName($ChildID),
+                    'device_id' => $DeviceID
+                ];
+            }
+        }
+
+        return null;
+    }
+
+
+
+
+
     private function FindHueSymconObject(
         string $ResourceType,
         array $Resource
     ): ?array {
+
+        $BridgeKey = strtoupper(
+            trim($this->ReadPropertyString('BridgeKey'))
+        );
+
+        if ($BridgeKey === '') {
+            return null;
+        }
 
         $HueDataCategoryID = @IPS_GetObjectIDByIdent(
             HW20_HUE_DATA_IDENT,
@@ -832,41 +1015,27 @@ class HW20_HueBridge extends IPSModule
             return null;
         }
 
-        $ParentID = @IPS_GetObjectIDByIdent(
-            HW20_HUE_BRIDGE_PENTHAUS_IDENT,
-            $HueDevicesID
-        );
-
-        if ($ParentID === false) {
-            $this->SendDebug(
-                __FUNCTION__,
-                'Hue-Bridge-Kategorie nicht gefunden.',
-                0
-            );
-            return null;
-        }
-
-        $BridgeKey = strtoupper(
-            $this->ReadPropertyString('BridgeKey')
-        );
-
         $ResourceID = '';
         $GroupedLightID = '';
 
         if ($ResourceType === 'light') {
 
-            $ResourceID = (string)($Resource['id'] ?? '');
+            $ResourceID = trim(
+                (string)($Resource['id'] ?? '')
+            );
 
         } elseif ($ResourceType === 'grouped_light') {
 
-            $GroupedLightID = (string)($Resource['id'] ?? '');
+            $GroupedLightID = trim(
+                (string)($Resource['id'] ?? '')
+            );
 
-            $ResourceID = (string)(
-                $Resource['owner']['rid'] ?? ''
+            $ResourceID = trim(
+                (string)($Resource['owner']['rid'] ?? '')
             );
 
             $ResourceType = strtolower(
-                (string)($Resource['owner']['rtype'] ?? '')
+                trim((string)($Resource['owner']['rtype'] ?? ''))
             );
 
             if (!in_array($ResourceType, ['room', 'zone'], true)) {
@@ -877,74 +1046,95 @@ class HW20_HueBridge extends IPSModule
             return null;
         }
 
-        if ($ResourceID === '') {
+        if (
+            $ResourceID === ''
+            || (
+                $ResourceType !== 'light'
+                && $GroupedLightID === ''
+            )
+        ) {
             return null;
         }
 
-        foreach (IPS_GetChildrenIDs($ParentID) as $ChildID) {
+        // Alle Bridge-Kategorien durchsuchen.
+        foreach (IPS_GetChildrenIDs($HueDevicesID) as $BridgeID) {
 
             if (
-                IPS_GetObject($ChildID)['ObjectType']
+                IPS_GetObject($BridgeID)['ObjectType']
                 !== OBJECTTYPE_CATEGORY
             ) {
                 continue;
             }
 
-            $HueDataID = @IPS_GetObjectIDByIdent(
-                'HueData',
-                $ChildID
-            );
+            // Geräte und Gruppen unterhalb der Bridge durchsuchen.
+            foreach (IPS_GetChildrenIDs($BridgeID) as $ChildID) {
 
-            if ($HueDataID === false) {
-                continue;
-            }
+                if (
+                    IPS_GetObject($ChildID)['ObjectType']
+                    !== OBJECTTYPE_CATEGORY
+                ) {
+                    continue;
+                }
 
-            $HueData = json_decode(
-                GetValueString($HueDataID),
-                true
-            );
-
-            if (!is_array($HueData)) {
-                continue;
-            }
-
-            if (
-                strtoupper((string)($HueData['bridge'] ?? ''))
-                !== $BridgeKey
-            ) {
-                continue;
-            }
-
-            if ($ResourceType === 'light') {
-
-                $Match = (
-                    (string)($HueData['light_rid'] ?? '')
-                    === $ResourceID
+                $HueDataID = @IPS_GetObjectIDByIdent(
+                    'HueData',
+                    $ChildID
                 );
 
-            } else {
+                if ($HueDataID === false) {
+                    continue;
+                }
 
-                $Match = (
-                    strtolower((string)($HueData['resource_type'] ?? ''))
-                    === $ResourceType
-                    &&
-                    (string)($HueData['resource_id'] ?? '')
-                    === $ResourceID
-                    &&
-                    (string)($HueData['grouped_light_id'] ?? '')
-                    === $GroupedLightID
+                $HueData = json_decode(
+                    GetValueString($HueDataID),
+                    true
                 );
-            }
 
-            if ($Match) {
-                return [
-                    'symcon_id' => (int)(
-                        $HueData['symcon_id'] ?? $ChildID
-                    ),
-                    'name' => $HueData['name'] ?? IPS_GetName($ChildID),
-                    'resource_id' => $ResourceID,
-                    'resource_type' => $ResourceType
-                ];
+                if (!is_array($HueData)) {
+                    continue;
+                }
+
+                // Bridge-Zuordnung prüfen.
+                if (
+                    strtoupper((string)($HueData['bridge'] ?? ''))
+                    !== $BridgeKey
+                ) {
+                    continue;
+                }
+
+                // Licht oder Gruppe zuordnen.
+                if ($ResourceType === 'light') {
+
+                    $Match = (
+                        (string)($HueData['light_rid'] ?? '')
+                        === $ResourceID
+                    );
+
+                } else {
+
+                    $Match = (
+                        strtolower((string)($HueData['resource_type'] ?? ''))
+                        === $ResourceType
+                        &&
+                        (string)($HueData['resource_id'] ?? '')
+                        === $ResourceID
+                        &&
+                        (string)($HueData['grouped_light_id'] ?? '')
+                        === $GroupedLightID
+                    );
+                }
+
+                if ($Match) {
+                    return [
+                        'symcon_id' => (int)(
+                            $HueData['symcon_id'] ?? $ChildID
+                        ),
+                        'name' => $HueData['name']
+                            ?? IPS_GetName($ChildID),
+                        'resource_id' => $ResourceID,
+                        'resource_type' => $ResourceType
+                    ];
+                }
             }
         }
 

@@ -16,21 +16,22 @@ declare(strict_types=1);
 class HW20_HueEventProcessor
 {
     
-    /**
-     * Normalisiert ein einzelnes Hue-SSE-Ressourcenereignis.
-     *
-     * Unterstützte Ressourcen:
-     * - light
-     * - grouped_light (Room / Zone)
-     *
-     * SSE-Ereignisse enthalten nur tatsächlich geänderte
-     * Eigenschaften. Nicht enthaltene Werte werden nicht ergänzt.
-     *
-     * @param string $BridgeKey Bridge-Kennung
-     * @param array  $Event     Einzelne Hue-Ressource aus dem SSE-Event
-     *
-     * @return array Normalisierte Ressource oder Fehler
-     */
+        /**
+         * Normalisiert ein einzelnes Hue-SSE-Ressourcenereignis.
+         *
+         * Unterstützte Ressourcen:
+         * - light
+         * - grouped_light (Room / Zone)
+         *
+         * SSE-Ereignisse enthalten nur tatsächlich geänderte
+         * Eigenschaften. Nicht enthaltene Werte werden nicht ergänzt.
+         *
+         * @param string $BridgeKey Bridge-Kennung
+         * @param array  $Event     Einzelne Hue-Ressource aus dem SSE-Event
+         *
+         * @return array Normalisierte Ressource oder Fehler
+         */
+
     public function NormalizeEvent(
         string $BridgeKey,
         array $Event
@@ -50,184 +51,254 @@ class HW20_HueEventProcessor
         }
 
         // --------------------------------------------------
-        // 2. Ressourcentyp und Identifikation ermitteln
+        // 2. Ressourcentyp ermitteln
         // --------------------------------------------------
 
         $EventType = strtolower(
             trim((string)($Event['type'] ?? ''))
         );
 
-        $ResourceType = $EventType;
-        $ResourceID = '';
-        $LightRID = null;
-        $GroupedLightID = null;
+        // --------------------------------------------------
+        // 3. Einzellicht
+        // --------------------------------------------------
 
-        switch ($EventType) {
+        if ($EventType === 'light') {
 
-            // ----------------------------------------------
-            // Einzellicht
-            // ----------------------------------------------
+            $ResourceID = trim(
+                (string)($Event['id'] ?? '')
+            );
 
-            case 'light':
-
-                $ResourceID = trim(
-                    (string)($Event['id'] ?? '')
-                );
-
-                $LightRID = $ResourceID;
-
-                break;
-
-            // ----------------------------------------------
-            // Gruppenlicht einer Room-/Zone-Ressource
-            // ----------------------------------------------
-
-            case 'grouped_light':
-
-                $GroupedLightID = trim(
-                    (string)($Event['id'] ?? '')
-                );
-
-                $Owner = $Event['owner'] ?? [];
-
-                if (!is_array($Owner)) {
-                    return [
-                        'ok' => false,
-                        'error' => 'Ungültige Owner-Daten im Gruppenereignis.'
-                    ];
-                }
-
-                $ResourceType = strtolower(
-                    trim((string)($Owner['rtype'] ?? ''))
-                );
-                
-                // Bridge-Home-Ereignisse werden nicht verarbeitet.
-                if ($ResourceType === 'bridge_home') {
-                    return [
-                        'ok' => true,
-                        'ignored' => true,
-                        'reason' => 'Bridge-Home-Ereignis wird ignoriert.'
-                    ];
-                }
-
-                if (!in_array(
-                    $ResourceType,
-                    ['room', 'zone'],
-                    true
-                )) {
-                    return [
-                        'ok' => false,
-                        'error' => 'Ungültiger Ressourcentyp im Gruppenereignis.'
-                    ];
-                }
-
-                $ResourceID = trim(
-                    (string)($Owner['rid'] ?? '')
-                );
-
-                break;
-
-            default:
-
+            if ($ResourceID === '') {
                 return [
                     'ok' => false,
-                    'error' => 'Nicht unterstützter SSE-Ressourcentyp: '
-                        . $EventType
+                    'error' => 'Light Resource-ID fehlt.'
                 ];
-        }
+            }
 
-        // --------------------------------------------------
-        // 3. Identifikationsdaten prüfen
-        // --------------------------------------------------
+            $State = [];
 
-        if ($ResourceID === '') {
+            if (
+                isset($Event['on'])
+                && is_array($Event['on'])
+                && array_key_exists('on', $Event['on'])
+            ) {
+                $State['on'] = $Event['on']['on'];
+            }
+
+            if (
+                isset($Event['dimming'])
+                && is_array($Event['dimming'])
+                && array_key_exists('brightness', $Event['dimming'])
+            ) {
+                $Brightness = $Event['dimming']['brightness'];
+
+                $State['brightness'] = is_numeric($Brightness)
+                    ? (float)$Brightness
+                    : null;
+            }
+
+            if (
+                isset($Event['color'])
+                && is_array($Event['color'])
+                && array_key_exists('xy', $Event['color'])
+            ) {
+                $State['color'] = [
+                    'xy' => $Event['color']['xy']
+                ];
+            }
+
+            if (
+                isset($Event['color_temperature'])
+                && is_array($Event['color_temperature'])
+                && array_key_exists('mirek', $Event['color_temperature'])
+            ) {
+                $State['color_temperature'] = [
+                    'mirek' => $Event['color_temperature']['mirek']
+                ];
+            }
+
             return [
-                'ok' => false,
-                'error' => 'Resource-ID fehlt im SSE-Ereignis.'
+                'ok' => true,
+                'bridge' => $BridgeKey,
+                'resource_type' => 'light',
+                'resource_id' => $ResourceID,
+                'light_rid' => $ResourceID,
+                'grouped_light_id' => null,
+                'name' => $Event['metadata']['name'] ?? null,
+                'state' => $State,
+                'raw' => $Event
             ];
         }
 
-        if (
-            $EventType === 'grouped_light'
-            && $GroupedLightID === ''
-        ) {
+        // --------------------------------------------------
+        // 4. Gruppenlicht (Room / Zone)
+        // --------------------------------------------------
+
+        if ($EventType === 'grouped_light') {
+
+            $GroupedLightID = trim(
+                (string)($Event['id'] ?? '')
+            );
+
+            $Owner = $Event['owner'] ?? [];
+
+            if (!is_array($Owner)) {
+                return [
+                    'ok' => false,
+                    'error' => 'Ungültige Owner-Daten im Gruppenereignis.'
+                ];
+            }
+
+            $ResourceType = strtolower(
+                trim((string)($Owner['rtype'] ?? ''))
+            );
+
+            if ($ResourceType === 'bridge_home') {
+                return [
+                    'ok' => true,
+                    'ignored' => true,
+                    'reason' => 'Bridge-Home-Ereignis wird ignoriert.'
+                ];
+            }
+
+            if (!in_array($ResourceType, ['room', 'zone'], true)) {
+                return [
+                    'ok' => false,
+                    'error' => 'Ungültiger Ressourcentyp im Gruppenereignis.'
+                ];
+            }
+
+            $ResourceID = trim(
+                (string)($Owner['rid'] ?? '')
+            );
+
+            if ($ResourceID === '' || $GroupedLightID === '') {
+                return [
+                    'ok' => false,
+                    'error' => 'Resource-ID oder Grouped-Light-ID fehlt.'
+                ];
+            }
+
+            $State = [];
+
+            if (
+                isset($Event['on'])
+                && is_array($Event['on'])
+                && array_key_exists('on', $Event['on'])
+            ) {
+                $State['on'] = $Event['on']['on'];
+            }
+
+            if (
+                isset($Event['dimming'])
+                && is_array($Event['dimming'])
+                && array_key_exists('brightness', $Event['dimming'])
+            ) {
+                $Brightness = $Event['dimming']['brightness'];
+
+                $State['brightness'] = is_numeric($Brightness)
+                    ? (float)$Brightness
+                    : null;
+            }
+
+            if (
+                isset($Event['color'])
+                && is_array($Event['color'])
+                && array_key_exists('xy', $Event['color'])
+            ) {
+                $State['color'] = [
+                    'xy' => $Event['color']['xy']
+                ];
+            }
+
+            if (
+                isset($Event['color_temperature'])
+                && is_array($Event['color_temperature'])
+                && array_key_exists('mirek', $Event['color_temperature'])
+            ) {
+                $State['color_temperature'] = [
+                    'mirek' => $Event['color_temperature']['mirek']
+                ];
+            }
+
             return [
-                'ok' => false,
-                'error' => 'Grouped-Light-ID fehlt im SSE-Ereignis.'
+                'ok' => true,
+                'bridge' => $BridgeKey,
+                'resource_type' => $ResourceType,
+                'resource_id' => $ResourceID,
+                'light_rid' => null,
+                'grouped_light_id' => $GroupedLightID,
+                'name' => $Event['metadata']['name'] ?? null,
+                'state' => $State,
+                'raw' => $Event
             ];
         }
 
         // --------------------------------------------------
-        // 4. Nur tatsächlich enthaltene Zustandsänderungen
-        //    in die HW20-Struktur übernehmen
+        // 5. Geräteverfügbarkeit
         // --------------------------------------------------
 
-        $State = [];
+        if ($EventType === 'zigbee_connectivity') {
 
-        // Ein/Aus
-        if (
-            isset($Event['on'])
-            && is_array($Event['on'])
-            && array_key_exists('on', $Event['on'])
-        ) {
-            $State['on'] = $Event['on']['on'];
-        }
+            $Owner = $Event['owner'] ?? [];
 
-        // Helligkeit
-        if (
-            isset($Event['dimming'])
-            && is_array($Event['dimming'])
-            && array_key_exists('brightness', $Event['dimming'])
-        ) {
-            $Brightness = $Event['dimming']['brightness'];
+            if (!is_array($Owner)) {
+                return [
+                    'ok' => false,
+                    'error' => 'Ungültige Owner-Daten im Connectivity-Ereignis.'
+                ];
+            }
 
-            $State['brightness'] = is_numeric($Brightness)
-                ? (float)$Brightness
-                : null;
-        }
+            $DeviceID = trim(
+                (string)($Owner['rid'] ?? '')
+            );
 
-        // XY-Farbe
-        if (
-            isset($Event['color'])
-            && is_array($Event['color'])
-            && array_key_exists('xy', $Event['color'])
-        ) {
-            $State['color'] = [
-                'xy' => $Event['color']['xy']
+            if (
+                strtolower((string)($Owner['rtype'] ?? ''))
+                !== 'device'
+                || $DeviceID === ''
+            ) {
+                return [
+                    'ok' => false,
+                    'error' => 'Ungültige Geräteidentifikation im Connectivity-Ereignis.'
+                ];
+            }
+
+            $Status = strtolower(
+                trim((string)($Event['status'] ?? ''))
+            );
+
+            if (!in_array(
+                $Status,
+                ['connected', 'disconnected', 'connectivity_issue'],
+                true
+            )) {
+                return [
+                    'ok' => false,
+                    'error' => 'Unbekannter Connectivity-Status: ' . $Status
+                ];
+            }
+
+            return [
+                'ok' => true,
+                'bridge' => $BridgeKey,
+                'resource_type' => 'zigbee_connectivity',
+                'device_id' => $DeviceID,
+                'presence_status' => $Status,
+                'raw' => $Event
             ];
         }
 
-        // Farbtemperatur
-        if (
-            isset($Event['color_temperature'])
-            && is_array($Event['color_temperature'])
-            && array_key_exists('mirek', $Event['color_temperature'])
-        ) {
-            $State['color_temperature'] = [
-                'mirek' => $Event['color_temperature']['mirek']
-            ];
-        }
-
         // --------------------------------------------------
-        // 5. Einheitliche Rückgabestruktur
+        // 6. Nicht benötigte Ressourcentypen ignorieren
         // --------------------------------------------------
 
         return [
             'ok' => true,
-            'bridge' => $BridgeKey,
-
-            'resource_type' => $ResourceType,
-            'resource_id' => $ResourceID,
-
-            'light_rid' => $LightRID,
-            'grouped_light_id' => $GroupedLightID,
-
-            'name' => $Event['metadata']['name'] ?? null,
-
-            'state' => $State,
-
-            'raw' => $Event
+            'ignored' => true,
+            'reason' => 'Nicht benötigter Ressourcentyp: ' . $EventType
         ];
     }
+
 
 }//end class
