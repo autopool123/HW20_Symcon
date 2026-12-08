@@ -258,6 +258,76 @@ class HW20_GroupManager
         }
     }
 
+
+    /**
+     * Prüft, ob unterhalb eines Parents bereits eine HW20-Gruppe
+     * mit dem angegebenen Namen existiert.
+     *
+     * Der Vergleich erfolgt ohne Beachtung der Groß-/Kleinschreibung.
+     *
+     * @param int    $ParentID  Symcon-ID des Elternobjekts
+     * @param string $GroupName Zu prüfender Gruppenname
+     *
+     * @return bool true, wenn der Gruppenname bereits vergeben ist
+     */
+    public function GroupNameExists(
+        int $ParentID,
+        string $GroupName
+    ): bool {
+        $GroupName = trim($GroupName);
+
+        if ($GroupName === '') {
+            throw new InvalidArgumentException(
+                'Der Gruppenname darf nicht leer sein.'
+            );
+        }
+
+        $Parent = @IPS_GetObject($ParentID);
+
+        if (!is_array($Parent) || ($Parent['ObjectType'] ?? null) !== 0) {
+            throw new InvalidArgumentException(
+                'ParentID muss auf ein vorhandenes Symcon-Kategorieobjekt zeigen.'
+            );
+        }
+
+        $SearchName = function_exists('mb_strtolower')
+            ? mb_strtolower($GroupName, 'UTF-8')
+            : strtolower($GroupName);
+
+        foreach (IPS_GetChildrenIDs($ParentID) as $ObjectID) {
+            $Object = IPS_GetObject($ObjectID);
+
+            // Nur Kategorieobjekte berücksichtigen.
+            if (($Object['ObjectType'] ?? null) !== 0) {
+                continue;
+            }
+
+            // Nur echte HW20-Gruppen berücksichtigen.
+            $DataID = @IPS_GetObjectIDByIdent(
+                self::GROUP_DATA_IDENT,
+                $ObjectID
+            );
+
+            if ($DataID === false) {
+                continue;
+            }
+
+            $Data = $this->GetGroupData($ObjectID);
+
+            $ExistingName = function_exists('mb_strtolower')
+                ? mb_strtolower($Data['group_name'], 'UTF-8')
+                : strtolower($Data['group_name']);
+
+            if ($ExistingName === $SearchName) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+
+
     /**
      * Löscht eine HW20-Gruppe anhand ihrer Symcon-ObjectID.
      *
