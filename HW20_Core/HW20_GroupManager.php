@@ -480,21 +480,50 @@ class HW20_GroupManager
             );
         }
 
-        if (!defined('HW20_MEMBER_TYPES_VALID')) {
+        if (
+            !defined('HW20_MEMBER_TYPES_VALID') ||
+            !defined('HW20_MEMBER_SYMCON_OBJECT_TYPES')
+        ) {
             throw new RuntimeException(
-                'Die zentrale Typdefinition HW20_MEMBER_TYPES_VALID wurde nicht geladen.'
+                'Die zentralen HW20-Member-Typdefinitionen wurden nicht geladen.'
             );
         }
 
         $ValidTypes = constant('HW20_MEMBER_TYPES_VALID');
+        $ObjectTypes = constant('HW20_MEMBER_SYMCON_OBJECT_TYPES');
+
         if (!is_array($ValidTypes) || !in_array($Member['type'], $ValidTypes, true)) {
             throw new InvalidArgumentException(
                 'Ungültiger HW20-Mitgliedertyp: ' . $Member['type']
             );
         }
 
+        if (!is_array($ObjectTypes) || !array_key_exists($Member['type'], $ObjectTypes)) {
+            throw new RuntimeException(
+                'Für den HW20-Mitgliedertyp ist kein Symcon-Objekttyp definiert: ' .
+                $Member['type']
+            );
+        }
+
         if ($CheckObjectExists) {
-            $this->AssertObjectExists($Member['object_id']);
+            $Object = @IPS_GetObject($Member['object_id']);
+
+            if (!is_array($Object)) {
+                throw new InvalidArgumentException(
+                    'Das Symcon-Objekt mit der ID ' . $Member['object_id'] . ' existiert nicht.'
+                );
+            }
+
+            $ExpectedObjectType = $ObjectTypes[$Member['type']];
+            $ActualObjectType = $Object['ObjectType'] ?? null;
+
+            if ($ActualObjectType !== $ExpectedObjectType) {
+                throw new InvalidArgumentException(
+                    'Falscher Symcon-Objekttyp für ' . $Member['type'] .
+                    '. Erwartet: ' . $ExpectedObjectType .
+                    ', vorhanden: ' . var_export($ActualObjectType, true)
+                );
+            }
         }
 
         return [
