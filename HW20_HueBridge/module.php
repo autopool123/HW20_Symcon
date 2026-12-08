@@ -229,15 +229,21 @@ $this->SendDebug(
     0
 );
 
+
+
+
+        // Hue API Objekt bei Bedarf initialisieren
         if ($this->HueApi === null) {
-            return [
-                'ok' => false,
-                'http_code' => 0,
-                'data' => [],
-                'errors' => [],
-                'error' => 'Hue API Objekt ist nicht initialisiert.',
-                'raw' => ''
-            ];
+
+            $this->HueApi = new HW20_HueApi(
+                fn(string $Key): ?array => $this->ResolveBridgeConfig($Key)
+            );
+
+            $this->SendDebug(
+                'HueRequest',
+                'HW20_HueApi wurde neu initialisiert.',
+                0
+            );
         }
 
         return $this->HueApi->HueRequest(
