@@ -1,0 +1,301 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * HW20_HueApi
+ *
+ * Kapselt die Kommunikation mit der Philips Hue API V2.
+ * Die Klasse ist unabhängig von IPSModule und erhält die
+ * Bridge-Konfiguration über einen Resolver des aufrufenden Moduls.
+ */
+class HW20_HueApi
+{
+    /** @var callable */
+    private $BridgeConfigResolver;
+
+    /**
+     * @param callable $BridgeConfigResolver Liefert für einen BridgeKey
+     *        die Bridge-Konfiguration oder null.
+     */
+    public function __construct(callable $BridgeConfigResolver)
+    {
+        $this->BridgeConfigResolver = $BridgeConfigResolver;
+    }
+
+    /**
+     * Ermittelt die Konfiguration einer Hue-Bridge.
+     *
+     * @param string $BridgeKey
+     * @return array|null
+     */
+    public function ResolveBridgeConfig(string $BridgeKey): ?array
+    {
+        return ($this->BridgeConfigResolver)($BridgeKey);
+    }
+
+    /**
+     * Allgemeiner Hue API V2 Aufruf.
+     *
+     * Unterstützte Methoden: GET, PUT, POST, DELETE
+     *
+     * @param string $BridgeKey
+     * @param string $Method
+     * @param string $ResourcePath
+     * @param array|null $Payload
+     * @return array
+     */
+    public function HueRequest(
+        string $BridgeKey,
+        string $Method,
+        string $ResourcePath,
+        ?array $Payload = null
+    ): array {
+        $BridgeKey = strtoupper(trim($BridgeKey));
+        $Method = strtoupper(trim($Method));
+
+        $Failure = [
+            'ok' => false,
+            'http_code' => 0,
+            'data' => [],
+            'errors' => [],
+            'error' => '',
+            'raw' => ''
+        ];
+
+        if ($BridgeKey === '') {
+            $Failure['error'] = 'BridgeKey darf nicht leer sein.';
+            return $Failure;
+        }
+
+        if (!in_array($Method, ['GET', 'PUT', 'POST', 'DELETE'], true)) {
+            $Failure['error'] = 'Nicht unterstützte HTTP-Methode: ' . $Method;
+            return $Failure;
+        }
+
+        $ResourcePath = trim(
+            $ResourcePath,
+            " \t\n\r\0\x0B/"
+        );
+
+        if ($ResourcePath === '') {
+            $Failure['error'] = 'Hue-Resource-Pfad ist leer.';
+            return $Failure;
+        }
+
+        // Nur den eigentlichen Resource-Pfad akzeptieren.
+        if (strpos($ResourcePath, 'clip/v2/resource/') === 0) {
+            $ApiPath = '/' . $ResourcePath;
+        } else {
+            $ApiPath = '/clip/v2/resource/' . $ResourcePath;
+        }
+
+        // Bridge-Konfiguration über den Resolver des aufrufenden Moduls.
+        $Bridge = $this->ResolveBridgeConfig($BridgeKey);
+
+        if ($Bridge === null) {
+            $Failure['error'] =
+                'Hue-Bridge-Konfiguration fehlt oder ist ungültig: '
+                . $BridgeKey;
+            return $Failure;
+        }
+
+        // HTTPS-Verbindung aufbauen.
+        $URL = 'https://' . $Bridge['ip'] . $ApiPath;
+        $Curl = curl_init($URL);
+
+        if ($Curl === false) {
+            $Failure['error'] = 'cURL konnte nicht initialisiert werden.';
+            return $Failure;
+        }
+
+        $Headers = [
+            'hue-application-key: ' . $Bridge['api_user'],
+            'Accept: application/json'
+        ];
+
+        $Options = [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CUSTOMREQUEST => $Method,
+            CURLOPT_HTTPHEADER => $Headers,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT => 8,
+
+            // Lokale Hue Bridge mit selbstsigniertem Zertifikat.
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => 0
+        ];
+
+        // JSON-Payload für Schreibzugriffe.
+        if (
+            $Payload !== null
+            && in_array($Method, ['PUT', 'POST'], true)
+        ) {
+            $JSON = json_encode(
+                $Payload,
+                JSON_UNESCAPED_SLASHES
+            );
+
+            if ($JSON === false) {
+                unset($Curl);
+                $Failure['error'] =
+                    'Payload konnte nicht als JSON kodiert werden.';
+                return $Failure;
+            }
+
+            $Headers[] = 'Content-Type: application/json';
+            $Options[CURLOPT_HTTPHEADER] = $Headers;
+            $Options[CURLOPT_POSTFIELDS] = $JSON;
+        }
+
+        curl_setopt_array($Curl, $Options);
+
+        $Raw = curl_exec($Curl);
+        $CurlError = curl_error($Curl);
+        $HttpCode = (int)curl_getinfo(
+            $Curl,
+            CURLINFO_HTTP_CODE
+        );
+
+        unset($Curl);
+
+        // Transportfehler.
+        if ($Raw === false) {
+            $Failure['http_code'] = $HttpCode;
+            $Failure['error'] = 'cURL-Fehler: ' . $CurlError;
+            return $Failure;
+        }
+
+        // JSON-Antwort dekodieren.
+        $Decoded = json_decode($Raw, true);
+
+        if (!is_array($Decoded)) {
+            $Failure['http_code'] = $HttpCode;
+            $Failure['error'] =
+                'Hue Bridge lieferte keine gültige JSON-Antwort.';
+            $Failure['raw'] = (string)$Raw;
+            return $Failure;
+        }
+
+        $Errors = (
+            isset($Decoded['errors'])
+            && is_array($Decoded['errors'])
+        )
+            ? $Decoded['errors']
+            : [];
+
+        $HttpOK = (
+            $HttpCode >= 200
+            && $HttpCode < 300
+        );
+
+        $ApiOK = count($Errors) === 0;
+        $ErrorText = '';
+
+        if (!$HttpOK) {
+            $ErrorText = 'HTTP-Fehler ' . $HttpCode;
+        }
+
+        if (!$ApiOK) {
+            $ErrorJSON = json_encode(
+                $Errors,
+                JSON_UNESCAPED_UNICODE
+                | JSON_UNESCAPED_SLASHES
+            );
+
+            $ErrorText .= (
+                $ErrorText !== '' ? '; ' : ''
+            ) . 'Hue-API meldet Fehler: '
+                . ($ErrorJSON !== false
+                    ? $ErrorJSON
+                    : 'unbekannter API-Fehler');
+        }
+
+        return [
+            'ok' => ($HttpOK && $ApiOK),
+            'http_code' => $HttpCode,
+            'data' => (
+                isset($Decoded['data'])
+                && is_array($Decoded['data'])
+            )
+                ? $Decoded['data']
+                : [],
+            'errors' => $Errors,
+            'error' => $ErrorText,
+            'raw' => (string)$Raw
+        ];
+    }
+
+    /**
+     * Ruft mehrere Hue-API-Ressourcen einer Bridge nacheinander ab.
+     * Die Einzelantworten bleiben unter ihrem Resource-Namen erhalten.
+     *
+     * @param string $BridgeKey
+     * @param array $ResourcePaths
+     * @return array
+     */
+    public function HueRequestMultiple(
+        string $BridgeKey,
+        array $ResourcePaths
+    ): array {
+        $BridgeKey = strtoupper(trim($BridgeKey));
+
+        if ($BridgeKey === '') {
+            return [
+                'ok' => false,
+                'bridge' => '',
+                'resources' => [],
+                'errors' => ['BridgeKey darf nicht leer sein.']
+            ];
+        }
+
+        if ($ResourcePaths === []) {
+            return [
+                'ok' => false,
+                'bridge' => $BridgeKey,
+                'resources' => [],
+                'errors' => ['Es wurden keine Ressourcen angegeben.']
+            ];
+        }
+
+        $Results = [];
+        $Errors = [];
+
+        foreach ($ResourcePaths as $ResourcePath) {
+            if (!is_string($ResourcePath) || trim($ResourcePath) === '') {
+                $Errors[] =
+                    'Ungültiger Resource-Pfad in der Sammelabfrage.';
+                continue;
+            }
+
+            $ResourcePath = trim($ResourcePath);
+
+            if (array_key_exists($ResourcePath, $Results)) {
+                $Errors[] =
+                    'Ressource mehrfach angegeben: ' . $ResourcePath;
+                continue;
+            }
+
+            $Result = $this->HueRequest(
+                $BridgeKey,
+                'GET',
+                $ResourcePath
+            );
+
+            $Results[$ResourcePath] = $Result;
+
+            if (empty($Result['ok'])) {
+                $Errors[] = $ResourcePath . ': ' . (
+                    (string)($Result['error'] ?? 'Unbekannter API-Fehler')
+                );
+            }
+        }
+
+        return [
+            'ok' => count($Errors) === 0
+                && count($Results) === count($ResourcePaths),
+            'bridge' => $BridgeKey,
+            'resources' => $Results,
+            'errors' => $Errors
+        ];
+    }
+}
