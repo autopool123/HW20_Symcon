@@ -214,6 +214,21 @@ class HW20_HueBridge extends IPSModule
         ?array $Payload = null
     ): array {
 
+
+    // 1. Methode wurde aufgerufen
+$this->SendDebug(
+    'HueRequest',
+    'Aufgerufen: ' . $BridgeKey . ' / ' . $Method . ' / ' . $ResourcePath,
+    0
+);
+
+// 2. Zustand des Klassenobjekts prüfen
+$this->SendDebug(
+    'HueRequest',
+    'HueApi-Objekt: ' . ($this->HueApi === null ? 'NULL' : 'INITIALISIERT'),
+    0
+);
+
         if ($this->HueApi === null) {
             return [
                 'ok' => false,
