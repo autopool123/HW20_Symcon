@@ -267,13 +267,12 @@ class HW20_GroupManager
      *
      * @param int    $ParentID  Symcon-ID des Elternobjekts
      * @param string $GroupName Zu prüfender Gruppenname
-     *
-     * @return bool true, wenn der Gruppenname bereits vergeben ist
+     * @return int|false ObjectID der Gruppe oder false, wenn nicht vorhanden
      */
     public function GroupNameExists(
         int $ParentID,
         string $GroupName
-    ): bool {
+    ): int|false{
         $GroupName = trim($GroupName);
 
         if ($GroupName === '') {
@@ -319,10 +318,9 @@ class HW20_GroupManager
                 : strtolower($Data['group_name']);
 
             if ($ExistingName === $SearchName) {
-                return true;
+                return $ObjectID;
             }
         }
-
         return false;
     }
 
