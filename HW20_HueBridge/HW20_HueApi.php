@@ -50,6 +50,8 @@ class HW20_HueApi
         string $ResourcePath,
         ?array $Payload = null
     ): array {
+
+    
         $BridgeKey = strtoupper(trim($BridgeKey));
         $Method = strtoupper(trim($Method));
 
