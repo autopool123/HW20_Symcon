@@ -1856,3 +1856,36 @@ Diese Prüfungen bleiben weitere Arbeitsschritte.
 
 Die Auslagerung betrifft den aktiven HTTP-Aufrufpfad. Sie ändert nicht
 den bereits bestehenden SSE-Ereignisweg.
+
+
+---
+
+# Ergänzung – Herstellerneutrale Gruppenverwaltung im HW20_Core
+
+**Dokumentiert am:** 09.12.2026
+
+Die Gruppenverwaltung ist bewusst dem Modul `HW20_Core` zugeordnet. Eine Gruppe
+ist ein allgemeines HW20-Konzept und nicht an Philips Hue gebunden. Die
+Gruppenlogik soll deshalb herstellerneutral bleiben und perspektivisch auch
+von weiteren Geräte- bzw. Bridge-Integrationen genutzt werden können.
+
+`HW20_HueBridge` enthält dagegen die Hue-spezifische Kommunikation und
+Verarbeitung. Der `HW20_GroupManager` wird daher nicht einfach in
+`HW20_HueBridge` eingebunden. Die in `HW20_HueBridge/module.php` vorhandene
+Einbindungszeile
+
+```php
+//require_once __DIR__ . '/HW20_GroupManager.php';
+```
+
+ist auskommentiert und bleibt vorerst so. Die Datei liegt nicht im Verzeichnis
+von `HW20_HueBridge`; außerdem sind `HW20_Core` und `HW20_HueBridge`
+eigenständige IP-Symcon-Module. Ein `require_once` innerhalb des einen Moduls
+macht eine Klasse nicht automatisch im anderen Modul verfügbar.
+
+**Architekturregel:** Allgemeine, herstellerunabhängige Gruppenlogik gehört in
+`HW20_Core`; Hue-spezifische Funktionen gehören in `HW20_HueBridge`.
+Eine spätere Nutzung des GroupManagers durch ein Bridge-Modul muss über eine
+bewusst definierte modulübergreifende Schnittstelle erfolgen. Die bestehende
+Trennung wird nicht durch ein direktes Include aus dem HueBridge-Modul
+aufgehoben.
