@@ -133,3 +133,93 @@ Fehlerfällen sind noch festzulegen und zu testen.
 **Nächster konkreter Schritt:** Die aktuellen Dateien und die tatsächliche
 Klassenstruktur prüfen, bevor `HW20_TeachManager.php` angelegt oder bestehender
 Code verändert wird.
+
+
+## 7. Arbeitssitzung – 09.12.2026: Bestandsaufnahme GroupManager und Legacy-Skripte
+
+### 7.1 Geprüfte Quellcodedateien
+
+- `HW20_Core/HW20_GroupManager.php` wurde im aktuellen GitHub-Stand gelesen.
+- `HW20_HueBridge/HW20_HueDeviceManager.php` wurde im aktuellen GitHub-Stand gelesen.
+- Die Einbindung in `HW20_Core/module.php` und der auskommentierte Include in
+  `HW20_HueBridge/module.php` wurden im Zusammenhang betrachtet.
+
+### 7.2 Ergebnis zur Aufgabenverteilung
+
+**`HW20_GroupManager` – allgemeine HW20-Gruppenverwaltung**
+
+- Die Klasse ist herstellerneutral angelegt und gehört deshalb bewusst zu
+  `HW20_Core`.
+- Sie verwaltet Symcon-Gruppenobjekte und deren allgemeine Mitgliederdaten.
+- Die allgemeinen Mitgliederdaten liegen in der String-Variable
+  `HW20_GroupData` unter dem jeweiligen Gruppenobjekt.
+- Die Mitglieder werden über Symcon-Objekt-IDs und Mitgliedertypen referenziert.
+  Hue-spezifische Zustands- oder Bridge-Daten gehören nicht in diese allgemeine
+  Gruppenstruktur.
+- Die vorhandenen Gruppenfunktionen gelten weiterhin als abgeschlossen und
+  sollen für die nächsten Schritte grundsätzlich unverändert bleiben.
+
+**`HW20_HueDeviceManager` – Hue-spezifische Gruppendaten**
+
+- Die Klasse ergänzt die Gruppenobjekte um Hue-spezifische Informationen.
+- Dazu gehören unter anderem Bridge-Zuordnung, Resource-Typ und Resource-ID
+  sowie die ID des zugehörigen Grouped-Light-Objekts und Hue-Zustände.
+- Diese Informationen werden getrennt von den allgemeinen Gruppendaten in
+  einer eigenen `HueData`-Variable gehalten.
+- Damit sind allgemeine Gruppenstruktur und Hue-spezifische Gruppenergänzung
+  konzeptionell voneinander getrennt.
+
+### 7.3 Modulgrenze und Klassenverfügbarkeit
+
+- `HW20_Core` und `HW20_HueBridge` sind eigenständige IP-Symcon-Module.
+- Das Include von `HW20_GroupManager.php` in
+  `HW20_Core/module.php` bedeutet nicht automatisch, dass die Klasse auch
+  im PHP-Kontext von `HW20_HueBridge` verfügbar ist.
+- Der Include in `HW20_HueBridge/module.php` ist derzeit auskommentiert.
+- Eine modulübergreifende Nutzung muss daher über eine noch zu prüfende,
+  ausdrücklich definierte Schnittstelle erfolgen. Es wurde keine Änderung
+  am Programmcode vorgenommen.
+
+### 7.4 Legacy-Dateien
+
+Der Nutzer hat die bisherigen Skriptdateien inzwischen im Repository unter
+`HW20_HueBridge/docs/Legacy/` abgelegt. Diese Dateien dienen als historische
+Referenz für den Funktionsvergleich und sind nicht als aktive Laufzeitdateien
+zu behandeln.
+
+Der genaue Inhalt und die vollständige Zuordnung der Legacy-Dateien zu den
+aktuellen Klassen sind noch auszuwerten.
+
+### 7.5 Stand Teach
+
+- Die separate Klasse `HW20_TeachManager.php` bleibt die beschlossene
+  Architekturentscheidung.
+- Sie soll den Teach-Ablauf koordinieren und vorhandene Funktionen der
+  Gruppenverwaltung, Hue-Geräteverwaltung und Hue-Kommunikation nutzen.
+- Eine eigene Hue-Verbindung im TeachManager ist nicht vorgesehen.
+- Die benötigten Hue-API-Funktionen sollen erst bei konkretem Bedarf
+  schrittweise in `HW20_HueApi` übernommen bzw. dort optimiert werden.
+- Es wurde weiterhin keine Teach-Implementierung begonnen und kein
+  Programmcode geändert.
+
+### 7.6 Nächster konkreter Einstieg am 10.12.2026
+
+1. Die tatsächlich im Ordner `HW20_HueBridge/docs/Legacy/` abgelegten
+   Dateien im GitHub-Repository öffnen und vollständig prüfen.
+2. Die Funktionen der alten Skripte systematisch den aktuellen Klassen
+   `HW20_HueApi`, `HW20_HueDeviceManager`, `HW20_HueEventProcessor`
+   und `HW20_HueBridge` zuordnen.
+3. Eine Funktions-Migrationsmatrix erstellen: bereits übernommen,
+   teilweise übernommen, noch benötigt oder nicht mehr benötigt.
+4. Dabei insbesondere prüfen, welche Funktionen und Konstanten
+   `HW20_GroupManager` voraussetzt und wie er von anderen Komponenten
+   aufgerufen werden soll. Die bisherigen Suchtreffer zu den zentralen
+   Mitgliedertyp-Konstanten und Aufrufstellen waren noch nicht ausreichend;
+   dieser Punkt bleibt offen.
+5. Erst nach diesem Vergleich die konkreten Schnittstellen und den
+   ersten kleinen Umsetzungsschritt für `HW20_TeachManager.php` festlegen.
+
+**Wichtig für den Wiedereinstieg:** Nicht sofort mit dem Schreiben von
+`HW20_TeachManager.php` beginnen. Zuerst Legacy-Funktionsvergleich und
+Schnittstellenklärung abschließen. Bestehende Gruppenfunktionen nicht
+unnötig verändern.
