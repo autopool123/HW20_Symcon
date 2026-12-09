@@ -60,6 +60,22 @@ Die genaue Aufgabenteilung und die Methoden-Schnittstellen sind vor der Implemen
 anhand des aktuellen Quellcodes zu prüfen. Die Tabelle beschreibt die vorgesehene
 Rollenverteilung, nicht den Nachweis bereits vorhandener Methoden.
 
+
+
+### Ergänzte Architekturentscheidung – Gruppenverwaltung
+
+- `HW20_GroupManager` gehört bewusst zu `HW20_Core`, weil Gruppen ein
+  herstellerneutrales HW20-Konzept sind.
+- `HW20_HueBridge` bleibt für Hue-spezifische Kommunikation und Verarbeitung
+  zuständig.
+- Die Einbindung des GroupManagers in `HW20_HueBridge/module.php` bleibt
+  auskommentiert. Beide Komponenten sind eigenständige IP-Symcon-Module;
+  eine Klassenverfügbarkeit über Modulgrenzen hinweg wird nicht durch das
+  Include in `HW20_Core/module.php` hergestellt.
+- Eine spätere modulübergreifende Nutzung muss über eine ausdrücklich
+  definierte Schnittstelle erfolgen. Es wurde in diesem Schritt kein
+  Programmcode geändert.
+
 ## 3. Nächstes Vorhaben: Teachfunktion
 
 ### Ziel
