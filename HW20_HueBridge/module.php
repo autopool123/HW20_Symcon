@@ -63,7 +63,7 @@ class HW20_HueBridge extends IPSModule
         $bridgeKey = $this->ReadPropertyString('BridgeKey');
         $bridgeEnabled = $this->ReadPropertyBoolean('BridgeEnabled');
 
-        if (!$this->LoadHW20Definitions()) {
+        if (!$this->LoadSecrets()) {
             $this->SendDebug(
                 'ApplyChanges',
                 'HW20_Definitions konnten nicht geladen werden.',
@@ -105,37 +105,75 @@ class HW20_HueBridge extends IPSModule
     }
 
 
-    private function LoadHW20Definitions(): bool
+    /**
+     * Lädt die zentrale Hue-Konfiguration aus HW20_Secrets.
+     *
+     * @return bool TRUE bei erfolgreichem Laden
+     */
+    private function LoadSecrets(): bool
     {
-        // Zuerst das bisherige aktive Symcon-Definitionsskript laden.
-        // Es enthält noch Definitionen, die bisher nicht migriert wurden.
-        if (!defined('HW20_HUE_BRIDGES')) {
-            $categoryID = 32396;
-
-            $scriptID = @IPS_GetObjectIDByIdent(
-                'HW20_Definitions',
-                $categoryID
-            );
-
-            if ($scriptID === false) {
-                return false;
-            }
-
-            $scriptFile = IPS_GetScriptFile($scriptID);
-
-            if (!is_string($scriptFile) || $scriptFile === '') {
-                return false;
-            }
-
-            include_once $scriptFile;
+        if (
+            defined('HW20_HUE_BRIDGES')
+            && is_array(HW20_HUE_BRIDGES)
+            && count(HW20_HUE_BRIDGES) > 0
+        ) {
+            return true;
         }
 
-        // Erst danach die gemeinsame Bibliothek laden.
-        // Ihre Konstanten sind gegen bereits vorhandene Definitionen abgesichert.
-        require_once __DIR__ . '/../libs/HW20_GroupManager.php';
-        require_once __DIR__ . '/HW20_TeachManager.php';
+        $categoryID = @IPS_GetObjectIDByIdent('globalObjects', 0);
 
-        return defined('HW20_HUE_BRIDGES');
+        if ($categoryID === false) {
+            $this->SendDebug('LoadSecrets', 'Kategorie globalObjects nicht gefunden.', 0);
+            return false;
+        }
+
+        $scriptID = @IPS_GetObjectIDByIdent('HW20_Secrets', $categoryID);
+
+        if ($scriptID === false) {
+            $this->SendDebug('LoadSecrets', 'HW20_Secrets wurde nicht gefunden.', 0);
+            return false;
+        }
+
+        $scriptFile = IPS_GetScriptFile($scriptID);
+
+        if (!is_string($scriptFile) || $scriptFile === '') {
+            $this->SendDebug('LoadSecrets', 'Dateiname von HW20_Secrets konnte nicht ermittelt werden.', 0);
+            return false;
+        }
+
+        $scriptFilePath =
+            rtrim(IPS_GetKernelDir(), '/\\')
+            . DIRECTORY_SEPARATOR . 'scripts'
+            . DIRECTORY_SEPARATOR . $scriptFile;
+
+        if (!is_file($scriptFilePath)) {
+            $this->SendDebug('LoadSecrets', 'Datei von HW20_Secrets nicht gefunden.', 0);
+            return false;
+        }
+
+        try {
+            include_once $scriptFilePath;
+        } catch (Throwable $Exception) {
+            $this->SendDebug(
+                'LoadSecrets',
+                'Fehler beim Laden von HW20_Secrets: ' . $Exception->getMessage(),
+                0
+            );
+            return false;
+        }
+
+        $Loaded =
+            defined('HW20_HUE_BRIDGES')
+            && is_array(HW20_HUE_BRIDGES)
+            && count(HW20_HUE_BRIDGES) > 0;
+
+        $this->SendDebug(
+            'LoadSecrets',
+            $Loaded ? 'Hue-Konfiguration erfolgreich geladen.' : 'HW20_HUE_BRIDGES fehlt oder ist leer.',
+            0
+        );
+
+        return $Loaded;
     }
 
 
@@ -153,7 +191,7 @@ class HW20_HueBridge extends IPSModule
         string $BridgeKey
     ): ?array {
 
-        if (!$this->LoadHW20Definitions()) {
+        if (!$this->LoadSecrets()) {
             return null;
         }
 
@@ -295,8 +333,49 @@ $this->SendDebug(
     }
 
 
+
+    /**
+     * Prüft die zentrale Hue-Konfiguration aller eingetragenen Bridges.
+     */
+    private function TestHueEnvironment(): void
+    {
+        $this->SendDebug('HueEnvironment', 'Hue Environment Test gestartet.', 0);
+
+        if (!$this->LoadSecrets()) {
+            $this->SendDebug('HueEnvironment', 'FEHLER: Hue Secrets konnten nicht geladen werden.', 0);
+            return;
+        }
+
+        foreach (array_keys(HW20_HUE_BRIDGES) as $BridgeKey) {
+            $Config = $this->ResolveBridgeConfig((string)$BridgeKey);
+
+            if ($Config === null) {
+                $this->SendDebug(
+                    'HueEnvironment',
+                    'FEHLER: Bridge ' . $BridgeKey . ' konnte nicht geladen werden.',
+                    0
+                );
+                continue;
+            }
+
+            $this->SendDebug(
+                'HueEnvironment',
+                'Bridge ' . $BridgeKey . ' erfolgreich konfiguriert: '
+                . $Config['name'] . ' (' . $Config['ip'] . ')',
+                0
+            );
+        }
+
+        $this->SendDebug('HueEnvironment', 'Hue Environment Test abgeschlossen.', 0);
+    }
+
     public function RequestAction($Ident, $Value)
     {
+        if ($Ident === 'TestHueEnvironment') {
+            $this->TestHueEnvironment();
+            return;
+        }
+
         if ($Ident !== 'APIRequest' || !is_string($Value)) {
             return;
         }
@@ -393,7 +472,7 @@ $this->SendDebug(
         }
 
         // HW20-Definitionen sicherstellen
-        if (!$this->LoadHW20Definitions()) {
+        if (!$this->LoadSecrets()) {
             $this->SendDebug(
                 'ReceiveData',
                 'HW20-Definitionen konnten nicht geladen werden.',
@@ -989,7 +1068,7 @@ $this->SendDebug(
 
         $options = [];
 
-        if ($this->LoadHW20Definitions()) {
+        if ($this->LoadSecrets()) {
             foreach (HW20_HUE_BRIDGES as $key => $bridge) {
                 $options[] = [
                     'label' => $bridge['name'] ?? $key,
