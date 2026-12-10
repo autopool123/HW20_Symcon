@@ -23,28 +23,34 @@
 - Eine bedarfsgesteuerte Initialisierung der API-Klasse wurde ergänzt.
 - Ein GET-Aufruf über `APIRequest` / `APIResponse` wurde erfolgreich getestet
   (HTTP 200, gültige Antwort der Hue Bridge).
+- `HW20_TeachManager.php` wurde als eigenständige Klasse angelegt.
+- `TeachGroups(array $GroupIDs): array` liest Gruppen über den
+  `HW20_GroupManager`, validiert Gruppen-IDs und erstellt eine nach
+  Symcon-Objekt-ID eindeutige Teilnehmerliste.
+- Beide Klassen werden im aktuellen `HW20_HueBridge/module.php` im
+  Modul-Header eingebunden. Der TeachManager-Laufzeittest ist noch offen.
 
 ### 1.2 Beschlossen, aber noch nicht umgesetzt
 
-- Die Teachfunktion soll in einer eigenen Klasse `HW20_TeachManager.php`
-  realisiert werden.
-- Die Teachfunktion soll nicht in `HW20_HueDeviceManager` integriert werden.
-- `HW20_TeachManager` soll den Teach-Ablauf koordinieren und vorhandene
+- Die eigenständige Klasse `HW20_TeachManager.php` ist angelegt; der erste
+  Baustein `TeachGroups(array $GroupIDs): array` ist implementiert.
+- Die Teachfunktion wird nicht in `HW20_HueDeviceManager` integriert.
+- Der TeachManager koordiniert den Ablauf und soll vorhandene
   Manager-/Modulfunktionen wiederverwenden.
-- Die Teach-Klasse soll keine eigene Hue-Verbindung aufbauen.
-- Benötigte Hue-API-Funktionen sollen im Zuge der Teach-Entwicklung schrittweise
-  in `HW20_HueApi` übertragen und dort bei Bedarf optimiert werden.
+- Die Teach-Klasse baut keine eigene Hue-Verbindung auf.
+- Benötigte Hue-API-Funktionen sollen bei Bedarf schrittweise nach
+  `HW20_HueApi` übertragen und dort optimiert werden.
 
 ### 1.3 Noch offen / nicht als umgesetzt bestätigt
 
-- Laufzeit-Einbindung und Symbox-Test von `HW20_TeachManager.php`.
-- Prüfung der Eingabe- und Fehlerfälle von `TeachGroups()`.
+- Lokaler Syntaxcheck und Symbox-Laufzeittest des im Modul-Header
+  eingebundenen `HW20_TeachManager.php`.
+- Laufzeittest von `TeachGroups()` einschließlich Eingabe- und Fehlerfällen.
 - Festlegung der konkreten Schnittstellen zwischen TeachManager,
   GroupManager, HueDeviceManager, HueBridge und HueApi.
-- Auslesen der aktuellen Zustände der für eine Szene relevanten Gruppenmitglieder.
+- Auslesen der aktuellen Hue-Zustände der relevanten Gruppenmitglieder.
 - Aufbau und Aktualisierung der Szenendaten im JSON.
-- Backup- und Wiederherstellungsstrategie für die Szenendaten.
-- Tests des vollständigen Teach-Ablaufs.
+- Backup- und Wiederherstellungsstrategie sowie Tests des Teach-Ablaufs.
 - Weitere Übertragung und Optimierung benötigter Funktionen aus der bisherigen
   Hue-API-Implementierung in `HW20_HueApi`.
 
@@ -56,7 +62,7 @@
 | `HW20_HueApi` | Kapselt die HTTP-Kommunikation mit der Hue Bridge |
 | `HW20_GroupManager` | Bestehende Gruppenverwaltung; gilt als abgeschlossen |
 | `HW20_HueDeviceManager` | Verwaltung bzw. Zuordnung der Symcon-Geräte und ihrer Zustände |
-| `HW20_TeachManager` | Geplante eigenständige Klasse zur Koordination des Teach-Ablaufs |
+| `HW20_TeachManager` | Eigenständige Klasse; Gruppen-/Teilnehmerauflösung implementiert, weitere Teach-Schritte offen |
 
 Die genaue Aufgabenteilung und die Methoden-Schnittstellen sind vor der Implementierung
 anhand des aktuellen Quellcodes zu prüfen. Die Tabelle beschreibt die vorgesehene
@@ -117,16 +123,25 @@ Fehlerfällen sind noch festzulegen und zu testen.
 
 ## 6. Letzter dokumentierter Stand
 
-**09.12.2026**
+**10.12.2026 – nach Commit `e7ba9051f4f5969edfb7686330b67db0a275870d`**
 
-- Gruppenfunktionen: abgeschlossen.
-- `HW20_HueApi` in `HW20_HueBridge`: integriert und GET-seitig erfolgreich getestet.
-- Teach: Architektur und Vorgehensweise besprochen; eine separate Klasse
-  `HW20_TeachManager.php` ist vorgesehen.
-- Die eigentliche Teach-Implementierung ist noch nicht begonnen bzw. jedenfalls
-  nicht als umgesetzt bestätigt.
+- Gruppenverwaltung: in `libs/` ausgelagert und im Symcon-Kontext getestet.
+- `HW20_HueApi`: integriert; der dokumentierte GET-Einzeltest war erfolgreich.
+- `HW20_TeachManager.php`: angelegt; `TeachGroups()` liest Gruppen und
+  erstellt eine eindeutige Teilnehmerliste.
+- `HW20_TeachManager.php` und `HW20_GroupManager.php` werden im
+  Modul-Header von `HW20_HueBridge/module.php` eingebunden.
+- Die Include-Verlagerung aus `LoadSecrets()` in den Modul-Header ist
+  im aktuellen GitHub-Quellcode bestätigt.
+- Ein Syntaxcheck und ein Symbox-Laufzeittest des TeachManagers sind noch
+  nicht als durchgeführt dokumentiert.
+- Hue-Zustandsabfrage und Szenen-JSON-Verarbeitung sind noch nicht Bestandteil
+  des neuen TeachManager-Bausteins.
 
-**Nächster konkreter Schritt:** Die Schnittstelle und die Eingabe-/Fehlerregeln für den ersten Teach-Schritt festlegen, anschließend `HW20_TeachManager.php` klein und testbar anlegen.
+**Nächster konkreter Schritt:** Lokalen Syntaxcheck und lesenden Symbox-
+Laufzeittest von `TeachGroups()` durchführen. Danach Schnittstellen und
+Legacy-Funktionsvergleich klären, bevor Hue-Abfragen oder Änderungen am
+Szenen-JSON ergänzt werden.
 
 
 ## 7. Arbeitssitzung – 09.12.2026: Bestandsaufnahme GroupManager und Legacy-Skripte
@@ -285,6 +300,28 @@ Der aktuelle Funktionsumfang:
 - Ist ein Teilnehmer in mehreren ausgewählten Gruppen enthalten, werden seine `group_ids` gesammelt. Widersprüchliche Mitgliedertypen führen zu einem Fehler.
 - Bei einem Fehler werden keine Teilergebnisse als erfolgreich zurückgegeben.
 
-**Noch nicht erledigt:** Die Klasse ist noch nicht in `HW20_HueBridge` eingebunden und noch nicht auf der Symbox getestet. Es erfolgen weiterhin keine Hue-Abfragen und keine Szenenänderungen.
+**Historischer Stand zum Zeitpunkt dieses Eintrags:** Die Klasse war angelegt, aber noch nicht im Modul eingebunden und noch nicht auf der Symbox getestet. Es erfolgten keine Hue-Abfragen und keine Szenenänderungen. Die spätere Einbindung im Modul-Header ist in Abschnitt 11 dokumentiert.
 
-**Nächster Schritt:** Datei lokal mit `php -l` prüfen; danach wird sie in `LoadHW20Definitions()` eingebunden und im HueBridge-Kontext lesend getestet.
+**Damals vorgesehener nächster Schritt:** Syntaxcheck und anschließende Einbindung mit lesendem Test im HueBridge-Kontext.
+
+
+## 11. Arbeitssitzung – 10.12.2026: Klassen-Includes im Modul-Header
+
+Im Commit `e7ba9051f4f5969edfb7686330b67db0a275870d`
+(`Move shared class includes to module header`) wurden die Klassen-Includes
+in `HW20_HueBridge/module.php` an den Modul-Header verlagert.
+
+Der aktuelle Header bindet `HW20_HueDeviceManager.php`,
+`HW20_HueEventProcessor.php`, `HW20_HueApi.php`,
+`HW20_TeachManager.php` sowie `../libs/HW20_GroupManager.php` ein.
+Die beiden letztgenannten Includes stehen damit nicht mehr innerhalb von
+`LoadSecrets()`; die Klassenverfügbarkeit ist nicht an den Aufruf dieser
+Methode gekoppelt.
+
+Die Änderung betrifft das Laden der PHP-Klassen. Der SSE-Ereignisweg wurde
+dadurch nicht geändert. Die Include-Zeilen sind im GitHub-Quellcode bestätigt;
+ein erneuter Symbox-Laufzeittest und ein Lauf von `TeachGroups()` sind
+noch nicht dokumentiert.
+
+**Nächster Schritt:** Lokalen Syntaxcheck durchführen und danach
+`TeachGroups()` im laufenden `HW20_HueBridge`-Modul rein lesend testen.
