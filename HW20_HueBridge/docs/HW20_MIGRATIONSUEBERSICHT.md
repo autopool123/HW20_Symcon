@@ -158,3 +158,66 @@ Vorläufige Architekturentscheidung:
 Für Teach bedeutet das: `HW20_TeachManager` soll den gemeinsamen
 `HW20_GroupManager` als Bibliotheksklasse verwenden können, ohne eine
 modulübergreifende Instanzkommunikation zu benötigen.
+
+
+## 10. Vertiefte Prüfung anhand von Kai Schnittchers Modulen
+
+Als konkrete Referenz wurden die öffentlichen Repositories
+`Schnittcher/PhilipsHUE` und `Schnittcher/OctoPrint` geprüft.
+
+Beobachtete Muster:
+
+- Beide Bibliotheken besitzen einen Bibliotheksordner `libs/` direkt neben
+  den Modulordnern.
+- Im Philips-HUE-Projekt liegt die gemeinsame Basisklasse
+  `libs/ResourceModule.php`. Mehrere Module binden sie explizit mit
+  `require_once __DIR__ . '/../libs/ResourceModule.php';` ein und leiten
+  ihre Modulklassen davon ab.
+- Im OctoPrint-Projekt liegen wiederverwendbare Traits und Hilfsklassen in
+  `libs/`. Damit werden sowohl gemeinsame Basisklassen/Traits als auch
+  unabhängige Hilfsklassen bibliotheksweit bereitgestellt.
+- Die Module bleiben eigenständige Symcon-Module. Der gemeinsame Code wird
+  nicht durch eine künstliche Parent-/Child-Verbindung bereitgestellt.
+
+Das bestätigt für HW20: `libs/` ist der richtige Ort für gemeinsam genutzte
+PHP-Klassen. Der Include erfolgt pro Modul explizit über einen relativen Pfad
+zur Bibliotheksebene. Die Dateien werden nicht automatisch als PHP-Klassen
+geladen; jedes Modul bindet nur die tatsächlich benötigten Klassen ein.
+
+### HW20-Zielbild: Bibliothek plus Core-Service-Fassade
+
+Für HW20 wird zwischen zwei Arten gemeinsamer Funktionalität unterschieden:
+
+1. **Gemeinsame PHP-Fachklassen in `libs/`:** zustandsarme bzw. direkt
+   wiederverwendbare Logik, z. B. `HW20_GroupManager`, Definitionen,
+   Normalisierung und Hilfsfunktionen.
+2. **Zentrale Dienste über die HW20_Core-Instanz:** Funktionen, die bewusst
+   zentral über eine Core-Instanz bereitgestellt werden sollen, z. B.
+   Secrets-/Bridge-Konfiguration und später weitere zentrale HW20-Dienste.
+
+Die Symcon-Moduldokumentation beschreibt, dass öffentliche Methoden einer
+installierten Modulinstanz über das in `module.json` definierte Prefix als
+PHP-/JSON-RPC-Funktionen verfügbar werden. Für HW20_Core ist das Prefix
+`HWCORE`. Damit kann eine Core-Service-Fassade grundsätzlich über
+`HWCORE_<Methode>(CoreInstanceID, ...)` angesprochen werden.
+
+Für die endgültige Implementierung sind noch zu prüfen und festzulegen:
+
+- Wie die Core-Instanz zuverlässig anhand der Core-Modul-GUID gefunden wird.
+- Wie bei fehlender oder mehrfach vorhandener Core-Instanz reagiert wird.
+- Welche Funktionen reine Bibliotheksklassen bleiben und welche bewusst
+  über die Core-Instanz laufen.
+- Wie Rückgabewerte und Fehler einheitlich strukturiert werden.
+
+### Konsequenz für Teach und GroupManager
+
+Der `HW20_GroupManager` wird als gemeinsame Klasse in `libs/` geführt.
+Die Core-Instanz kann zusätzlich eine schmale öffentliche Service-Fassade
+anbieten, falls zentrale Zugriffskontrolle bzw. ein einheitlicher Einstieg
+gewünscht ist. Der TeachManager soll nicht selbst Gruppendaten duplizieren
+oder einen zweiten GroupManager implementieren.
+
+Vor dem Verschieben der bestehenden Datei wird zuerst die Include- und
+Service-Schnittstelle im Core/HueBridge-Kontext festgelegt und in einem
+kleinen Testmodul bzw. mit einer Testmethode verifiziert. Erst danach wird
+die bestehende Datei migriert und der TeachManager darauf aufgebaut.
