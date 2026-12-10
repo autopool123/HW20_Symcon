@@ -183,12 +183,21 @@ Code verändert wird.
 ### 7.4 Legacy-Dateien
 
 Der Nutzer hat die bisherigen Skriptdateien inzwischen im Repository unter
-`HW20_HueBridge/docs/Legacy/` abgelegt. Diese Dateien dienen als historische
-Referenz für den Funktionsvergleich und sind nicht als aktive Laufzeitdateien
-zu behandeln.
+`HW20_HueBridge/docs/legacy/` abgelegt. Der Ordner wurde im aktuellen GitHub-
+Stand geprüft. Vorhanden sind:
 
-Der genaue Inhalt und die vollständige Zuordnung der Legacy-Dateien zu den
-aktuellen Klassen sind noch auszuwerten.
+- `HW20_HueApi.php`
+- `HW20_HueDeviceManager.php`
+- `HW20_HueInventorySave.php`
+- `HW20_ScenenController.php`
+- `HW20_ScenenManager.php`
+- `HW20_Visu_Definitions.php`
+- `HW20_Visu_framework.php`
+
+Die Dateien sind als Legacy-/Vergleichsbestand abgelegt und nicht als aktive
+Laufzeitdateien zu behandeln. Der Nutzer hat bestätigt, dass dort nun die
+aktuellen Stände der bisherigen Skripte liegen. Die inhaltliche Prüfung und
+der Funktionsvergleich mit den aktuellen Klassen stehen noch aus.
 
 ### 7.5 Stand Teach
 
@@ -204,8 +213,8 @@ aktuellen Klassen sind noch auszuwerten.
 
 ### 7.6 Nächster konkreter Einstieg am 10.12.2026
 
-1. Die tatsächlich im Ordner `HW20_HueBridge/docs/Legacy/` abgelegten
-   Dateien im GitHub-Repository öffnen und vollständig prüfen.
+1. Die sieben im Ordner `HW20_HueBridge/docs/legacy/` abgelegten Dateien
+   im GitHub-Repository öffnen und vollständig prüfen.
 2. Die Funktionen der alten Skripte systematisch den aktuellen Klassen
    `HW20_HueApi`, `HW20_HueDeviceManager`, `HW20_HueEventProcessor`
    und `HW20_HueBridge` zuordnen.
