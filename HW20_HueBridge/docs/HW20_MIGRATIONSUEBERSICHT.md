@@ -1,6 +1,6 @@
 # HW20 – Migrationsübersicht der Hue-Komponenten
 
-**Stand:** 09.12.2026
+**Stand:** 10.12.2026
 
 > Diese Übersicht hält den im Repository geprüften Klassenstand fest. Sie ist noch keine vollständige Alt-gegen-Neu-Migrationsmatrix: Die ursprünglichen HueApi- und DeviceManager-Skriptdateien müssen dafür direkt verglichen werden.
 
@@ -64,7 +64,7 @@ Die vollständige Gegenüberstellung mit der bisherigen DeviceManager-Skriptdate
 - `HW20_HueApi` kapselt den HTTP-Transport. Fachliche Hue-Funktionen werden schrittweise ergänzt.
 - `HW20_HueEventProcessor` normalisiert eingehende Ereignisse.
 - `HW20_HueDeviceManager` übernimmt Zustände und Daten in Symcon-Objekte; auch hier wird schrittweise migriert.
-- `HW20_GroupManager` bleibt eine eigenständige, herstellerneutrale Komponente in `HW20_Core`. Die Gruppenfunktionen wurden aus Symcon-Skripten heraus getestet, sind aber noch nicht produktiv in den weiteren Ablauf eingebunden.
+- `HW20_GroupManager` liegt als eigenständige, herstellerneutrale Bibliotheksklasse unter `libs/`. Die lesenden Tests aus einem Symcon-Skript und im laufenden `HW20_HueBridge`-Modul waren erfolgreich.
 - `HW20_TeachManager` ist als eigene Klasse vorgesehen, aber noch nicht implementiert. Er soll den Teach-Ablauf koordinieren und vorhandene Komponenten verwenden, nicht selbst eine Hue-Verbindung aufbauen.
 
 ## 6. Noch erforderlicher Alt-Neu-Abgleich
@@ -111,9 +111,7 @@ aktuellen Teilnehmerwerte ergänzt; dabei werden benötigte Funktionen aus dem
 Legacy-Bestand einzeln geprüft, nur bei fachlichem Nutzen übernommen und bei
 Bedarf optimiert.
 
-Die konkrete modulübergreifende Zugriffsschnittstelle auf
-`HW20_GroupManager` ist noch festzulegen. Es wird keine zweite
-Gruppenverwaltung im `HW20_TeachManager` nachgebaut.
+Die gemeinsame Klasse wird von `HW20_HueBridge` direkt aus `libs/` geladen. Der erfolgreiche Integrationstest bestätigt den Zugriff im Modulkontext. Es wird keine zweite Gruppenverwaltung im `HW20_TeachManager` nachgebaut.
 
 
 ## 9. Architekturprüfung: gemeinsame HW20-Dienste
@@ -221,3 +219,15 @@ Vor dem Verschieben der bestehenden Datei wird zuerst die Include- und
 Service-Schnittstelle im Core/HueBridge-Kontext festgelegt und in einem
 kleinen Testmodul bzw. mit einer Testmethode verifiziert. Erst danach wird
 die bestehende Datei migriert und der TeachManager darauf aufgebaut.
+
+
+## 11. GroupManager – erfolgreicher HueBridge-Integrationstest
+
+**Datum:** 10.12.2026  
+**Testweg:** `HW20_HueBridge` → `APIRequest` / `RequestAction()` → `LoadHW20Definitions()` → `HW20_GroupManager::GetGroupData()`
+
+Der Test mit der Symcon-Gruppenobjekt-ID `58879` lieferte `ok: true`, den Gruppennamen `HW20_Testgruppe2` sowie die Mitglieder `33841` (`KNX_SWITCH`) und `35301` (`HUE_LIGHT`). Damit ist die Verfügbarkeit des GroupManagers im HueBridge-Modulkontext und das korrekte lesende Auslesen dieser Gruppe bestätigt. Es wurden keine Daten verändert.
+
+Der temporäre Request-Zweig `test_group_id` wurde nach dem Test wieder aus `HW20_HueBridge/module.php` entfernt.
+
+**Nächster Schritt:** Erste Implementierung von `HW20_TeachManager::TeachGroups(array $GroupIDs): array` mit Validierung, lesendem GroupManager-Zugriff und strukturierter Teilnehmerliste. Noch keine Hue-Abfragen und keine Szenenänderungen.
