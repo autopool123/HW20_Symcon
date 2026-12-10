@@ -318,6 +318,12 @@ $this->SendDebug(
                 ];
             } else {
                 try {
+                    if (!$this->LoadHW20Definitions()) {
+                        throw new RuntimeException(
+                            'HW20-Definitionen und GroupManager konnten nicht geladen werden.'
+                        );
+                    }
+
                     $GroupManager = new HW20_GroupManager();
                     $GroupData = $GroupManager->GetGroupData($GroupObjectID);
 
