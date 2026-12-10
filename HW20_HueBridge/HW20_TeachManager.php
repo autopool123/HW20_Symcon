@@ -19,10 +19,12 @@ require_once __DIR__ . '/../libs/HW20_GroupManager.php';
 class HW20_TeachManager
 {
     private HW20_GroupManager $GroupManager;
+    private ?HW20_HueApi $HueApi;
 
-    public function __construct()
+    public function __construct(?HW20_HueApi $HueApi = null)
     {
         $this->GroupManager = new HW20_GroupManager();
+        $this->HueApi = $HueApi;
     }
 
     /**
@@ -106,6 +108,211 @@ class HW20_TeachManager
 
         return $Result;
     }
+    /**
+     * Liest die aktuellen Hue-Zustände für die vorbereiteten Teach-Teilnehmer.
+     *
+     * Zonen:
+     *   Ein/Aus und Helligkeit kommen ausschließlich aus grouped_light der Zone.
+     *   XY-Farbe und Farbtemperatur kommen ausschließlich von der Referenzleuchte.
+     *
+     * Einzelne Leuchten:
+     *   Alle unterstützten Zustandswerte kommen aus der light-Ressource selbst.
+     *
+     * @param array $GroupIDs Symcon-IDs der ausgewählten HW20-Gruppen
+     * @return array
+     */
+    public function ReadTeachStates(array $GroupIDs): array
+    {
+        if ($this->HueApi === null) {
+            return [
+                'ok' => false,
+                'error' => 'HueApi wurde dem TeachManager nicht übergeben.'
+            ];
+        }
+
+        $Result = $this->PrepareTeachParticipants($GroupIDs);
+        if (empty($Result['ok'])) {
+            return $Result;
+        }
+
+        $Result['state_errors'] = [];
+
+        foreach ($Result['hue_participants'] as &$Participant) {
+            try {
+                $BridgeKey = $Participant['bridge_key'];
+                $ResourceType = $Participant['resource_type'];
+
+                if ($ResourceType === 'light') {
+                    $LightResult = $this->ReadResource(
+                        $BridgeKey,
+                        'light',
+                        $Participant['uniqueid']
+                    );
+
+                    $Participant['state'] = $this->ExtractLightState($LightResult);
+                    continue;
+                }
+
+                if ($ResourceType === 'zone') {
+                    // Zone: on + brightness uitsluitend uit grouped_light.
+                    $GroupResult = $this->ReadResource(
+                        $BridgeKey,
+                        'grouped_light',
+                        $Participant['grouped_light_id']
+                    );
+
+                    $GroupResource = $GroupResult['resource'];
+                    $On = $GroupResource['on']['on'] ?? null;
+                    $Brightness = $GroupResource['dimming']['brightness'] ?? null;
+
+                    if (!is_bool($On)) {
+                        throw new RuntimeException('Die Zone lieferte keinen gültigen Ein/Aus-Status.');
+                    }
+                    if (!is_numeric($Brightness)) {
+                        throw new RuntimeException('Die Zone lieferte keine gültige Helligkeit.');
+                    }
+
+                    $State = [
+                        'on' => $On,
+                        'brightness' => (float)$Brightness
+                    ];
+
+                    // Referenzleuchte nur für Farbe und Farbtemperatur verwenden.
+                    $ReferenceRID = trim((string)($Participant['uniqueRefId'] ?? ''));
+                    if ($ReferenceRID === '') {
+                        throw new RuntimeException('Für die Zone ist keine Referenzleuchte hinterlegt.');
+                    }
+
+                    $ReferenceResult = $this->ReadResource(
+                        $BridgeKey,
+                        'light',
+                        $ReferenceRID
+                    );
+                    $Reference = $ReferenceResult['resource'];
+
+                    if (isset($Reference['color']['xy']) && is_array($Reference['color']['xy'])) {
+                        $State['color'] = [
+                            'xy' => $Reference['color']['xy']
+                        ];
+                    }
+                    if (isset($Reference['color_temperature']['mirek'])
+                        && is_numeric($Reference['color_temperature']['mirek'])) {
+                        $State['color_temperature'] = [
+                            'mirek' => (int)$Reference['color_temperature']['mirek']
+                        ];
+                    }
+
+                    $Participant['state'] = $State;
+                    $Participant['state_source'] = [
+                        'on' => 'zone.grouped_light',
+                        'brightness' => 'zone.grouped_light',
+                        'color' => 'reference_light',
+                        'color_temperature' => 'reference_light'
+                    ];
+                    continue;
+                }
+
+                if ($ResourceType === 'grouped_light') {
+                    // Räume bleiben beim bisherigen gruppierten Zustandsmodell.
+                    $GroupResult = $this->ReadResource(
+                        $BridgeKey,
+                        'grouped_light',
+                        $Participant['grouped_light_id']
+                    );
+                    $Participant['state'] = $this->ExtractGroupedLightState(
+                        $GroupResult['resource']
+                    );
+                    continue;
+                }
+
+                throw new RuntimeException('Nicht unterstützter Hue-Ressourcentyp: ' . $ResourceType);
+
+            } catch (Throwable $Exception) {
+                $Result['state_errors'][] = [
+                    'object_id' => $Participant['object_id'],
+                    'name' => $Participant['name'],
+                    'error' => $Exception->getMessage()
+                ];
+            }
+        }
+        unset($Participant);
+
+        $Result['ok'] = count($Result['state_errors']) === 0;
+        $Result['partial'] = count($Result['state_errors']) > 0
+            || !empty($Result['deferred_participants']);
+
+        return $Result;
+    }
+
+    /**
+     * Liest genau eine Hue-Ressource und prüft die API-Antwort.
+     */
+    private function ReadResource(string $BridgeKey, string $ResourceType, string $ResourceID): array
+    {
+        $ResourceID = trim($ResourceID);
+        if ($ResourceID === '') {
+            throw new InvalidArgumentException('Hue-Resource-ID fehlt für ' . $ResourceType . '.');
+        }
+
+        $Result = $this->HueApi->HueRequest(
+            $BridgeKey,
+            'GET',
+            $ResourceType . '/' . rawurlencode($ResourceID)
+        );
+
+        if (empty($Result['ok'])) {
+            throw new RuntimeException(
+                'Hue-Abfrage ' . $ResourceType . '/' . $ResourceID . ' fehlgeschlagen: '
+                . (string)($Result['error'] ?? 'Unbekannter API-Fehler')
+            );
+        }
+
+        if (!isset($Result['data'][0]) || !is_array($Result['data'][0])) {
+            throw new RuntimeException(
+                'Hue-Abfrage ' . $ResourceType . '/' . $ResourceID . ' lieferte keine Ressource.'
+            );
+        }
+
+        return ['resource' => $Result['data'][0]];
+    }
+
+    /**
+     * Extrahiert Zustandswerte einer einzelnen Leuchte.
+     */
+    private function ExtractLightState(array $Resource): array
+    {
+        $State = [];
+        if (isset($Resource['on']['on']) && is_bool($Resource['on']['on'])) {
+            $State['on'] = $Resource['on']['on'];
+        }
+        if (isset($Resource['dimming']['brightness']) && is_numeric($Resource['dimming']['brightness'])) {
+            $State['brightness'] = (float)$Resource['dimming']['brightness'];
+        }
+        if (isset($Resource['color']['xy']) && is_array($Resource['color']['xy'])) {
+            $State['color'] = ['xy' => $Resource['color']['xy']];
+        }
+        if (isset($Resource['color_temperature']['mirek'])
+            && is_numeric($Resource['color_temperature']['mirek'])) {
+            $State['color_temperature'] = ['mirek' => (int)$Resource['color_temperature']['mirek']];
+        }
+        return $State;
+    }
+
+    /**
+     * Extrahiert den gruppierten Zustand eines Hue-Raums.
+     */
+    private function ExtractGroupedLightState(array $Resource): array
+    {
+        $State = [];
+        if (isset($Resource['on']['on']) && is_bool($Resource['on']['on'])) {
+            $State['on'] = $Resource['on']['on'];
+        }
+        if (isset($Resource['dimming']['brightness']) && is_numeric($Resource['dimming']['brightness'])) {
+            $State['brightness'] = (float)$Resource['dimming']['brightness'];
+        }
+        return $State;
+    }
+
     /**
      * Bereitet die aufgelösten HW20-Gruppenteilnehmer für den Teach vor.
      *
