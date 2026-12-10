@@ -133,6 +133,7 @@ class HW20_HueBridge extends IPSModule
         // Erst danach die gemeinsame Bibliothek laden.
         // Ihre Konstanten sind gegen bereits vorhandene Definitionen abgesichert.
         require_once __DIR__ . '/../libs/HW20_GroupManager.php';
+        require_once __DIR__ . '/HW20_TeachManager.php';
 
         return defined('HW20_HUE_BRIDGES');
     }
