@@ -173,7 +173,15 @@ class HW20_HueBridge extends IPSModule
             0
         );
 
-        return $Loaded;
+        if (!$Loaded) {
+            return false;
+        }
+
+        // Gemeinsame HW20-Klassen weiterhin im HueBridge-Kontext verfügbar machen.
+        require_once __DIR__ . '/../libs/HW20_GroupManager.php';
+        require_once __DIR__ . '/HW20_TeachManager.php';
+
+        return true;
     }
 
 
