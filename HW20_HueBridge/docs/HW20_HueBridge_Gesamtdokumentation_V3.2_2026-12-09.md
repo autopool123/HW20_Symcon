@@ -1,7 +1,7 @@
 # HW20_HueBridge – Gesamtdokumentation
 
 **Version:** 3.2  
-**Stand:** 09.12.2026
+**Stand:** 10.12.2026
 
 Diese Datei ist die gemeinsame Markdown-Masterdokumentation für das GitHub-Repository.
 Sie führt das technische Handbuch und die Moduldokumentation zusammen.
@@ -1111,13 +1111,13 @@ Dieser Abschnitt ist der zentrale Synchronisationspunkt für die weitere HW20-En
 
   Power -- Zone                        Vorhanden             HW20_HueSetZonePower() erfolgreich; Zone PENTHAUS, vier Lights, HTTP 200; Symcon-Status aktualisiert                                           Room-Power analog testen
 
-  Teach -- Hue und sonstige Geräte     Abgeschlossen         Teach-Funktion für Hue und sonstige Geräte laut Projektstand abgeschlossen                                                                     Keine neue Baustelle öffnen
+  TeachManager -- Gruppen/Teilnehmer   Teilimplementiert     `HW20_TeachManager::TeachGroups()` angelegt; Gruppen werden über GroupManager gelesen und Teilnehmer dedupliziert. Modul-Header-Include im Quellcode bestätigt; Laufzeittest offen   Syntaxcheck und lesender Symbox-Test
 
-  Teach -- Music                       Offen                 Noch nicht abgeschlossen                                                                                                                       Schnittstelle und Teach-Ablauf fertigstellen
+  Teach -- Hue-Zustände/Szenen         Offen                 Im neuen TeachManager noch keine Hue-Zustandsabfrage und keine Aktualisierung des Szenen-JSON nachgewiesen                                   Schnittstellen festlegen und Hue-Abfrage integrieren
 
-  Not Teachables                       Offen                 Behandlung noch offen                                                                                                                          Verhalten und Kennzeichnung festlegen
+  Teach -- Music / Not Teachables     Offen                 Für den aktuellen neuen TeachManager-Baustein nicht umgesetzt bzw. nicht geprüft                                                          Nach Klärung des Teach-Ablaufs separat spezifizieren
 
-  HW20-Groups                          Konzeptphase          Eigenständige, technologieübergreifende Gruppen als Basis der Szenen vorgesehen; Datenmodell/Funktionen noch nicht verbindlich implementiert   Nach Abschluss der Hue-Basis separat spezifizieren
+  HW20-Groups                          Implementiert         Allgemeine Gruppenverwaltung liegt in `libs/HW20_GroupManager.php`; lesende Tests der Gruppen und im HueBridge-Modulkontext sind dokumentiert   Bestehende Gruppenfunktionen wiederverwenden
 
   Szenenapplikation                    Zurückgestellt        Soll auf HW20-Groups aufbauen; derzeit nicht als abgeschlossene Integration dokumentiert                                                       Erst nach Group-Modell wieder aufnehmen
 
@@ -1126,17 +1126,23 @@ Dieser Abschnitt ist der zentrale Synchronisationspunkt für die weitere HW20-En
 
 ## 18.23.3 Verbindliche Reihenfolge der nächsten Arbeiten
 
-6.  Dokumentation und Projektstatus konsolidieren; keine parallelen neuen Baustellen eröffnen.
+1.  Lokalen Syntaxcheck und lesenden Symbox-Laufzeittest von
+    `HW20_TeachManager::TeachGroups()` durchführen; Implementierung und
+    Laufzeitnachweis getrennt dokumentieren.
 
-7.  Hue-Steuerungsbasis vervollständigen und gezielte Regressionstests durchführen: Einzelgerät, Zone und Room; anschließend Helligkeit und Farbe entsprechend der Gerätefähigkeiten.
+2.  Legacy-Dateien mit den aktuellen Klassen vergleichen und eine
+    Funktions-Migrationsmatrix erstellen.
 
-8.  Teach-Arbeiten abschließen: Music und Not Teachables.
+3.  Schnittstellen zwischen TeachManager, GroupManager, HueDeviceManager,
+    HueBridge und HueApi anhand des aktuellen Codes festlegen.
 
-9.  HW20-Groups als eigenständige, technologieübergreifende Abstraktion spezifizieren und implementieren.
+4.  Danach die Hue-Zustandsabfrage der relevanten Gruppenmitglieder ergänzen.
 
-10. Szenenapplikation auf Grundlage der HW20-Groups wieder aufnehmen.
+5.  Szenendatenmodell, Validierung und Backup-/Wiederherstellungsstrategie
+    festlegen; erst anschließend die Szenen-JSON-Aktualisierung implementieren.
 
-11. KNX-/Visu-Anbindung und Bedienabläufe vervollständigen.
+6.  Music, Not Teachables sowie die weitere Szenen-/Visu-Anbindung getrennt
+    spezifizieren und testen.
 
 ## 18.23.4 Dokumentations- und Synchronisationsregel
 
@@ -1274,7 +1280,7 @@ Dokumentationsregel: Der erfolgreiche Test vom 08.12.2026 wird als bestätigter 
 
 # Teil II – Moduldokumentation HW20_HueBridge
 
-**Stand:** 08.12.2026\
+**Stand:** 10.12.2026\
 **Modul:** `HW20_HueBridge`\
 **Modultyp:** IP-Symcon Splitter
 
@@ -1860,32 +1866,79 @@ den bereits bestehenden SSE-Ereignisweg.
 
 ---
 
-# Ergänzung – Herstellerneutrale Gruppenverwaltung im HW20_Core
+# Ergänzung – Herstellerneutrale Gruppenverwaltung in der gemeinsamen Bibliothek
 
-**Dokumentiert am:** 09.12.2026
+**Aktualisiert am:** 10.12.2026
 
-Die Gruppenverwaltung ist bewusst dem Modul `HW20_Core` zugeordnet. Eine Gruppe
-ist ein allgemeines HW20-Konzept und nicht an Philips Hue gebunden. Die
-Gruppenlogik soll deshalb herstellerneutral bleiben und perspektivisch auch
-von weiteren Geräte- bzw. Bridge-Integrationen genutzt werden können.
+Die Gruppenverwaltung ist herstellerneutral und liegt als gemeinsame Klasse
+unter `libs/HW20_GroupManager.php`. Die gemeinsamen Definitionen liegen
+in `libs/HW20_Definitions.php`. Sowohl `HW20_Core` als auch
+`HW20_HueBridge` binden die Klasse aus `libs/` ein.
 
-`HW20_HueBridge` enthält dagegen die Hue-spezifische Kommunikation und
-Verarbeitung. Der `HW20_GroupManager` wird daher nicht einfach in
-`HW20_HueBridge` eingebunden. Die in `HW20_HueBridge/module.php` vorhandene
-Einbindungszeile
+Im aktuellen `HW20_HueBridge/module.php` stehen die Includes im
+Modul-Header:
 
 ```php
-//require_once __DIR__ . '/HW20_GroupManager.php';
+require_once __DIR__ . '/HW20_TeachManager.php';
+require_once __DIR__ . '/../libs/HW20_GroupManager.php';
 ```
 
-ist auskommentiert und bleibt vorerst so. Die Datei liegt nicht im Verzeichnis
-von `HW20_HueBridge`; außerdem sind `HW20_Core` und `HW20_HueBridge`
-eigenständige IP-Symcon-Module. Ein `require_once` innerhalb des einen Moduls
-macht eine Klasse nicht automatisch im anderen Modul verfügbar.
+Der `HW20_TeachManager` liegt unter
+`HW20_HueBridge/HW20_TeachManager.php` und verwendet den GroupManager
+zum Lesen der allgemeinen HW20-Gruppendaten. Hue-spezifische Zustände und
+Bridge-Informationen bleiben davon getrennt.
 
-**Architekturregel:** Allgemeine, herstellerunabhängige Gruppenlogik gehört in
-`HW20_Core`; Hue-spezifische Funktionen gehören in `HW20_HueBridge`.
-Eine spätere Nutzung des GroupManagers durch ein Bridge-Modul muss über eine
-bewusst definierte modulübergreifende Schnittstelle erfolgen. Die bestehende
-Trennung wird nicht durch ein direktes Include aus dem HueBridge-Modul
-aufgehoben.
+Die Verlagerung der Includes aus `LoadSecrets()` in den Modul-Header ist
+im GitHub-Quellcode bestätigt (Commit
+`e7ba9051f4f5969edfb7686330b67db0a275870d`). Sie ändert weder die
+SSE-Ereignisverarbeitung noch implementiert sie den vollständigen
+Teach-Ablauf.
+
+**Testabgrenzung:** Die Include-Zeilen sind im Quellcode vorhanden.
+Ein Symbox-Laufzeittest des TeachManagers nach dieser Änderung ist noch
+nicht dokumentiert. Die Gruppenverwaltung selbst wurde zuvor lesend im
+Symcon- und HueBridge-Modulkontext getestet.
+
+---
+
+# Ergänzung – TeachManager und Modul-Includes
+
+**Aktualisiert am:** 10.12.2026  
+**GitHub-Commit:** `e7ba9051f4f5969edfb7686330b67db0a275870d`
+
+## 1. Einbindung der Klassen
+
+Im aktuellen `HW20_HueBridge/module.php` werden im Modul-Header
+`HW20_HueDeviceManager.php`, `HW20_HueEventProcessor.php`,
+`HW20_HueApi.php`, `HW20_TeachManager.php` und
+`../libs/HW20_GroupManager.php` eingebunden. Die Klassen-Includes sind
+damit nicht mehr an `LoadSecrets()` gekoppelt.
+
+## 2. Aktueller Stand von TeachManager
+
+`HW20_TeachManager.php` enthält den ersten Baustein
+`TeachGroups(array $GroupIDs): array`. Dieser weist eine leere
+Gruppenliste zurück, verlangt positive Integer-IDs ohne Duplikate, liest
+die Gruppen über `HW20_GroupManager::GetGroupData()` und erstellt eine
+nach Symcon-Objekt-ID eindeutige Teilnehmerliste. Bei mehrfach
+vorkommenden Teilnehmern werden die `group_ids` gesammelt;
+widersprüchliche Mitgliedertypen führen zu einem Fehler. Bei Fehlern
+werden keine Teilergebnisse als erfolgreich zurückgegeben.
+
+Die Methode führt noch keine Hue-API-Abfragen aus und ändert keine
+Szenendaten.
+
+## 3. Teststatus und nächste Schritte
+
+Die Include-Verlagerung ist im GitHub-Quellcode bestätigt. Ein lokaler
+Syntaxcheck und ein Symbox-Laufzeittest von `TeachGroups()` nach der
+Einbindung sind noch nicht als erledigt dokumentiert.
+
+1. Lokalen PHP-Syntaxcheck ausführen.
+2. `TeachGroups()` im laufenden HueBridge-Modul rein lesend testen.
+3. Eingabe- und Fehlerfälle prüfen.
+4. Legacy-Funktionen und Schnittstellen zwischen den Managern abgleichen.
+5. Erst danach Hue-Zustände lesen und Szenendaten-/Backup-Strategie
+   implementieren.
+
+Die Include-Verlagerung ändert den SSE-Ereignisweg nicht.
