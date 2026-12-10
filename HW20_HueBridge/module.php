@@ -483,6 +483,14 @@ $this->SendDebug(
 
             // Sammelabfrage: mehrere GET-Ressourcen in einem Modulaufruf.
             } elseif (array_key_exists('resources', $Request)) {
+                if (!$this->EnsureHueApi()) {
+                    $Result = [
+                        'ok' => false,
+                        'bridge' => strtoupper(trim($BridgeKey)),
+                        'resources' => [],
+                        'errors' => ['HueApi konnte nicht initialisiert werden.']
+                    ];
+                } else {
                 $ResourcePaths = $Request['resources'];
                 $Method = strtoupper(trim((string)($Request['method'] ?? 'GET')));
 
@@ -505,6 +513,7 @@ $this->SendDebug(
                         $BridgeKey,
                         $ResourcePaths
                     );
+                }
                 }
             } else {
                 // Bisherige Einzelabfrage bleibt vollständig kompatibel.
