@@ -112,6 +112,10 @@ class HW20_HueBridge extends IPSModule
      */
     private function LoadSecrets(): bool
     {
+        // Gemeinsame HW20-Klassen im HueBridge-Kontext verfügbar machen.
+        require_once __DIR__ . '/../libs/HW20_GroupManager.php';
+        require_once __DIR__ . '/HW20_TeachManager.php';
+
         if (
             defined('HW20_HUE_BRIDGES')
             && is_array(HW20_HUE_BRIDGES)
@@ -176,10 +180,6 @@ class HW20_HueBridge extends IPSModule
         if (!$Loaded) {
             return false;
         }
-
-        // Gemeinsame HW20-Klassen weiterhin im HueBridge-Kontext verfügbar machen.
-        require_once __DIR__ . '/../libs/HW20_GroupManager.php';
-        require_once __DIR__ . '/HW20_TeachManager.php';
 
         return true;
     }
