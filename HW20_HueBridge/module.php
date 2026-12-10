@@ -396,7 +396,7 @@ $this->SendDebug(
         } else {
             $BridgeKey = (string)($Request['bridge'] ?? '');
 
-            // Lesender Teach-Test: ausgewählte HW20-Gruppen auflösen.
+            // Lesender Teach-Test: HW20-Gruppen und Teilnehmer auflösen.
             if (array_key_exists('teach_groups', $Request)) {
                 $GroupIDs = $Request['teach_groups'];
 
@@ -408,6 +408,20 @@ $this->SendDebug(
                 } else {
                     $TeachManager = new HW20_TeachManager();
                     $Result = $TeachManager->TeachGroups($GroupIDs);
+                }
+
+            // Lesender Teach-Test: Teilnehmer-Stammdaten aus HueData aufbereiten.
+            } elseif (array_key_exists('prepare_teach_participants', $Request)) {
+                $GroupIDs = $Request['prepare_teach_participants'];
+
+                if (!is_array($GroupIDs)) {
+                    $Result = [
+                        'ok' => false,
+                        'error' => 'prepare_teach_participants muss ein Array von Gruppen-IDs sein.'
+                    ];
+                } else {
+                    $TeachManager = new HW20_TeachManager();
+                    $Result = $TeachManager->PrepareTeachParticipants($GroupIDs);
                 }
 
             // Sammelabfrage: mehrere GET-Ressourcen in einem Modulaufruf.
