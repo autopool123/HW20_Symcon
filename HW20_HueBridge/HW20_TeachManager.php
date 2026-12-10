@@ -5,9 +5,9 @@
  *
  * Koordiniert den Teach-Ablauf für HW20-Szenen.
  *
- * Liest ausgewählte HW20-Gruppen und bereitet deren Teilnehmer anhand
- * der vorhandenen Symcon-Stammdaten für den Teach vor.
- * Hue-Abfragen und Änderungen an Szenendaten sind noch nicht enthalten.
+ * Liest ausgewählte HW20-Gruppen, bereitet deren Teilnehmer anhand
+ * der Symcon-Stammdaten auf und liest für Hue-Teilnehmer die aktuellen
+ * Zustände direkt von der Hue Bridge. Szenendaten werden noch nicht geändert.
  *
  * ============================================================================
  */
@@ -318,6 +318,7 @@ class HW20_TeachManager
      *
      * Es werden ausschließlich vorhandene Symcon-Stammdaten gelesen.
      * Es erfolgen keine Hue-API-Aufrufe und keine Änderungen an Szenendaten.
+     * Für Live-Zustände ist ReadTeachStates() zuständig.
      *
      * HUE_LIGHT:
      *   Liest die HueData des zugehörigen Hue-Objekts und bildet daraus
