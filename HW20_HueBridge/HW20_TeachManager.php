@@ -5,9 +5,9 @@
  *
  * Koordiniert den Teach-Ablauf für HW20-Szenen.
  *
- * Der erste Implementierungsschritt liest ausschließlich die ausgewählten
- * HW20-Gruppen und ermittelt daraus die beteiligten Symcon-Objekte.
- * Hue-Abfragen und Änderungen an Szenendaten sind hier noch nicht enthalten.
+ * Liest ausgewählte HW20-Gruppen und bereitet deren Teilnehmer anhand
+ * der vorhandenen Symcon-Stammdaten für den Teach vor.
+ * Hue-Abfragen und Änderungen an Szenendaten sind noch nicht enthalten.
  *
  * ============================================================================
  */
@@ -186,6 +186,7 @@ class HW20_TeachManager
 
                         $Result['hue_participants'][] = [
                             'object_id' => $ObjectID,
+                            'id_Symcon' => $ObjectID,
                             'type' => $Type,
                             'group_ids' => $Participant['group_ids'],
                             'name' => (string)($HueData['name'] ?? IPS_GetName($ObjectID)),
@@ -230,6 +231,7 @@ class HW20_TeachManager
 
                         $Prepared = [
                             'object_id' => $ObjectID,
+                            'id_Symcon' => $ObjectID,
                             'type' => $Type,
                             'group_ids' => $Participant['group_ids'],
                             'name' => (string)($HueData['name'] ?? IPS_GetName($ObjectID)),
