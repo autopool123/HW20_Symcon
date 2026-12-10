@@ -1,6 +1,6 @@
 # HW20 – Projektstatus
 
-**Stand:** 09.12.2026  
+**Stand:** 10.12.2026  
 **Status:** Arbeitsgrundlage für die weitere Entwicklung
 
 > Diese Datei ist der zentrale Einstiegspunkt für den aktuellen Entwicklungsstand.
@@ -13,9 +13,10 @@
 ### 1.1 Umgesetzt und getestet
 
 - Die Gruppenfunktionen und die Gruppenverwaltung sind abgeschlossen.
-  - Grundlage: aktueller Projektstand laut Nutzer.
-  - Die bestehenden Gruppenfunktionen sollen bei der Teach-Entwicklung grundsätzlich
-    wiederverwendet und nicht unnötig verändert werden.
+  - `HW20_GroupManager.php` liegt jetzt als gemeinsame Bibliotheksklasse unter `libs/`.
+  - `libs/HW20_Definitions.php` stellt zunächst die vom GroupManager benötigten Definitionen bereit.
+  - Der lesende Laufzeittest auf der Symbox war erfolgreich: `GetAllGroups()` fand die Gruppen 45474 und 58879; `GetGroupData()` las beide Datensätze korrekt.
+  - Die bestehenden Gruppenfunktionen sollen bei der Teach-Entwicklung grundsätzlich wiederverwendet und nicht unnötig verändert werden.
 - Die neue Klasse `HW20_HueApi.php` wurde in `HW20_HueBridge` integriert.
 - `HW20_HueBridge` delegiert die Hue-Kommunikation über die neue API-Klasse.
 - Die API-Klasse erhält einen Resolver-Callback zur Auflösung der Bridge-Konfiguration.
@@ -62,19 +63,13 @@ Rollenverteilung, nicht den Nachweis bereits vorhandener Methoden.
 
 
 
-### Ergänzte Architekturentscheidung – Gruppenverwaltung
+### Architekturentscheidung – gemeinsame Gruppenverwaltung
 
-- `HW20_GroupManager` gehört bewusst zu `HW20_Core`, weil Gruppen ein
-  herstellerneutrales HW20-Konzept sind.
-- `HW20_HueBridge` bleibt für Hue-spezifische Kommunikation und Verarbeitung
-  zuständig.
-- Die Einbindung des GroupManagers in `HW20_HueBridge/module.php` bleibt
-  auskommentiert. Beide Komponenten sind eigenständige IP-Symcon-Module;
-  eine Klassenverfügbarkeit über Modulgrenzen hinweg wird nicht durch das
-  Include in `HW20_Core/module.php` hergestellt.
-- Eine spätere modulübergreifende Nutzung muss über eine ausdrücklich
-  definierte Schnittstelle erfolgen. Es wurde in diesem Schritt kein
-  Programmcode geändert.
+- `HW20_GroupManager` ist herstellerneutral und liegt deshalb in der gemeinsamen Bibliothek `libs/`, nicht im Verzeichnis eines einzelnen Moduls.
+- `libs/HW20_Definitions.php` enthält zunächst nur die Definitionen, die der GroupManager benötigt. Weitere gemeinsame Definitionen werden bei konkretem Bedarf schrittweise ergänzt.
+- `HW20_Core/module.php` und `HW20_HueBridge/module.php` binden die gemeinsame Klasse über den relativen Pfad `../libs/HW20_GroupManager.php` ein.
+- Die alte Datei `HW20_Core/HW20_GroupManager.php` wurde nach der Verlagerung entfernt. Die Legacy-Dateien unter `docs/legacy/` blieben unverändert.
+- Der erfolgreiche Symbox-Test aus einem Symcon-Skript bestätigt das Laden der Bibliotheksdatei und das Lesen der bestehenden Gruppen. Ein Aufruf innerhalb des HueBridge-Modulkontexts ist als nächster separater Integrationstest noch zu bestätigen.
 
 ## 3. Nächstes Vorhaben: Teachfunktion
 
@@ -232,3 +227,30 @@ der Funktionsvergleich mit den aktuellen Klassen stehen noch aus.
 `HW20_TeachManager.php` beginnen. Zuerst Legacy-Funktionsvergleich und
 Schnittstellenklärung abschließen. Bestehende Gruppenfunktionen nicht
 unnötig verändern.
+
+
+## 8. Arbeitssitzung – 10.12.2026: GroupManager in gemeinsame Bibliothek migriert
+
+### Änderungen
+
+- `libs/HW20_Definitions.php` ist die gemeinsame Definitionsdatei; ihr Inhalt wird schrittweise erweitert.
+- `HW20_GroupManager.php` wurde aus `HW20_Core/` nach `libs/` verschoben. Die bestehende Klassenlogik wurde dabei nicht fachlich verändert.
+- `HW20_Core/module.php` und `HW20_HueBridge/module.php` binden die Klasse aus `../libs/` ein.
+- Die alte Datei im Core-Verzeichnis wurde entfernt. Der Legacy-Ordner blieb unangetastet.
+- Die vier geänderten PHP-Dateien wurden im lokalen Git-Klon mit `php -l` ohne Syntaxfehler geprüft.
+
+### Symbox-Test
+
+Nach der Aktualisierung über die Symcon-Modulverwaltung wurden `HW20_Definitions.php` und `HW20_GroupManager.php` nach `/var/lib/symcon/modules/HW20_Symcon/libs/` übertragen.
+
+Ein lesendes Symcon-Testskript lud den GroupManager direkt aus `libs/`. Ergebnis:
+
+- `GetAllGroups()` lieferte die Gruppen 45474 (`Wohnbereich`) und 58879 (`HW20_Testgruppe2`).
+- `GetGroupData(58879)` lieferte den Gruppennamen und beide Mitglieder korrekt.
+- `GetGroupData(45474)` lieferte den Gruppennamen und alle drei Mitglieder korrekt.
+- Es wurden keine Gruppendaten verändert.
+
+### Noch offen
+
+- Die direkte Verwendung des GroupManagers innerhalb des HueBridge-Modulkontexts ist noch separat zu testen. Der erfolgreiche Test erfolgte aus einem eigenständigen Symcon-Skript.
+- Danach folgt der erste Teach-Schritt: Gruppen-IDs validieren, Gruppendaten lesen und eine strukturierte Teilnehmerliste zurückgeben – noch ohne Hue-Abfragen oder Szenenänderungen.
