@@ -3,11 +3,12 @@
  * ============================================================================
  * HW20_Definitions.php
  *
- * Gemeinsame Definitionen für die HW20-Gruppenverwaltung.
+ * Gemeinsame Definitionen des HW20-Frameworks.
  *
- * Diese Datei enthält zunächst ausschließlich die Definitionen, die der
- * HW20_GroupManager benötigt. Weitere Definitionen werden bei ihrer Migration
- * aus dem bisherigen Symcon-Definitionsskript schrittweise ergänzt.
+ * Die Datei wird schrittweise um Definitionen ergänzt, sobald diese aus dem
+ * bisherigen Symcon-Definitionsskript oder aus Modulen in den gemeinsamen
+ * Bereich migriert werden. Der aktuelle Inhalt umfasst zunächst die vom
+ * HW20_GroupManager benötigten Definitionen.
  *
  * ============================================================================
  */
