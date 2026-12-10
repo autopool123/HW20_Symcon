@@ -1,7 +1,7 @@
 # HW20_HueBridge – Gesamtdokumentation
 
 **Version:** 3.2  
-**Stand:** 10.12.2026
+**Stand:** 10.12.2026 – ergänzt um den Teach-Live-Test
 
 Diese Datei ist die gemeinsame Markdown-Masterdokumentation für das GitHub-Repository.
 Sie führt das technische Handbuch und die Moduldokumentation zusammen.
@@ -1942,3 +1942,172 @@ Einbindung sind noch nicht als erledigt dokumentiert.
    implementieren.
 
 Die Include-Verlagerung ändert den SSE-Ereignisweg nicht.
+
+
+---
+
+# Ergänzung – TeachManager: Live-Zustandsabfrage und Symbox-Test
+
+**Aktualisiert am:** 10.12.2026  
+**Zugehöriger Projektstatus:** `HW20_PROJEKTSTATUS.md`, Abschnitt 14
+
+Diese Ergänzung dokumentiert den inzwischen erreichten Stand nach den
+zuvor beschriebenen ersten TeachManager-Bausteinen. Ältere Abschnitte
+dieser Dokumentation halten den damaligen Zwischenstand fest; soweit
+sie einen noch ausstehenden TeachGroups- oder TeachManager-Test nennen,
+werden sie durch die nachfolgenden tatsächlichen Testergebnisse
+aktualisiert.
+
+## 1. Aktueller Funktionsumfang
+
+`HW20_TeachManager.php` enthält inzwischen diese drei aufeinander
+aufbauenden Schritte:
+
+1. `TeachGroups(array $GroupIDs)`: HW20-Funktionsgruppen lesen und
+   Teilnehmer nach Symcon-Objekt-ID eindeutig zusammenführen.
+2. `PrepareTeachParticipants(array $GroupIDs)`: Teilnehmer anhand ihrer
+   Symcon-Objekte und der vorhandenen HueData technisch aufbereiten.
+3. `ReadTeachStates(array $GroupIDs)`: Live-Zustände der unterstützten
+   Hue-Teilnehmer per GET von der Hue Bridge lesen.
+
+Die allgemeine Gruppenverwaltung bleibt in
+`libs/HW20_GroupManager.php` herstellerneutral. Bridge-Zuordnungen,
+Hue-Ressourcen und Referenzlampen werden aus der Hue-spezifischen
+`HueData` des jeweiligen Hue-Objekts bezogen. Die HW20-Funktionsgruppe
+wird nicht mit einer Hue-Bridge-Gruppe oder Hue-Zone gleichgesetzt.
+
+## 2. Zustandsquellen
+
+### Einzelne Hue-Leuchte
+
+Für eine einzelne Leuchte werden die unterstützten Werte aus ihrer
+eigenen Hue-Ressource `light/{rid}` gelesen:
+
+- Ein/Aus
+- Helligkeit
+- XY-Farbe, sofern vorhanden
+- Farbtemperatur (Mirek), sofern numerisch vorhanden
+
+Ein nicht vorhandener Mirek-Wert wird nicht als gültiger Farbtemperaturwert
+in den Zustand übernommen.
+
+### Hue-Zone
+
+Für eine Hue-Zone gilt verbindlich folgende Aufteilung:
+
+| Zustandswert | Datenquelle |
+|---|---|
+| Ein/Aus | `grouped_light` der Zone |
+| Helligkeit | `grouped_light` der Zone |
+| XY-Farbe | Referenzleuchte der Zone |
+| Farbtemperatur (Mirek) | Referenzleuchte der Zone |
+
+Die Referenzleuchte darf bei einer Zone ausdrücklich nicht die Werte
+Ein/Aus oder Helligkeit liefern. Die Zonenhelligkeit wird auf den
+gültigen Bereich von 0 bis 100 geprüft.
+
+### Hue-Raum
+
+Räume werden derzeit über ihre `grouped_light`-Ressource adressiert.
+Ausgelesen werden vorerst Ein/Aus und Helligkeit. Eine belastbare
+Farbquelle für Räume ist noch nicht ergänzt und muss gesondert festgelegt
+werden.
+
+### Noch zurückgestellte Teilnehmer
+
+`HUE_SENSOR` und `KNX_SWITCH` werden noch nicht in Hue-Lichtzustände
+umgewandelt. Sie bleiben typisiert unter `deferred_participants`, bis
+ihre jeweilige Rolle in der HW20-Szenenstruktur umgesetzt ist.
+
+## 3. Modulinitialisierung und Fehlerkorrekturen
+
+Die API-Instanz wird im normalen Modul-Lebenszyklus initialisiert.
+Da sie im Kontext eines `RequestAction()`-Aufrufs dennoch fehlen kann,
+stellt `EnsureHueApi()` eine bedarfsgesteuerte Initialisierung sicher.
+Diese wird von den Routen `prepare_teach_participants`,
+`read_teach_states` und `resources` verwendet.
+
+Während des Tests wurde außerdem ein Fehler in der Extraktion einzelner
+Leuchten korrigiert: `ReadResource()` liefert die eigentliche Hue-Ressource
+als Element `resource`. `ExtractLightState()` muss dieses Element und
+nicht den umgebenden Ergebnis-Wrapper erhalten.
+
+## 4. Erfolgreicher Symbox-Test einer einzelnen Leuchte
+
+Getestet wurde die HW20-Funktionsgruppe:
+
+- Gruppen-ID: `58879`
+- Gruppenname: `HW20_Testgruppe2`
+- Teilnehmer `33841`: `KNX_SWITCH`, noch zurückgestellt
+- Teilnehmer `35301`: `HUE_LIGHT`, Name `wzi-film`
+- Bridge-Key: `PENTHAUS`
+
+Die direkte GET-Abfrage der Leuchtenressource
+`light/6d9f1b73-d2d3-4a18-a66a-3e1a66d3ac37` lieferte HTTP 200.
+Die für den Test relevanten Werte waren:
+
+```json
+{
+  "on": false,
+  "brightness": 31.62,
+  "color": {
+    "xy": {
+      "x": 0.4608,
+      "y": 0.4139
+    }
+  }
+}
+```
+
+Die Bridge lieferte für `color_temperature.mirek` den Wert `null`.
+Deshalb enthält die Teach-Rückgabe in diesem Test kein
+`color_temperature`-Feld.
+
+Der anschließende Aufruf
+
+```json
+{
+  "read_teach_states": [58879]
+}
+```
+
+lieferte erfolgreich `ok: true`, den oben aufgeführten Zustand für
+Teilnehmer `35301` und `state_errors: []`. Teilnehmer `33841`
+wurde erwartungsgemäß als zurückgestellt gemeldet. Die Gesamtrückgabe
+enthielt daher `partial: true`; dies ist wegen des noch nicht
+implementierten KNX-Teilnehmers erwartetes Verhalten.
+
+**Testergebnis:** Die Live-Zustandsabfrage einer einzelnen Hue-Leuchte
+ist auf der Symbox erfolgreich nachgewiesen.
+
+## 5. Grenzen des Testergebnisses
+
+Der erfolgreiche Test deckt eine einzelne Hue-Leuchte ab. Er bestätigt
+noch nicht:
+
+- die Live-Zustandsabfrage einer Hue-Zone einschließlich der getrennten
+  Quellen für Gruppenzustand und Referenzfarbe;
+- die Zustands- und Farbquellen eines Hue-Raums;
+- einen numerischen Mirek-Wert;
+- die Übernahme von Sensoren und KNX-Teilnehmern in Szenendaten;
+- den vollständigen Teach-Ablauf oder das Schreiben einer Szene.
+
+Es wurden bei den beschriebenen Tests keine Szenendaten geschrieben
+oder verändert. Ein lokaler PHP-Syntaxcheck wurde in dieser Sitzung
+nicht durchgeführt.
+
+## 6. Nächste Schritte
+
+1. Eine HW20-Funktionsgruppe mit einer Hue-Zone als Teilnehmer testen.
+2. In der Rückgabe prüfen, dass Ein/Aus und Helligkeit aus dem
+   `grouped_light` der Zone stammen und XY/Mirek ausschließlich aus
+   der Referenzleuchte.
+3. Die Raum-Farbquelle anhand der vorhandenen Legacy-Implementierung
+   untersuchen und festlegen.
+4. Die bisherige Legacy-Szenenlogik und das aktuelle Szenen-Zielschema
+   abgleichen.
+5. Vor jeglicher Änderung am Szenen-JSON das vereinbarte Backup
+   erstellen und prüfen.
+
+**Wiedereinstieg:** Der nächste konkrete Test ist die Live-Abfrage einer
+Hue-Zone. Bis dahin bleibt die Szenen-JSON unverändert.
