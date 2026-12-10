@@ -304,6 +304,46 @@ $this->SendDebug(
                 'ok' => false,
                 'error' => 'Ungültiges JSON im API-Auftrag.'
             ];
+        } elseif (array_key_exists('test_group_id', $Request)) {
+            // Temporärer Integrationstest: GroupManager im HueBridge-Kontext.
+            $GroupObjectID = $Request['test_group_id'];
+
+            if (!is_int($GroupObjectID) || $GroupObjectID <= 0) {
+                $Result = [
+                    'ok' => false,
+                    'error' => 'test_group_id muss eine positive Integer-Objekt-ID sein.'
+                ];
+            } else {
+                try {
+                    $GroupManager = new HW20_GroupManager();
+                    $GroupData = $GroupManager->GetGroupData($GroupObjectID);
+
+                    $Result = [
+                        'ok' => true,
+                        'group_id' => $GroupObjectID,
+                        'data' => $GroupData
+                    ];
+
+                    $this->SendDebug(
+                        'GroupManager Integrationstest',
+                        'GroupManager erfolgreich im HueBridge-Kontext aufgerufen: ' .
+                        json_encode($Result, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
+                        0
+                    );
+                } catch (Throwable $Exception) {
+                    $Result = [
+                        'ok' => false,
+                        'group_id' => $GroupObjectID,
+                        'error' => $Exception->getMessage()
+                    ];
+
+                    $this->SendDebug(
+                        'GroupManager Integrationstest',
+                        'Fehler: ' . $Exception->getMessage(),
+                        0
+                    );
+                }
+            }
         } else {
             $BridgeKey = (string)($Request['bridge'] ?? '');
 
