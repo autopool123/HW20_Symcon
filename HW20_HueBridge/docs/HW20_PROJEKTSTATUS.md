@@ -452,3 +452,66 @@ GitHub-Quellcode lesen. Dann mit der Aufbereitung der bereits erfolgreich
 aufgelösten HW20-Gruppenteilnehmer im `HW20_TeachManager` fortfahren.
 Nicht am `HW20_GroupManager` arbeiten und die Unterscheidung zwischen
 HW20-Funktionsgruppe und Hue-Gruppe/-Zone strikt beibehalten.
+
+
+## 13. Arbeitssitzung – 10.12.2026: Erste Teilnehmer-Stammdatenaufbereitung im TeachManager
+
+### Umsetzung im aktuellen Quellcode
+
+Commit `eee811e6bcbbd004c6fd8e13f4ace946c0174217` ergänzt
+`HW20_TeachManager::PrepareTeachParticipants(array $GroupIDs)`.
+
+Die Methode:
+- verwendet zuerst `TeachGroups()` und damit weiterhin den herstellerneutralen
+  `HW20_GroupManager`;
+- liest für `HUE_LIGHT` die vorhandene `HueData` direkt am referenzierten
+  Symcon-Kategorieobjekt;
+- bildet Einzellichter mit `bridge_key`, `resource_type=light`,
+  `uniqueid` und `uniqueRefId` auf das bisherige Szenen-Teilnehmerschema ab;
+- erkennt Hue-Räume und Hue-Zonen anhand von `resource_type`,
+  `resource_id` und `grouped_light_id` in deren eigener HueData;
+- verwendet für Zonen die in der HueData gespeicherte Referenzlampe;
+- bildet Räume für die bisherige Szenenlogik als `grouped_light` ab;
+- führt `HUE_SENSOR` und `KNX_SWITCH` vorerst typisiert in
+  `deferred_participants`, ohne sie fälschlich als Hue-Lampen zu behandeln;
+- liefert Fehler pro Teilnehmer zurück, statt die übrigen Teilnehmer
+  bei einem einzelnen fehlerhaften Objekt zu verlieren.
+
+Commit `51eccad2a53a9b31f0a629ac73b200ba83544ff5` ergänzt in
+`HW20_HueBridge/module.php` den rein lesenden Testaufruf
+`prepare_teach_participants`.
+
+### Grenzen und offene Prüfungen
+
+- Die neue Methode liest ausschließlich bestehende Symcon-Stammdaten.
+  Sie ruft weder die Hue Bridge auf noch verändert sie Szenen-JSON oder
+  andere Objekte.
+- Der Code ist in GitHub gespeichert, aber noch nicht lokal mit
+  `php -l` geprüft und noch nicht auf der Symbox getestet.
+- Für Zonen wird die Referenz aus `HueData.reference.light_rid` gelesen.
+  Fehlt sie, wird eine Warnung ausgegeben; es erfolgt absichtlich kein
+  Rückgriff auf BridgeContent in diesem Teach-Schritt.
+- Bei Räumen wird derzeit `grouped_light_id` als Szenen-`uniqueid`
+  verwendet. Ob die vorhandene Legacy-Szenenlogik für Räume ohne
+  separate Referenzlampe alle benötigten Farb-/Helligkeitsdaten liefert,
+  muss vor dem nächsten Implementierungsschritt anhand der Legacy-API-
+  Funktionen geprüft werden.
+- Die konkrete Szenenrolle von `HUE_SENSOR` und `KNX_SWITCH` ist noch
+  nicht in diese Methode integriert.
+- Die Zuordnung setzt voraus, dass ein `HUE_LIGHT`-Teilnehmer auf ein
+  Hue-Kategorieobjekt zeigt, dessen `HueData` direkt darunter als
+  String-Variable mit Ident `HueData` liegt.
+
+### Nächster konkreter Schritt
+
+1. Lokalen Syntaxcheck von `HW20_TeachManager.php` und
+   `module.php` durchführen.
+2. Modul auf der Symbox aktualisieren und
+   `prepare_teach_participants` mit der bekannten Testgruppe 58879
+   rein lesend aufrufen.
+3. Rückgabe mit der tatsächlichen HueData des Teilnehmers 35301 abgleichen.
+4. Danach die Raum-/Zonenabbildung und die Legacy-Lesewege für die
+   Zustandsabfrage präzisieren.
+
+**Wichtig:** Bis zum erfolgreichen Laufzeittest gilt die neue
+Teilnehmeraufbereitung als implementiert, aber nicht als getestet.
