@@ -28,7 +28,10 @@
   `HW20_GroupManager`, validiert Gruppen-IDs und erstellt eine nach
   Symcon-Objekt-ID eindeutige Teilnehmerliste.
 - Beide Klassen werden im aktuellen `HW20_HueBridge/module.php` im
-  Modul-Header eingebunden. Der TeachManager-Laufzeittest ist noch offen.
+  Modul-Header eingebunden.
+- Der lesende Symbox-Laufzeittest von `TeachGroups()` war erfolgreich:
+  Gruppe 58879 (`HW20_Testgruppe2`) wurde mit den Teilnehmern
+  33841 (`KNX_SWITCH`) und 35301 (`HUE_LIGHT`) korrekt aufgelöst.
 
 ### 1.2 Beschlossen, aber noch nicht umgesetzt
 
@@ -43,12 +46,12 @@
 
 ### 1.3 Noch offen / nicht als umgesetzt bestätigt
 
-- Lokaler Syntaxcheck und Symbox-Laufzeittest des im Modul-Header
-  eingebundenen `HW20_TeachManager.php`.
-- Laufzeittest von `TeachGroups()` einschließlich Eingabe- und Fehlerfällen.
+- Erweiterte Eingabe- und Fehlerfalltests für `TeachGroups()`.
+- Aufbereitung der aufgelösten HW20-Teilnehmer für die eigentliche Teach-Verarbeitung.
 - Festlegung der konkreten Schnittstellen zwischen TeachManager,
   GroupManager, HueDeviceManager, HueBridge und HueApi.
-- Auslesen der aktuellen Hue-Zustände der relevanten Gruppenmitglieder.
+- Ermittlung der Hue-spezifischen Adressdaten der relevanten Teilnehmer und
+  anschließendes frisches Auslesen der benötigten Zustände direkt von der Bridge.
 - Aufbau und Aktualisierung der Szenendaten im JSON.
 - Backup- und Wiederherstellungsstrategie sowie Tests des Teach-Ablaufs.
 - Weitere Übertragung und Optimierung benötigter Funktionen aus der bisherigen
@@ -325,3 +328,126 @@ noch nicht dokumentiert.
 
 **Nächster Schritt:** Lokalen Syntaxcheck durchführen und danach
 `TeachGroups()` im laufenden `HW20_HueBridge`-Modul rein lesend testen.
+
+
+## 12. Arbeitssitzung – 10.12.2026: Teach-Teilnehmer, Gruppenarten und Hue-Referenzdaten geklärt
+
+### 12.1 TeachGroups erfolgreich auf der Symbox getestet
+
+Der lesende Aufruf über den temporären `teach_groups`-Zweig in
+`HW20_HueBridge/module.php` wurde auf der Symbox erfolgreich ausgeführt.
+
+Test mit:
+```json
+{
+  "teach_groups": [58879]
+}
+```
+
+Ergebnis:
+- `ok: true`
+- HW20-Gruppe 58879, Name `HW20_Testgruppe2`
+- Teilnehmer 33841 vom Typ `KNX_SWITCH`
+- Teilnehmer 35301 vom Typ `HUE_LIGHT`
+
+Damit ist die aktuelle `TeachGroups()`-Funktion im Modulkontext nachgewiesen.
+Sie liest ausschließlich HW20-Gruppendaten und löst die Mitglieder auf.
+Sie führt noch keine Hue-Abfragen aus und verändert keine Szenendaten.
+
+### 12.2 Verbindliche Unterscheidung der beiden Gruppenarten
+
+**HW20-Funktionsgruppe**
+- Wird vom Benutzer händisch oder über die Visu zusammengestellt.
+- Der `HW20_GroupManager` verwaltet ausschließlich Gruppenname sowie
+  Teilnehmer mit Symcon-Objekt-ID und HW20-Mitgliedertyp.
+- Gültige Typen sind aktuell `HUE_LIGHT`, `HUE_SENSOR` und `KNX_SWITCH`.
+- Eine HW20-Funktionsgruppe kann Teilnehmer unterschiedlicher Hersteller/
+  Systeme enthalten.
+- Sie enthält keine Hue-Bridge-Adressen, keine Hue-Zustände und keine
+  Referenzlampen.
+- `libs/HW20_GroupManager.php` ist herstellerneutral und bleibt unverändert.
+  Hue-spezifische Aufgaben dürfen nicht in diese Klasse verschoben werden.
+
+**Hue-Gruppe bzw. Hue-Zone**
+- Ist eine echte Ressource der Hue Bridge und wird als eigenes Hue-Objekt
+  in Symcon repräsentiert.
+- Ihre Hue-spezifischen Stammdaten und Zustände liegen in der eigenen
+  `HueData`-Variable dieses Hue-Objekts.
+- Dazu gehören insbesondere Bridge-Key, Resource-Typ, Resource-ID und
+  `grouped_light_id`.
+- Die Referenzlampe einer Zone gehört ausschließlich in die `HueData`
+  dieses Hue-Zonenobjekts – niemals in die allgemeine HW20-Funktionsgruppe.
+
+### 12.3 Referenzlampe einer Hue-Zone – bestehende Legacy-Logik
+
+In `docs/legacy/HW20_HueDeviceManager.php` existiert bereits die Funktion
+`HW20_HueGetGroupReferenceLight()`. Sie ermittelt aus dem Hue-Inventar
+(`BridgeContent`) die erste geeignete Lampe aus den Kindern der Zone:
+- direktes `light`-Kind, oder
+- `device`-Kind und dessen erster `light`-Service.
+
+Die Funktion liefert `light_rid` und den Namen der Referenzlampe.
+Die Legacy-Gruppenanlage speichert diese Information in der `HueData`
+des Hue-Zonenobjekts unter `reference`, einschließlich optionaler
+Symcon-Objekt-ID.
+
+Die vereinbarte Regel lautet weiterhin: Wenn keine Referenz ausdrücklich
+vorgegeben ist, wird die erste geeignete Lampe aus der Zone verwendet.
+Diese bestehende Logik soll übernommen/wiederverwendet und nicht neu
+erfunden werden.
+
+### 12.4 BridgeContent und Laufzeit-Zustände
+
+- `BridgeContent` dient als Inventar bzw. Quelle der relativ stabilen
+  Zuordnungs-/Adressdaten der Hue-Ressourcen.
+- Die Zuordnungsdaten ändern sich typischerweise bei Änderungen der
+  Bridge-Struktur, etwa wenn Geräte hinzugefügt oder entfernt werden.
+- Die aktuellen Zustandswerte sind davon getrennt zu behandeln.
+- Für den Teach sollen die benötigten aktuellen Zustände frisch direkt
+  von der Hue Bridge gelesen werden; gespeicherte Inventardaten sind
+  keine Quelle für aktuelle Zustände.
+- Als Arbeitsidee wurde besprochen, BridgeContent bei Öffnen der Teach-Seite
+  in der Visu einmal zu aktualisieren bzw. eine Aktualisierung gezielt
+  anzustoßen, statt bei jedem Teach den kompletten Inventarbestand neu
+  einzulesen. Diese Aktualisierungsstrategie ist noch nicht implementiert
+  und muss bei der weiteren Planung konkretisiert werden.
+
+### 12.5 Aktueller Code-Stand zur Referenz-HueData
+
+Commit `bd2dc1188743bff8c49f4c7b1223485a8d408b43`
+(`Preserve zone reference data in HueData`) ergänzt
+`HW20_HueDeviceManager::CreateGroupData()`:
+- Eine bereits in den Gruppendaten vorhandene `reference` wird validiert
+  und in der standardisierten HueData erhalten.
+- Dadurch kann ein SSE-Zustandsupdate die Referenz-Stammdaten erhalten.
+- Die Änderung ermittelt selbst keine Referenzlampe und erzeugt keine
+  Hue-Gruppe/-Zone.
+- Die Änderung betrifft nicht `HW20_GroupManager`; diese Datei wurde
+  nicht verändert.
+- Die Änderung ist im GitHub-Quellcode vorhanden, aber noch nicht als
+  lokal syntaxgeprüft oder auf der Symbox getestet dokumentiert.
+
+### 12.6 Teach-Architektur und nächster konkreter Schritt
+
+- `TeachGroups()` bleibt der erste Baustein: HW20-Gruppen lesen und
+  eindeutige Teilnehmer nach Objekt-ID und Typ aufbereiten.
+- Der nächste Arbeitsschritt ist die weitere Aufbereitung dieser
+  HW20-Teilnehmer für Teach: Für jeden Typ muss anhand der bestehenden
+  Objektstruktur ermittelt werden, welche vorhandenen Hue-/Symcon-
+  Stammdaten und Adressen zugeordnet werden können.
+- Dabei ist die HW20-Teilnehmerliste mit den tatsächlichen Hue-Objekten
+  und deren `HueData` zu verbinden. Die HW20-Gruppe selbst wird dabei
+  nicht mit einer Hue-Zone gleichgesetzt.
+- Anschließend werden die für Teach benötigten Zustände frisch über die
+  vorhandene Hue-API von der Bridge gelesen.
+- Vorhandene Legacy-Funktionen und Claude-erstellte Logik sollen geprüft,
+  wiederverwendet und bei Bedarf verbessert werden; keine parallele
+  Neuentwicklung ohne Vergleich.
+- Keine Änderung am Szenen-JSON, bevor die Zustandsauflösung funktioniert,
+  validiert ist und das vereinbarte Backup erfolgreich erstellt wurde.
+
+**Wiedereinstieg im nächsten Chat:** Zuerst diesen Abschnitt und den aktuellen
+GitHub-Quellcode lesen. Dann mit der Aufbereitung der bereits erfolgreich
+aufgelösten HW20-Gruppenteilnehmer im `HW20_TeachManager` fortfahren.
+Nicht am `HW20_GroupManager` arbeiten und die Unterscheidung zwischen
+HW20-Funktionsgruppe und Hue-Gruppe/-Zone strikt beibehalten.
