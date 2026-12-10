@@ -517,25 +517,76 @@ Commit `51eccad2a53a9b31f0a629ac73b200ba83544ff5` ergänzt in
 Teilnehmeraufbereitung als implementiert, aber nicht als getestet.
 
 
-## 14. Teach: Live-Zustände der Hue-Teilnehmer
+## 14. Arbeitssitzung – 10.12.2026: Live-Zustandsabfrage im TeachManager
 
-**Implementiert (noch nicht auf Symbox getestet):**
+### 14.1 Implementierung
 
-- `HW20_TeachManager` erhält jetzt die vorhandene `HW20_HueApi`-Instanz des HueBridge-Moduls.
-- Neue Methode `ReadTeachStates(array $GroupIDs)` liest Live-Zustände per GET von der Hue Bridge.
-- Einzelne Hue-Leuchten: Ein/Aus, Helligkeit, XY-Farbe und Mirek werden aus der jeweiligen `light`-Ressource gelesen.
-- Hue-Zonen: Ein/Aus und Helligkeit werden ausschließlich aus der zugehörigen `grouped_light`-Ressource gelesen. XY-Farbe und Mirek werden ausschließlich aus der in HueData gespeicherten Referenzleuchte gelesen.
-- Die Zonenhelligkeit wird auf den gültigen Bereich 0 bis 100 geprüft.
-- Räume werden vorerst über ihre `grouped_light`-Ressource gelesen; dabei werden Ein/Aus und Helligkeit übernommen. Eine Farbquelle für Räume ist noch nicht ergänzt.
-- Sensoren und KNX bleiben wie bisher zurückgestellt.
-- Neuer lesender RequestAction-Auftrag: `{"read_teach_states":[58879]}`.
-- Der vorhandene Auftrag `prepare_teach_participants` erhält ebenfalls die HueApi-Instanz, führt aber weiterhin nur die Stammdatenvorbereitung aus.
-- Es werden keine Szenendaten geschrieben.
+Die Klasse `HW20_TeachManager` wurde um die Live-Zustandsabfrage erweitert.
 
-**Noch offen / Test:**
+- Der TeachManager erhält die vorhandene `HW20_HueApi`-Instanz des HueBridge-Moduls. Es wird keine eigene Bridge-Verbindung aufgebaut.
+- `ReadTeachStates(array $GroupIDs)` bereitet zunächst die Teilnehmer über `PrepareTeachParticipants()` vor und liest anschließend die Hue-Zustände direkt über GET-Aufrufe von der Bridge.
+- Einzelne Hue-Leuchten werden über ihre `light`-Ressource gelesen.
+- Hue-Zonen werden nach der festgelegten Zuständigkeitsregel ausgewertet:
+  - Ein/Aus ausschließlich aus der `grouped_light`-Ressource der Zone.
+  - Helligkeit ausschließlich aus der `grouped_light`-Ressource der Zone.
+  - XY-Farbe ausschließlich aus der Referenzleuchte.
+  - Farbtemperatur (Mirek) ausschließlich aus der Referenzleuchte.
+- Räume werden vorerst über ihre `grouped_light`-Ressource gelesen; derzeit werden daraus Ein/Aus und Helligkeit übernommen.
+- `HUE_SENSOR` und `KNX_SWITCH` bleiben in `deferred_participants`, bis ihre Szenenrollen umgesetzt sind.
+- Die Zustandsabfrage schreibt keine Szenendaten.
 
-1. PHP-Syntaxprüfung von `HW20_TeachManager.php` und `module.php`.
-2. Symbox-Test mit Gruppe `58879` über `read_teach_states`.
-3. Prüfen, ob die Hue-Bridge für die verwendete Zone die erwarteten Felder in `grouped_light` liefert.
-4. Ergebnis gegen die tatsächlichen Zustände der Zone und Referenzleuchte prüfen.
-5. Erst danach die gelesenen Werte in die Szenenstruktur übernehmen.
+### 14.2 Technische Korrekturen während des Tests
+
+- Die HueApi-Instanz kann im `RequestAction()`-Aufruf fehlen, wenn `ApplyChanges()` im aktuellen Laufzeitkontext noch nicht initialisiert hat. `EnsureHueApi()` lädt deshalb bei Bedarf die Definitionen und initialisiert die API.
+- `EnsureHueApi()` wird für `prepare_teach_participants`, `read_teach_states` und `resources` verwendet.
+- In `ReadTeachStates()` wurde die Extraktion für einzelne Leuchten korrigiert: `ReadResource()` gibt die gelesene Ressource unter `resource` zurück; genau dieses Array wird an `ExtractLightState()` übergeben.
+
+### 14.3 Symbox-Tests – erfolgreich
+
+**Testgruppe:** `58879` – `HW20_Testgruppe2`
+
+**Teilnehmer:**
+- `33841` – `KNX_SWITCH` (zurückgestellt)
+- `35301` – `HUE_LIGHT`, Name `wzi-film`, Bridge `PENTHAUS`
+
+**Direkter Bridge-Ressourcentest:**
+
+Die Abfrage von `light/6d9f1b73-d2d3-4a18-a66a-3e1a66d3ac37` lieferte HTTP 200 und unter anderem:
+- `on.on = false`
+- `dimming.brightness = 31.62`
+- `color.xy = {x: 0.4608, y: 0.4139}`
+- `color_temperature.mirek = null` (Bridge meldet aktuell keinen Mirek-Wert)
+
+**Teach-Live-Test nach Korrektur der Zustands-Extraktion:**
+
+`read_teach_states: [58879]` lieferte:
+- `ok: true`
+- Teilnehmer `35301` mit `state.on = false`
+- `state.brightness = 31.62`
+- `state.color.xy.x = 0.4608`
+- `state.color.xy.y = 0.4139`
+- kein `color_temperature`-Feld, da Mirek in der Bridge-Antwort `null` war
+- `state_errors = []`
+- KNX-Teilnehmer `33841` weiterhin unter `deferred_participants`
+
+Die Rückgabe hatte `partial: true`, weil der KNX-Teilnehmer bewusst noch nicht umgesetzt ist. Das ist für diese Testgruppe erwartetes Verhalten und kein Fehler der Hue-Abfrage.
+
+### 14.4 Noch nicht getestet / offen
+
+- Eine Hue-Zone wurde mit `ReadTeachStates()` noch nicht auf der Symbox getestet.
+- Damit ist die neue Zuständigkeitsregel für Zonen zwar im Code umgesetzt, aber noch nicht durch einen Live-Test mit einer tatsächlichen Zone bestätigt.
+- Die Farbtemperatur mit einem numerischen Mirek-Wert wurde im Testlicht nicht beobachtet; die Bridge lieferte `null`.
+- Räume benötigen noch eine Festlegung und Umsetzung ihrer Farbquelle.
+- `HUE_SENSOR` und `KNX_SWITCH` sind noch nicht in die Szenenstruktur überführt.
+- Es wurden keine Szenendaten geschrieben oder verändert.
+- Ein lokaler PHP-Syntaxcheck ist in dieser Sitzung nicht erfolgt und darf nicht als durchgeführt gelten.
+
+### 14.5 Nächster Arbeitsschritt
+
+1. Eine HW20-Funktionsgruppe mit einer Hue-Zone als Teilnehmer auswählen oder vorbereiten.
+2. `read_teach_states` für diese Gruppe aufrufen.
+3. Prüfen, dass Ein/Aus und Helligkeit aus `grouped_light` kommen und XY/Mirek ausschließlich aus der Referenzleuchte.
+4. Danach die Raum-Zustandslogik und die Szenen-Zielstruktur anhand der bestehenden Legacy-Implementierung abgleichen.
+5. Erst nach erfolgreicher Zustandsauflösung und dem vereinbarten Backup die Szenen-JSON-Übernahme beginnen.
+
+**Wiedereinstieg:** Mit dem Symbox-Live-Test einer Hue-Zone fortfahren. Die festgelegte Datenquellenregel für Zonen nicht ändern. Keine Szenen schreiben, bevor der Zonentest und die weitere Szenenstrukturprüfung abgeschlossen sind.
