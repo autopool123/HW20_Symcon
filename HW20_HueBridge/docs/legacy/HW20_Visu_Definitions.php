@@ -1,4 +1,6 @@
 <?php
+// Datei = legacy/HW20_Viu_Definitions.php
+// Symcon = 15622, HW20_Visu_Definitions
 
 /***********************************************************************
  *
