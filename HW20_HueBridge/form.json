@@ -16,6 +16,12 @@
             "caption": "Verwaltet die Kommunikation mit der Hue Bridge einschließlich Event-Empfang."
         }
     ],
-    "actions": [],
+    "actions": [
+        {
+            "type": "Button",
+            "caption": "Hue Environment testen",
+            "onClick": "IPS_RequestAction($id, 'TestHueEnvironment', true);"
+        }
+    ],
     "status": []
 }
