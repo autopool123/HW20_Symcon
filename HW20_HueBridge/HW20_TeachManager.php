@@ -149,7 +149,9 @@ class HW20_TeachManager
                         $Participant['uniqueid']
                     );
 
-                    $Participant['state'] = $this->ExtractLightState($LightResult);
+                    $Participant['state'] = $this->ExtractLightState(
+                        $LightResult['resource']
+                    );
                     continue;
                 }
 
