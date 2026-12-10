@@ -37,7 +37,8 @@
 
 ### 1.3 Noch offen / nicht als umgesetzt bestätigt
 
-- Anlage und Implementierung von `HW20_TeachManager.php`.
+- Laufzeit-Einbindung und Symbox-Test von `HW20_TeachManager.php`.
+- Prüfung der Eingabe- und Fehlerfälle von `TeachGroups()`.
 - Festlegung der konkreten Schnittstellen zwischen TeachManager,
   GroupManager, HueDeviceManager, HueBridge und HueApi.
 - Auslesen der aktuellen Zustände der für eine Szene relevanten Gruppenmitglieder.
@@ -269,3 +270,21 @@ Damit ist nachgewiesen, dass `LoadHW20Definitions()` die benötigten Definitione
 - Der ausschließlich für diesen Integrationstest ergänzte Zweig `test_group_id` in `HW20_HueBridge/module.php` wurde nach erfolgreichem Test wieder entfernt.
 - Die reguläre API-Verarbeitung bleibt bestehen.
 - Als nächstes wird der erste Teach-Schritt umgesetzt: Gruppen-IDs validieren, Gruppendaten über den GroupManager lesen und eine strukturierte Teilnehmerliste zurückgeben. In diesem Schritt erfolgen noch keine Hue-Abfragen und keine Szenenänderungen.
+
+
+## 10. Arbeitssitzung – 10.12.2026: Erster TeachManager-Baustein angelegt
+
+Die Datei `HW20_HueBridge/HW20_TeachManager.php` wurde neu angelegt. Sie lädt den gemeinsamen `HW20_GroupManager` und stellt zunächst `TeachGroups(array $GroupIDs): array` bereit.
+
+Der aktuelle Funktionsumfang:
+
+- Leere Eingabeliste wird als Fehler zurückgegeben.
+- Gruppen-IDs müssen positive Integer sein; doppelte Gruppen-IDs werden abgewiesen.
+- Die Gruppendaten werden lesend über `HW20_GroupManager::GetGroupData()` eingelesen.
+- Die Rückgabe enthält die ausgewählten Gruppen und eine nach Symcon-Objekt-ID eindeutige Teilnehmerliste.
+- Ist ein Teilnehmer in mehreren ausgewählten Gruppen enthalten, werden seine `group_ids` gesammelt. Widersprüchliche Mitgliedertypen führen zu einem Fehler.
+- Bei einem Fehler werden keine Teilergebnisse als erfolgreich zurückgegeben.
+
+**Noch nicht erledigt:** Die Klasse ist noch nicht in `HW20_HueBridge` eingebunden und noch nicht auf der Symbox getestet. Es erfolgen weiterhin keine Hue-Abfragen und keine Szenenänderungen.
+
+**Nächster Schritt:** Datei lokal mit `php -l` prüfen; danach wird sie in `LoadHW20Definitions()` eingebunden und im HueBridge-Kontext lesend getestet.
