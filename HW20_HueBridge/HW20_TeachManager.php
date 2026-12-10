@@ -154,7 +154,7 @@ class HW20_TeachManager
                 }
 
                 if ($ResourceType === 'zone') {
-                    // Zone: on + brightness uitsluitend uit grouped_light.
+                    // Zone: Ein/Aus und Helligkeit ausschließlich aus grouped_light.
                     $GroupResult = $this->ReadResource(
                         $BridgeKey,
                         'grouped_light',
@@ -168,8 +168,8 @@ class HW20_TeachManager
                     if (!is_bool($On)) {
                         throw new RuntimeException('Die Zone lieferte keinen gültigen Ein/Aus-Status.');
                     }
-                    if (!is_numeric($Brightness)) {
-                        throw new RuntimeException('Die Zone lieferte keine gültige Helligkeit.');
+                    if (!is_numeric($Brightness) || (float)$Brightness < 0 || (float)$Brightness > 100) {
+                        throw new RuntimeException('Die Zone lieferte keine gültige Helligkeit (0 bis 100).');
                     }
 
                     $State = [
