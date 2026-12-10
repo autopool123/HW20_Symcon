@@ -241,6 +241,35 @@ class HW20_HueBridge extends IPSModule
 
 
     /**
+     * Stellt sicher, dass Definitionen und HueApi für den aktuellen
+     * Modulaufruf initialisiert sind.
+     *
+     * @return bool
+     */
+    private function EnsureHueApi(): bool
+    {
+        if ($this->HueApi !== null) {
+            return true;
+        }
+
+        if (!$this->LoadSecrets()) {
+            $this->SendDebug(
+                'EnsureHueApi',
+                'HW20_Definitions konnten nicht geladen werden.',
+                0
+            );
+            return false;
+        }
+
+        $this->HueApi = new HW20_HueApi(
+            fn(string $Key): ?array => $this->ResolveBridgeConfig($Key)
+        );
+
+        return true;
+    }
+
+
+    /**
      * Führt eine Anfrage an die Hue Bridge API v2 aus.
      *
      * Die eigentliche Kommunikation übernimmt HW20_HueApi.
@@ -420,8 +449,15 @@ $this->SendDebug(
                         'error' => 'prepare_teach_participants muss ein Array von Gruppen-IDs sein.'
                     ];
                 } else {
-                    $TeachManager = new HW20_TeachManager($this->HueApi);
-                    $Result = $TeachManager->PrepareTeachParticipants($GroupIDs);
+                    if (!$this->EnsureHueApi()) {
+                        $Result = [
+                            'ok' => false,
+                            'error' => 'HueApi konnte nicht initialisiert werden.'
+                        ];
+                    } else {
+                        $TeachManager = new HW20_TeachManager($this->HueApi);
+                        $Result = $TeachManager->PrepareTeachParticipants($GroupIDs);
+                    }
                 }
 
             // Live-Zustände für Teach-Teilnehmer lesen (ausschließlich GET).
@@ -434,8 +470,15 @@ $this->SendDebug(
                         'error' => 'read_teach_states muss ein Array von Gruppen-IDs sein.'
                     ];
                 } else {
-                    $TeachManager = new HW20_TeachManager($this->HueApi);
-                    $Result = $TeachManager->ReadTeachStates($GroupIDs);
+                    if (!$this->EnsureHueApi()) {
+                        $Result = [
+                            'ok' => false,
+                            'error' => 'HueApi konnte nicht initialisiert werden.'
+                        ];
+                    } else {
+                        $TeachManager = new HW20_TeachManager($this->HueApi);
+                        $Result = $TeachManager->ReadTeachStates($GroupIDs);
+                    }
                 }
 
             // Sammelabfrage: mehrere GET-Ressourcen in einem Modulaufruf.
