@@ -1,11 +1,5 @@
 {
     "elements": [],
-    "actions": [
-        {
-            "type": "Button",
-            "caption": "Hue Environment testen",
-            "onClick": "IPS_RequestAction($id, 'TestHueEnvironment', true);"
-        }
-    ],
+    "actions": [],
     "status": []
 }
