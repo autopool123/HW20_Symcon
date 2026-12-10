@@ -1100,6 +1100,36 @@ class HW20_HueDeviceManager
             );
         }
 
+        // Referenzleuchte einer Zone als Stammdatum erhalten.
+        // Dieses Feld wird nicht von SSE-Zustandsereignissen geliefert,
+        // darf bei der Normalisierung der HueData aber nicht verloren gehen.
+        if (array_key_exists('reference', $Data)) {
+            if (!is_array($Data['reference'])) {
+                throw new InvalidArgumentException(
+                    'Gruppen-HueData: reference muss ein Array sein.'
+                );
+            }
+
+            $Reference = $Data['reference'];
+            $LightRID = trim((string)($Reference['light_rid'] ?? ''));
+
+            if ($LightRID === '') {
+                throw new InvalidArgumentException(
+                    'Gruppen-HueData: Referenz light_rid fehlt.'
+                );
+            }
+
+            $Result['reference'] = [
+                'light_rid' => $LightRID,
+                'device_object_id' => isset($Reference['device_object_id'])
+                    ? (int)$Reference['device_object_id']
+                    : null,
+                'name' => (string)($Reference['name'] ?? '')
+            ];
+        } elseif (array_key_exists('reference', $Result)) {
+            unset($Result['reference']);
+        }
+
         // Pflichtfelder der Gruppe prüfen
         foreach (
             ['bridge', 'resource_type', 'resource_id', 'grouped_light_id']
