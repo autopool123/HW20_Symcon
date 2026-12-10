@@ -13,7 +13,6 @@ declare(strict_types=1);
 require_once __DIR__ . '/HW20_HueDeviceManager.php';
 require_once __DIR__ . '/HW20_HueEventProcessor.php';
 require_once __DIR__ . '/HW20_HueApi.php';
-require_once __DIR__ . '/../libs/HW20_GroupManager.php';
 
 class HW20_HueBridge extends IPSModule 
 // Die Klasse HW20_HueBridge erbt von der IP-Symcon-Basisklasse IPSModule.
@@ -108,28 +107,32 @@ class HW20_HueBridge extends IPSModule
 
     private function LoadHW20Definitions(): bool
     {
-        if (defined('HW20_HUE_BRIDGES')) {
-            return true;
+        // Zuerst das bisherige aktive Symcon-Definitionsskript laden.
+        // Es enthält noch Definitionen, die bisher nicht migriert wurden.
+        if (!defined('HW20_HUE_BRIDGES')) {
+            $categoryID = 32396;
+
+            $scriptID = @IPS_GetObjectIDByIdent(
+                'HW20_Definitions',
+                $categoryID
+            );
+
+            if ($scriptID === false) {
+                return false;
+            }
+
+            $scriptFile = IPS_GetScriptFile($scriptID);
+
+            if (!is_string($scriptFile) || $scriptFile === '') {
+                return false;
+            }
+
+            include_once $scriptFile;
         }
 
-        $categoryID = 32396;
-
-        $scriptID = @IPS_GetObjectIDByIdent(
-            'HW20_Definitions',
-            $categoryID
-        );
-
-        if ($scriptID === false) {
-            return false;
-        }
-
-        $scriptFile = IPS_GetScriptFile($scriptID);
-
-        if (!is_string($scriptFile) || $scriptFile === '') {
-            return false;
-        }
-
-        include_once $scriptFile;
+        // Erst danach die gemeinsame Bibliothek laden.
+        // Ihre Konstanten sind gegen bereits vorhandene Definitionen abgesichert.
+        require_once __DIR__ . '/../libs/HW20_GroupManager.php';
 
         return defined('HW20_HUE_BRIDGES');
     }
