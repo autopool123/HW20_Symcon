@@ -396,21 +396,22 @@ vorgegeben ist, wird die erste geeignete Lampe aus der Zone verwendet.
 Diese bestehende Logik soll übernommen/wiederverwendet und nicht neu
 erfunden werden.
 
-### 12.4 BridgeContent und Laufzeit-Zustände
+### 12.4 Datenbasis für die Teachfunktion
 
-- `BridgeContent` dient als Inventar bzw. Quelle der relativ stabilen
-  Zuordnungs-/Adressdaten der Hue-Ressourcen.
-- Die Zuordnungsdaten ändern sich typischerweise bei Änderungen der
-  Bridge-Struktur, etwa wenn Geräte hinzugefügt oder entfernt werden.
-- Die aktuellen Zustandswerte sind davon getrennt zu behandeln.
-- Für den Teach sollen die benötigten aktuellen Zustände frisch direkt
-  von der Hue Bridge gelesen werden; gespeicherte Inventardaten sind
-  keine Quelle für aktuelle Zustände.
-- Als Arbeitsidee wurde besprochen, BridgeContent bei Öffnen der Teach-Seite
-  in der Visu einmal zu aktualisieren bzw. eine Aktualisierung gezielt
-  anzustoßen, statt bei jedem Teach den kompletten Inventarbestand neu
-  einzulesen. Diese Aktualisierungsstrategie ist noch nicht implementiert
-  und muss bei der weiteren Planung konkretisiert werden.
+- Für die aktuelle Aufbereitung der HW20-Gruppenteilnehmer im Teach ist
+  zunächst ausschließlich die vorhandene `HueData` der zugeordneten
+  Hue-Objekte maßgeblich.
+- Die `HueData` enthält die für die Zuordnung benötigten Hue-Stammdaten,
+  beispielsweise Bridge-Key, Resource-Typ, Resource-ID und bei Hue-Zonen
+  die Referenzlampe.
+- `BridgeContent` ist für diesen ersten Teach-Schritt nicht relevant und
+  soll dafür nicht neu eingelesen oder aktualisiert werden.
+- Erst wenn sich bei der späteren Prüfung herausstellt, dass benötigte
+  Zuordnungsdaten in der `HueData` fehlen, wird gesondert entschieden,
+  ob und wie `BridgeContent` ergänzend herangezogen wird.
+- Aktuelle Zustände werden in einem späteren Teach-Schritt frisch von der
+  Hue Bridge gelesen. Das ist von der jetzt anstehenden Teilnehmer- und
+  Adressauflösung zu trennen.
 
 ### 12.5 Aktueller Code-Stand zur Referenz-HueData
 
