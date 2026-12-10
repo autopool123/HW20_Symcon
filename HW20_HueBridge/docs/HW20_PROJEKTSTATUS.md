@@ -515,3 +515,27 @@ Commit `51eccad2a53a9b31f0a629ac73b200ba83544ff5` ergänzt in
 
 **Wichtig:** Bis zum erfolgreichen Laufzeittest gilt die neue
 Teilnehmeraufbereitung als implementiert, aber nicht als getestet.
+
+
+## 14. Teach: Live-Zustände der Hue-Teilnehmer
+
+**Implementiert (noch nicht auf Symbox getestet):**
+
+- `HW20_TeachManager` erhält jetzt die vorhandene `HW20_HueApi`-Instanz des HueBridge-Moduls.
+- Neue Methode `ReadTeachStates(array $GroupIDs)` liest Live-Zustände per GET von der Hue Bridge.
+- Einzelne Hue-Leuchten: Ein/Aus, Helligkeit, XY-Farbe und Mirek werden aus der jeweiligen `light`-Ressource gelesen.
+- Hue-Zonen: Ein/Aus und Helligkeit werden ausschließlich aus der zugehörigen `grouped_light`-Ressource gelesen. XY-Farbe und Mirek werden ausschließlich aus der in HueData gespeicherten Referenzleuchte gelesen.
+- Die Zonenhelligkeit wird auf den gültigen Bereich 0 bis 100 geprüft.
+- Räume werden vorerst über ihre `grouped_light`-Ressource gelesen; dabei werden Ein/Aus und Helligkeit übernommen. Eine Farbquelle für Räume ist noch nicht ergänzt.
+- Sensoren und KNX bleiben wie bisher zurückgestellt.
+- Neuer lesender RequestAction-Auftrag: `{"read_teach_states":[58879]}`.
+- Der vorhandene Auftrag `prepare_teach_participants` erhält ebenfalls die HueApi-Instanz, führt aber weiterhin nur die Stammdatenvorbereitung aus.
+- Es werden keine Szenendaten geschrieben.
+
+**Noch offen / Test:**
+
+1. PHP-Syntaxprüfung von `HW20_TeachManager.php` und `module.php`.
+2. Symbox-Test mit Gruppe `58879` über `read_teach_states`.
+3. Prüfen, ob die Hue-Bridge für die verwendete Zone die erwarteten Felder in `grouped_light` liefert.
+4. Ergebnis gegen die tatsächlichen Zustände der Zone und Referenzleuchte prüfen.
+5. Erst danach die gelesenen Werte in die Szenenstruktur übernehmen.
