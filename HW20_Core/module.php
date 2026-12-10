@@ -78,12 +78,11 @@ class HW20_Core extends IPSModule
      */
     private function LoadSecrets(): bool
     {
-        // Prüfen, ob alle benötigten Konstanten bereits existieren.
+        // Prüfen, ob die zentrale Bridge-Konfiguration bereits geladen ist.
         if (
-            defined('HW20_HUE_SPA_BRIDGE_IP') &&
-            defined('HW20_HUE_SPA_API_USER') &&
-            defined('HW20_HUE_PH_BRIDGE_IP') &&
-            defined('HW20_HUE_PH_API_USER')
+            defined('HW20_HUE_BRIDGES')
+            && is_array(HW20_HUE_BRIDGES)
+            && count(HW20_HUE_BRIDGES) > 0
         ) {
             return true;
         }
@@ -167,12 +166,11 @@ class HW20_Core extends IPSModule
             return false;
         }
 
-        // Prüfen, ob alle benötigten Konstanten definiert wurden.
+        // Prüfen, ob die zentrale Bridge-Konfiguration gültig geladen wurde.
         return
-            defined('HW20_HUE_SPA_BRIDGE_IP') &&
-            defined('HW20_HUE_SPA_API_USER') &&
-            defined('HW20_HUE_PH_BRIDGE_IP') &&
-            defined('HW20_HUE_PH_API_USER');
+            defined('HW20_HUE_BRIDGES')
+            && is_array(HW20_HUE_BRIDGES)
+            && count(HW20_HUE_BRIDGES) > 0;
     }
 
 
@@ -209,8 +207,8 @@ class HW20_Core extends IPSModule
                     0
                 );
 
-                // Beide Bridge-Konfigurationen prüfen.
-                foreach (['SPA', 'PENTHAUS'] as $bridgeKey) {
+                // Alle in HW20_HUE_BRIDGES konfigurierten Bridges prüfen.
+                foreach ($this->GetAvailableBridges() as $bridgeKey) {
 
                     $config = $this->GetBridgeConfig($bridgeKey);
 
@@ -271,32 +269,45 @@ class HW20_Core extends IPSModule
      *
      * @return array|null Bridge-Konfiguration oder NULL
      */
-	public function GetBridgeConfig(string $bridgeKey): ?array
+    public function GetBridgeConfig(string $bridgeKey): ?array
     {
         if (!$this->LoadSecrets()) {
             return null;
         }
 
-        switch (strtoupper($bridgeKey)) {
-            case 'SPA':
-                return [
-                    'key'      => 'SPA',
-                    'name'     => 'Hue-SPA-002-66',
-                    'ip'       => HW20_HUE_SPA_BRIDGE_IP,
-                    'api_user' => HW20_HUE_SPA_API_USER
-                ];
-
-            case 'PENTHAUS':
-                return [
-                    'key'      => 'PENTHAUS',
-                    'name'     => 'Hue-Penthaus-40',
-                    'ip'       => HW20_HUE_PH_BRIDGE_IP,
-                    'api_user' => HW20_HUE_PH_API_USER
-                ];
-
-            default:
-                return null;
+        if (
+            !defined('HW20_HUE_BRIDGES')
+            || !is_array(HW20_HUE_BRIDGES)
+        ) {
+            return null;
         }
+
+        $bridgeKey = strtoupper(trim($bridgeKey));
+
+        if (
+            $bridgeKey === ''
+            || !isset(HW20_HUE_BRIDGES[$bridgeKey])
+            || !is_array(HW20_HUE_BRIDGES[$bridgeKey])
+        ) {
+            return null;
+        }
+
+        $config = HW20_HUE_BRIDGES[$bridgeKey];
+
+        $ip = trim((string)($config['ip'] ?? ''));
+        $apiUser = trim((string)($config['api_user'] ?? ''));
+        $name = trim((string)($config['name'] ?? ''));
+
+        if ($ip === '' || $apiUser === '' || $name === '') {
+            return null;
+        }
+
+        return [
+            'key'      => $bridgeKey,
+            'name'     => $name,
+            'ip'       => $ip,
+            'api_user' => $apiUser
+        ];
     }
 
     /**
@@ -306,10 +317,15 @@ class HW20_Core extends IPSModule
      */
     public function GetAvailableBridges(): array
     {
-        return [
-            'SPA',
-            'PENTHAUS'
-        ];
+        if (
+            !$this->LoadSecrets()
+            || !defined('HW20_HUE_BRIDGES')
+            || !is_array(HW20_HUE_BRIDGES)
+        ) {
+            return [];
+        }
+
+        return array_keys(HW20_HUE_BRIDGES);
     }
 
 	/**
