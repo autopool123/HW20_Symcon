@@ -420,8 +420,22 @@ $this->SendDebug(
                         'error' => 'prepare_teach_participants muss ein Array von Gruppen-IDs sein.'
                     ];
                 } else {
-                    $TeachManager = new HW20_TeachManager();
+                    $TeachManager = new HW20_TeachManager($this->HueApi);
                     $Result = $TeachManager->PrepareTeachParticipants($GroupIDs);
+                }
+
+            // Live-Zustände für Teach-Teilnehmer lesen (ausschließlich GET).
+            } elseif (array_key_exists('read_teach_states', $Request)) {
+                $GroupIDs = $Request['read_teach_states'];
+
+                if (!is_array($GroupIDs)) {
+                    $Result = [
+                        'ok' => false,
+                        'error' => 'read_teach_states muss ein Array von Gruppen-IDs sein.'
+                    ];
+                } else {
+                    $TeachManager = new HW20_TeachManager($this->HueApi);
+                    $Result = $TeachManager->ReadTeachStates($GroupIDs);
                 }
 
             // Sammelabfrage: mehrere GET-Ressourcen in einem Modulaufruf.
