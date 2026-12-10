@@ -82,3 +82,35 @@ Bis dahin lautet der Gesamtstatus für beide Funktionsbibliotheken: **teilweise 
 ## 7. Arbeitsregel
 
 Vor jeder weiteren Migration werden die konkrete Alt-Funktion, ihre Aufrufstellen und Abhängigkeiten geprüft. Danach wird die Zielklasse festgelegt, die Funktion einzeln übertragen und getestet. Erst dann wird sie hier als übernommen dokumentiert.
+
+
+## 8. Teach – Gruppenübergabe und Teilnehmerermittlung (Entscheidung)
+
+Für den Teach-Aufruf werden Gruppen ausschließlich über ihre Symcon-Objekt-IDs
+übergeben. Vorgesehene Schnittstelle:
+
+`TeachGroups(array $GroupIDs): array`
+
+Begründung und Regeln:
+
+- Gruppennamen werden nicht als Identifikator oder Auswahlparameter verwendet.
+- Namen sind nach bisheriger HW20-Festlegung nur innerhalb desselben Parents
+  eindeutig; gleichlautende Namen unter unterschiedlichen Parents sind daher
+  möglich.
+- Die Symcon-Objekt-ID bezeichnet dagegen das konkrete Gruppenobjekt eindeutig.
+- Der Gruppenname kann bei Bedarf aus den Gruppendaten zur Anzeige bzw. für
+  Protokolle gelesen werden.
+- Die Gruppenmitglieder werden über die in `HW20_GroupData` gespeicherten
+  `object_id`- und `type`-Angaben ermittelt.
+
+Geplanter erster Implementierungsschritt: übergebene Gruppen-IDs validieren,
+Gruppendaten über die bestehende Gruppenverwaltung lesen und die Mitglieder
+strukturiert als Teilnehmerliste zurückgeben. In diesem Schritt noch keine
+Hue-Abfragen und keine Szenenänderungen. Anschließend wird die Ermittlung der
+aktuellen Teilnehmerwerte ergänzt; dabei werden benötigte Funktionen aus dem
+Legacy-Bestand einzeln geprüft, nur bei fachlichem Nutzen übernommen und bei
+Bedarf optimiert.
+
+Die konkrete modulübergreifende Zugriffsschnittstelle auf
+`HW20_GroupManager` ist noch festzulegen. Es wird keine zweite
+Gruppenverwaltung im `HW20_TeachManager` nachgebaut.
