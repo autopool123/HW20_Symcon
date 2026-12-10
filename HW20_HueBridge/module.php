@@ -396,8 +396,22 @@ $this->SendDebug(
         } else {
             $BridgeKey = (string)($Request['bridge'] ?? '');
 
+            // Lesender Teach-Test: ausgewählte HW20-Gruppen auflösen.
+            if (array_key_exists('teach_groups', $Request)) {
+                $GroupIDs = $Request['teach_groups'];
+
+                if (!is_array($GroupIDs)) {
+                    $Result = [
+                        'ok' => false,
+                        'error' => 'teach_groups muss ein Array von Gruppen-IDs sein.'
+                    ];
+                } else {
+                    $TeachManager = new HW20_TeachManager();
+                    $Result = $TeachManager->TeachGroups($GroupIDs);
+                }
+
             // Sammelabfrage: mehrere GET-Ressourcen in einem Modulaufruf.
-            if (array_key_exists('resources', $Request)) {
+            } elseif (array_key_exists('resources', $Request)) {
                 $ResourcePaths = $Request['resources'];
                 $Method = strtoupper(trim((string)($Request['method'] ?? 'GET')));
 
