@@ -426,14 +426,14 @@ class HW20_TeachManager
      * gelesen und anschließend anhand der Symcon-Objekt-ID zugeordnet.
      * Es erfolgt keinerlei Dateizugriff oder Persistenz.
      *
-     * @param array $SceneData Vollständige Szenendaten
+     * @param int $SceneVariableID ID der vorhandenen Symcon-Stringvariable
      * @param string|null $SceneName Optionaler Szenenname
      * @param int|null $Slot Optionaler Szenen-Slot
      * @param array $GroupIDs Ausgewählte HW20-Gruppen
      * @return array Ergebnis inklusive JSON-Arbeitsstand
      */
     public function TeachHueScene(
-        array $SceneData,
+        int $SceneVariableID,
         ?string $SceneName,
         ?int $Slot,
         array $GroupIDs
@@ -449,7 +449,38 @@ class HW20_TeachManager
             'json' => null
         ];
 
-        // 1. Zielszene bestimmen und Arbeitskopie vorbereiten.
+        // 1. Szenenvariable prüfen und vorhandene Szenendaten einlesen.
+        if (
+            $SceneVariableID <= 0
+            || !IPS_ObjectExists($SceneVariableID)
+        ) {
+            $Result['message'] = 'Die angegebene Szenenvariable existiert nicht.';
+            return $Result;
+        }
+
+        $VariableInfo = IPS_GetVariable($SceneVariableID);
+        if (
+            !is_array($VariableInfo)
+            || ($VariableInfo['VariableType'] ?? null) !== VARIABLETYPE_STRING
+        ) {
+            $Result['message'] = 'Die Szenenvariable muss eine vorhandene String-Variable sein.';
+            return $Result;
+        }
+
+        $StoredJSON = GetValueString($SceneVariableID);
+        if (trim($StoredJSON) === '') {
+            // Eine leere Szenenvariable ist beim ersten Teach ein gültiger Zustand.
+            $SceneData = [];
+        } else {
+            $SceneData = json_decode($StoredJSON, true);
+            if (json_last_error() !== JSON_ERROR_NONE || !is_array($SceneData)) {
+                $Result['message'] = 'Die Szenenvariable enthält kein gültiges JSON-Array: '
+                    . json_last_error_msg();
+                return $Result;
+            }
+        }
+
+        // 2. Zielszene bestimmen und Arbeitskopie vorbereiten.
         $PreparedScene = $this->PrepareTeachScene($SceneData, $SceneName, $Slot);
         if (empty($PreparedScene['ok'])) {
             $Result['message'] = (string)($PreparedScene['error'] ?? 'Szenenvorbereitung fehlgeschlagen.');
@@ -643,7 +674,20 @@ class HW20_TeachManager
             return $Result;
         }
 
+        // 6. Erst nach erfolgreicher JSON-Erzeugung die Szenenvariable aktualisieren.
+        try {
+            SetValueString($SceneVariableID, $JSON);
+        } catch (Throwable $Exception) {
+            $Result['errors'][] = [
+                'error' => 'Szenenvariable konnte nicht aktualisiert werden: '
+                    . $Exception->getMessage()
+            ];
+            $Result['message'] = 'Die Szenendaten konnten nicht in die Szenenvariable geschrieben werden.';
+            return $Result;
+        }
+
         $Result['json'] = $JSON;
+        $Result['scene_variable_id'] = $SceneVariableID;
         $Result['scene'] = $PreparedScene['scene'];
         $Result['partial'] = count($Result['errors']) > 0;
         $Result['ok'] = !$Result['partial'];
