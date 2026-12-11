@@ -423,11 +423,11 @@ $this->SendDebug(
                 'error' => 'Ungültiges JSON im API-Auftrag.'
             ];
         } else {
-            $BridgeKey = (string)($Request['bridge'] ?? '');
+            $BridgeKey = (string)($Request['bridge'] ?? '');//um welche Bridge geht es?
 
             // Lesender Teach-Test: HW20-Gruppen und Teilnehmer auflösen.
-            if (array_key_exists('teach_groups', $Request)) {
-                $GroupIDs = $Request['teach_groups'];
+            if (array_key_exists('teach_groups', $Request)) { //teach_groups: [SymconID]
+                $GroupIDs = $Request['teach_groups'];//Symcon ID der Gruppen aus Befehl lösen 
 
                 if (!is_array($GroupIDs)) {
                     $Result = [
@@ -440,8 +440,8 @@ $this->SendDebug(
                 }
 
             // Lesender Teach-Test: Teilnehmer-Stammdaten aus HueData aufbereiten.
-            } elseif (array_key_exists('prepare_teach_participants', $Request)) {
-                $GroupIDs = $Request['prepare_teach_participants'];
+            } elseif (array_key_exists('prepare_teach_participants', $Request)) {//prepare_teach_participants: [SymconID]
+                $GroupIDs = $Request['prepare_teach_participants'];//Symcon ID der Gruppen aus Befehl lösen 
 
                 if (!is_array($GroupIDs)) {
                     $Result = [
