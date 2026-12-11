@@ -1203,7 +1203,7 @@ Es wurde bei diesem Abgleich kein PHP-Code geändert. Die Legacy-Datei unter `do
 Die Verarbeitung eingehender Hue-SSE-Ereignisse ist bereits in einer eigenen Klasse gekapselt und soll nicht neu aufgebaut oder in eine andere Klasse verschoben werden:
 
 - `HW20_HueEventProcessor` normalisiert eingehende SSE-Ereignisse.
-- `HW20_HueDeviceManager` übernimmt die daraus resultierenden Zustandsänderungen in die vorhandenen HueData-Strukturen und Symcon-Variablen. Dafür bestehen unter anderem `ApplyDeviceState()` und `ApplyGroupState()`.
+- `HW20_HueDeviceManager` übernimmt die daraus resultierenden Zustandsänderungen in die nativen Symcon-Variablen. HueData enthält dabei keinen parallelen laufenden Zustand. Dafür bestehen unter anderem `ApplyDeviceState()` und `ApplyGroupState()`.
 - `HW20_HueApi` bleibt für die technische Kommunikation mit der Hue Bridge zuständig.
 
 Damit ist die Trennung zwischen Ereignisaufbereitung und Übernahme der Zustände festgehalten. Eine zusätzliche SSE- oder Event-Manager-Klasse ist nicht vorgesehen.
@@ -1215,7 +1215,7 @@ Der aktuelle Quellcode des `HW20_HueDeviceManager` enthält bereits Funktionen z
 - `CreateDeviceData()` erstellt bzw. normalisiert ein Geräte-Datenarray.
 - `CreateGroupData()` erstellt bzw. normalisiert ein Gruppen-Datenarray.
 - `MergeDeviceData()` führt Gerätedaten zusammen.
-- `ApplyDeviceState()` und `ApplyGroupState()` aktualisieren vorhandene HueData-Datensätze und zugehörige Symcon-Zustände.
+- `ApplyDeviceState()` und `ApplyGroupState()` aktualisieren die HueData-Stammdaten bzw. Aktualisierungsinformationen und schreiben die normalisierten laufenden Zustände in die zugehörigen nativen Symcon-Variablen.
 
 **Wichtige Abgrenzung:** `CreateDeviceData()` und `CreateGroupData()` legen nach dem bisher geprüften Quellcode nicht selbst die Symcon-Objekte oder HueData-Variablen an. Eine vollständige Provisionierung – also das Anlegen bzw. Initialisieren fehlender Symcon-HueData-Objekte und Variablen – ist damit noch nicht nachgewiesen.
 

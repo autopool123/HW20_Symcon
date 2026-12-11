@@ -735,33 +735,22 @@ Die Werte von `switch_allowed` sind:
 
 Diese Angaben sind HW20-interne Steuerungsinformationen. Sie stammen nicht aus der Hue Bridge.
 
-### 6.5 Gerätezustand – `state`
+### 6.5 Laufende Gerätezustände – native Symcon-Variablen
 
-```json
-{
-  "state": {
-    "on": null,
-    "brightness": null,
-    "xy": null,
-    "mirek": null
-  }
-}
-```
+Laufende Zustände wie Ein/Aus, Helligkeit, XY-Farbe und Farbtemperatur (Mirek) sind **kein Bestandteil von HueData**.
 
-| HW20-Feld | Hue-Originalparameter | Bedeutung |
+Sie werden in den jeweils vorhandenen nativen Symcon-Variablen geführt. Die Zuordnung der Hue-Eigenschaften lautet:
+
+| Hue-Originalparameter | Native Symcon-Variable | Bedeutung |
 |---|---|---|
-| `state.on` | `on.on` | Ein-/Aus-Zustand |
-| `state.brightness` | `dimming.brightness` | Helligkeit in Prozent |
-| `state.xy` | `color.xy` | XY-Farbkoordinaten |
-| `state.mirek` | `color_temperature.mirek` | Farbtemperatur im Mirek-Format |
+| `on.on` | Ein/Aus | Ein-/Aus-Zustand |
+| `dimming.brightness` | Helligkeit | Helligkeit in Prozent |
+| `color.xy` | X und Y | XY-Farbkoordinaten |
+| `color_temperature.mirek` | Mirek | Farbtemperatur im Mirek-Format |
 
-Die Werte können aus der Hue API oder aus einem SSE-Ereignis stammen.
+Die Werte können initial über die Hue API oder laufend über SSE-Ereignisse geliefert werden. Der DeviceManager normalisiert sie und aktualisiert nur die Variablen, für die das jeweilige Ereignis tatsächlich Werte enthält.
 
-Die Verfügbarkeit der jeweiligen Eigenschaften hängt von den Fähigkeiten des Geräts ab.
-
-Nicht jedes Hue-Gerät unterstützt beispielsweise Farbe oder Farbtemperatur.
-
-Die Zustandsstruktur ist deshalb nicht als vollständige Auflistung aller Hue-Fähigkeiten zu verstehen, sondern als der derzeit verwendete gemeinsame Datenumfang für die Lichtverarbeitung.
+Nicht im Ereignis enthaltene Zustandsvariablen bleiben unverändert. Die Verfügbarkeit der jeweiligen Eigenschaften hängt von den Fähigkeiten des Geräts ab. Nicht jedes Hue-Gerät unterstützt beispielsweise Farbe oder Farbtemperatur.
 
 ### 6.6 Anwesenheit – `presence`
 
@@ -1105,8 +1094,8 @@ Dazu gehören:
 2. Ermittlung der Gruppen-RID aus `owner.rid`.
 3. Suche des passenden Symcon-Gruppenobjekts über den technischen Ident.
 4. Prüfung der gespeicherten `grouped_light_id`.
-5. Übernahme des Ereigniszustands in die Gruppen-HueData.
-6. Aktualisierung der zugehörigen nativen Symcon-Variablen.
+5. Übernahme der normalisierten Ereigniswerte in die vorhandenen nativen Symcon-Variablen.
+6. Aktualisierung der HueData-Stammdaten und Aktualisierungsinformationen, ohne einen laufenden Zustand zu speichern.
 
 Dabei darf kein Gruppenobjekt automatisch nur deshalb angelegt werden, weil ein einzelnes Licht Mitglied einer Hue-Zone oder eines Hue-Raums ist.
 
