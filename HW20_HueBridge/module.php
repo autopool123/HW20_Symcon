@@ -543,19 +543,19 @@ $this->SendDebug(
                 if (!is_array($TeachRequest)) {
                     return [
                         'ok' => false,
-                        'error' => 'teach_hue_scene muss ein Objekt mit scene_variable_id, group_ids, scene_name und slot enthalten.'
+                        'error' => 'teach_hue_scene muss ein Objekt mit scene_data, group_ids, scene_name und slot enthalten.'
                     ];
                 }
 
-                $SceneVariableID = $TeachRequest['scene_variable_id'] ?? null;
+                $SceneData = $TeachRequest['scene_data'] ?? null;
                 $GroupIDs = $TeachRequest['group_ids'] ?? null;
                 $SceneName = $TeachRequest['scene_name'] ?? null;
                 $Slot = $TeachRequest['slot'] ?? null;
 
-                if (!is_int($SceneVariableID) || $SceneVariableID <= 0) {
+                if (!is_array($SceneData)) {
                     return [
                         'ok' => false,
-                        'error' => 'scene_variable_id muss eine positive Integer-Objekt-ID sein.'
+                        'error' => 'scene_data muss ein Array mit den vorhandenen Szenendaten sein.'
                     ];
                 }
 
@@ -589,7 +589,7 @@ $this->SendDebug(
 
                 $TeachManager = new HW20_TeachManager($this->HueApi);
                 return $TeachManager->TeachHueScene(
-                    $SceneVariableID,
+                    $SceneData,
                     $SceneName,
                     $Slot,
                     $GroupIDs
