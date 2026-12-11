@@ -2111,3 +2111,220 @@ nicht durchgeführt.
 
 **Wiedereinstieg:** Der nächste konkrete Test ist die Live-Abfrage einer
 Hue-Zone. Bis dahin bleibt die Szenen-JSON unverändert.
+---
+
+# Ergänzung – APIRequest-Befehlsreferenz
+
+**Aktualisiert am:** 11.12.2026  
+**Quelle:** HW20_HueBridge/module.php, Methode RequestAction();  
+HW20_HueBridge/HW20_HueApi.php, Methode HueRequest().
+
+Diese Referenz beschreibt die JSON-Aufträge, die über die String-Statusvariable
+APIRequest der Instanz HW20_HueBridge eingegeben werden können.
+Die Antwort wird als formatiertes JSON in der Statusvariable APIResponse
+abgelegt.
+
+## 1. Aufrufweg
+
+1. Den JSON-Auftrag als Text in APIRequest schreiben.
+2. EnableAction('APIRequest') sorgt dafür, dass die Änderung über
+   RequestAction() verarbeitet wird.
+3. RequestAction() dekodiert das JSON und wählt anhand der enthaltenen
+   Schlüssel den passenden Ausführungszweig.
+4. Das Ergebnis wird JSON-formatiert in APIResponse geschrieben.
+
+Pro Auftrag sollte genau eine der nachfolgend beschriebenen Aktionen
+verwendet werden. Enthält ein JSON mehrere Aktionsschlüssel, greift der
+erste passende Zweig in der Reihenfolge des Quellcodes:
+teach_groups, prepare_teach_participants, read_teach_states, resources,
+andernfalls Einzelabfrage.
+
+## 2. HW20-Gruppen und Teach-Test
+
+Alle drei Teach-Aufträge erwarten ein Array von positiven Symcon-Gruppen-IDs.
+Die Gruppen-ID ist die Objekt-ID der HW20-Funktionsgruppe in IP-Symcon.
+
+### 2.1 Gruppen und Teilnehmer lesen – teach_groups
+
+    {
+      "teach_groups": [58879]
+    }
+
+Ruft HW20_TeachManager::TeachGroups() auf. Die Methode liest die
+ausgewählten HW20-Gruppen über den GroupManager und führt deren Teilnehmer
+zu einer nach Symcon-Objekt-ID eindeutigen Liste zusammen.
+
+Die Aktion liest HW20-Gruppendaten. Sie führt keine Hue-API-Abfrage aus
+und verändert keine Szenendaten.
+
+### 2.2 Teach-Teilnehmer vorbereiten – prepare_teach_participants
+
+    {
+      "prepare_teach_participants": [58879]
+    }
+
+Ruft HW20_TeachManager::PrepareTeachParticipants() auf. Die Methode
+ergänzt die Gruppen-/Teilnehmerdaten um die technischen Hue-Zuordnungen
+aus den Symcon-Objekten und deren HueData, beispielsweise Bridge-Key,
+Ressourcentyp und Resource-ID.
+
+Diese Aktion dient der Vorbereitung. Sie liest keine Live-Zustände von der
+Hue Bridge und schreibt keine Szenendaten.
+
+### 2.3 Live-Zustände lesen – read_teach_states
+
+    {
+      "read_teach_states": [58879]
+    }
+
+Ruft HW20_TeachManager::ReadTeachStates() auf. Die Methode bereitet
+zunächst die Teilnehmer auf und liest anschließend die unterstützten
+Hue-Zustände per GET von der jeweiligen Bridge.
+
+Aktuelle Zustandsquellen:
+
+- Einzelne Leuchte: Ein/Aus, Helligkeit, XY-Farbe und – sofern vorhanden –
+  Farbtemperatur aus der eigenen light-Ressource.
+- Zone: Ein/Aus und Helligkeit aus grouped_light der Zone; XY-Farbe
+  und Farbtemperatur aus der hinterlegten Referenzleuchte.
+- Raum: derzeit Ein/Aus und Helligkeit aus seiner grouped_light-Ressource.
+- KNX_SWITCH und HUE_SENSOR: bleiben bis zur Umsetzung ihrer jeweiligen
+  Szenenrolle zurückgestellt.
+
+Die Aktion ist lesend. Sie schreibt keine Szenendaten.
+
+## 3. Mehrere Hue-Ressourcen lesen – resources
+
+    {
+      "bridge": "PENTHAUS",
+      "resources": [
+        "light/6d9f1b73-d2d3-4a18-a66a-3e1a66d3ac37"
+      ]
+    }
+
+Führt eine Sammelabfrage mehrerer Hue-Ressourcen über einen einzigen
+Modulauftrag aus.
+
+Parameter:
+
+| Feld | Bedeutung |
+|---|---|
+| bridge | Bridge-Key der zu verwendenden Hue Bridge |
+| resources | Array von Hue-Resource-Pfaden, z. B. light/{rid} |
+| method | Optional; muss GET sein. Ohne Angabe wird GET verwendet. |
+
+Sammelabfragen unterstützen ausschließlich GET. Ein anderer Wert für
+method wird mit einem Fehler zurückgewiesen.
+
+Beispiel mit mehreren Ressourcen:
+
+    {
+      "bridge": "PENTHAUS",
+      "resources": [
+        "light/6d9f1b73-d2d3-4a18-a66a-3e1a66d3ac37",
+        "grouped_light/RESOURCE-ID"
+      ]
+    }
+
+Die Resource-Pfade werden relativ zu /clip/v2/resource/ angegeben.
+Die Platzhalter-ID im zweiten Eintrag ist vor einem tatsächlichen Aufruf
+durch eine gültige Resource-ID der gewählten Bridge zu ersetzen.
+
+## 4. Einzelne Hue-API-Anfrage
+
+Wenn keiner der speziellen Schlüssel teach_groups,
+prepare_teach_participants, read_teach_states oder resources vorhanden ist,
+behandelt RequestAction() den Auftrag als einzelne Hue-API-Anfrage.
+
+### 4.1 GET-Beispiel – alle Lampen lesen
+
+    {
+      "bridge": "PENTHAUS",
+      "method": "GET",
+      "resource": "light"
+    }
+
+### 4.2 GET-Beispiel – eine Lampe lesen
+
+    {
+      "bridge": "PENTHAUS",
+      "method": "GET",
+      "resource": "light/6d9f1b73-d2d3-4a18-a66a-3e1a66d3ac37"
+    }
+
+### 4.3 PUT-Beispiel – Lampe ausschalten
+
+    {
+      "bridge": "PENTHAUS",
+      "method": "PUT",
+      "resource": "light/RESOURCE-ID",
+      "payload": {
+        "on": {
+          "on": false
+        }
+      }
+    }
+
+Die Resource-ID ist vor dem Aufruf durch die tatsächliche Lampen-ID
+zu ersetzen. Dieser Auftrag verändert den Zustand der Lampe.
+
+### 4.4 Parameter der Einzelabfrage
+
+| Feld | Bedeutung |
+|---|---|
+| bridge | Erforderlicher Bridge-Key |
+| method | HTTP-Methode; unterstützt werden GET, PUT, POST und DELETE. Standard ist GET. |
+| resource | Hue-Resource-Pfad, z. B. light oder light/{rid} |
+| payload | Optionales JSON-Objekt als Array; wird bei PUT/POST als JSON übertragen |
+
+Der Resource-Pfad wird relativ zu /clip/v2/resource/ angegeben.
+Die zentrale HueApi prüft Bridge-Key, HTTP-Methode und Resource-Pfad.
+Ein Payload muss ein JSON-Objekt sein, das nach dem Dekodieren als PHP-Array
+vorliegt; null ist zulässig.
+
+## 5. Antwort und Fehler
+
+Das Ergebnis des jeweiligen Auftrags wird mit
+JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE formatiert und in
+APIResponse gespeichert.
+
+Bei einer normalen Hue-Einzelabfrage enthält das Ergebnis unter anderem:
+
+- ok: Erfolgsstatus
+- http_code: HTTP-Statuscode
+- data: dekodierte Hue-Antwortdaten
+- errors: von der Hue API gemeldete Fehler
+- error: übergeordnete Fehlermeldung
+- raw: rohe Antwort zur Diagnose
+
+Die genaue Ergebnisstruktur der drei Teach-Aktionen und der Sammelabfrage
+ist jeweils fachlich spezifisch. Maßgeblich ist die tatsächliche JSON-
+Antwort in APIResponse.
+
+## 6. Abgrenzung: TestHueEnvironment
+
+TestHueEnvironment ist kein JSON-Befehl für APIRequest.
+Es handelt sich um einen eigenen Action-Ident, der in RequestAction()
+separat behandelt wird und den Umgebungs-/Konfigurationstest startet.
+
+## 7. Implementierungs- und Teststatus
+
+Die oben aufgeführten Befehle und ihre Verzweigungen sind im aktuellen
+Quellcode von module.php vorhanden. Die unterstützten HTTP-Methoden
+GET, PUT, POST und DELETE sind in HW20_HueApi::HueRequest() implementiert;
+die Sammelabfrage ist im Modul ausdrücklich auf GET begrenzt.
+
+Dokumentierte praktische Tests aus dem bisherigen Projektverlauf:
+
+- Einzelabfrage GET auf light für Bridge PENTHAUS: erfolgreich.
+- teach_groups mit Gruppen-ID 58879: Gruppen- und Teilnehmerauflösung
+  wurde getestet.
+- read_teach_states mit Gruppen-ID 58879: erfolgreiche Live-Abfrage
+  einer einzelnen Hue-Leuchte wurde auf der Symbox bestätigt.
+- Ein erfolgreicher Zonentest, ein vollständiger Teach-Ablauf und
+  Schreib-/Löschtests über die Einzelabfrage sind mit diesen Angaben
+  noch nicht nachgewiesen.
+
+Die Referenz beschreibt den implementierten Stand und nimmt keine
+zusätzlichen Befehle oder Funktionen vorweg.
+
