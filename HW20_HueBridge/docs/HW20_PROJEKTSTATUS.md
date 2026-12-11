@@ -949,3 +949,51 @@ Die weitere Arbeit erfolgt schrittweise und zunächst ohne Codeänderung:
    behandeln.
 
 Musik und `notTeachable` bleiben bis auf Weiteres ausgeklammert.
+
+
+## 22. Arbeitssitzung – 11.12.2026: Szenenpersistenz und Backup-Konzept beschlossen
+
+### 22.1 Verzeichnisse auf der Symbox
+
+Der Nutzer hat die Verzeichnisse bereits auf der Symbox angelegt:
+
+- Szenendateien: `/var/lib/symcon/user/MyScenes/`
+- Sicherungskopien: `/var/lib/symcon/user/backups/`
+
+Diese vorhandenen Verzeichnisse sollen verwendet werden. Es sollen keine zusätzlichen Szenen- oder Backup-Verzeichnisse angelegt werden.
+
+### 22.2 Eindeutige Dateizuordnung
+
+Der TeachController bzw. TeachManager soll künftig die ID der Szenenvariable übergeben. Der zentrale Szenenmanager ermittelt den Variablennamen und bildet daraus den Dateinamen. Da Variablennamen im Symcon-Objektbaum theoretisch mehrfach vorkommen können, wird die Variablen-ID zwingend in den Dateinamen aufgenommen.
+
+Beschlossenes Schema:
+
+- Szenendatei: `<Variablenname>_<VariablenID>.json`
+- Beispiel: `WohnzimmerEin_12345.json`
+- Backup: gleicher Basisname mit Zeitstempel, beispielsweise `WohnzimmerEin_12345_20261211_153000.bak`
+
+Der Variablenname dient der Lesbarkeit; die Symcon-Variablen-ID ist der eindeutige Schlüssel. Bei einem späteren Einlesen lässt sich die Zielvariable damit eindeutig zuordnen.
+
+Zusätzlich sollen die JSON-Daten selbst Metadaten zur Szenenvariablen enthalten, mindestens deren ID und Namen. Beim Einlesen sind Dateiname, Metadaten und tatsächlich vorhandene Symcon-Variable gegeneinander zu prüfen.
+
+### 22.3 Backup-Regel
+
+- Maximal fünf Sicherungskopien je Szenenvariable.
+- Vor jeder Änderung wird der bisherige Stand gesichert.
+- Bei erfolgreicher Sicherung darf der neue Stand geschrieben werden; bei fehlgeschlagener Sicherung wird die Änderung abgebrochen.
+- Bei Überschreiten der Höchstzahl wird die älteste Sicherung derselben Szenenvariable gelöscht.
+- Backups liegen zentral in `/var/lib/symcon/user/backups/`.
+
+### 22.4 Zuständigkeit des geplanten SceneManagers
+
+Eine neue gemeinsame Klasse `libs/HW20_SceneManager.php` ist als Architekturvorschlag vorgesehen. Sie soll zentral die Szenenvariable anhand ihrer ID prüfen und lesen, Dateinamen bilden, Szenendateien schreiben bzw. lesen und Backups verwalten. Der TeachManager bleibt für den Teach-Ablauf und die Erzeugung der Szenendaten zuständig und übergibt die Variablen-ID an den SceneManager.
+
+Nach erfolgreichem Teach soll die Szenendatei als vollständige Kopie des aktuellen Variableninhalts aktualisiert werden. Die Szenenvariable bleibt die maßgebliche Datenquelle; die Datei ist deren persistente Spiegelung. Ein späteres Zurücklesen muss anhand der Variablen-ID eindeutig erfolgen.
+
+### 22.5 Status und nächste Schritte
+
+**Beschlossen, aber noch nicht umgesetzt:** Verzeichnisse, Dateinamensschema, JSON-Metadaten, Backup-Regel und grundsätzliche Zuständigkeit des SceneManagers.
+
+**Noch offen:** Vor der Implementierung die tatsächlichen Verzeichnisrechte und die Pfadkonvention auf der Symbox prüfen; JSON-Metadaten-Schema im Detail festlegen; vorhandene Szenenvariable auf Typ und Inhalt prüfen; danach den SceneManager in einem kleinen ersten Schritt implementieren.
+
+Es wurde in dieser Arbeitssitzung kein PHP-Code geändert und keine Szenendatei geschrieben oder getestet.
