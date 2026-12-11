@@ -1419,3 +1419,59 @@ Vor der Umsetzung ist noch zu entscheiden, ob zusätzliche Felder in bestimmten 
 - `HW20_GroupManager.php` und die Member-Struktur bleiben unverändert.
 - Verbindliche Festlegung: `InhibitLimits` liegt ausschließlich in der HueData der jeweiligen Zone.
 - Nächster Einstieg in einem neuen Chat: diesen Abschnitt 27 lesen und mit Schritt 1 fortfahren. Vor jeder Änderung die aktuellen Dateien und Blob-SHAs erneut aus GitHub holen.
+
+
+## 28. Architekturentscheidung – HueData ohne laufende Zustände
+
+**Beschlossen am 11.12.2026**
+
+### 28.1 Ausgangslage und Prüfung
+
+Der aktuelle aktive Repository-Code wurde vollständig geprüft. Außerhalb des DeviceManagers gibt es keinen aktiven HW20-Baustein, der `HueData.state` ausliest.
+
+- `HW20_TeachManager` ermittelt Live-Zustände bei Bedarf direkt über die Hue API. Sein `Participant['state']` ist ein temporäres Ergebnis der Teach-Abfrage und kein Zugriff auf `HueData.state`.
+- `HW20_HueControlManager` liest aus HueData ausschließlich technische Zuordnungen und `InhibitLimits`; aktuelle Ressourcenzustände werden über die Hue API gelesen.
+- Die Zuordnungsfunktionen in `module.php` verwenden HueData für Bridge-, Geräte- und Ressourcenidentitäten.
+- Der Nutzer hat bestätigt, dass es außerhalb des Moduls keine produktiven Verwender der Moduldaten gibt; vorhandene externe Zugriffe beschränken sich auf Testscripte.
+
+### 28.2 Verbindliche Datenverantwortung
+
+HueData ist künftig die technische Objektbeschreibung und Stammdatenhaltung. Sie enthält insbesondere:
+
+- Namen und Symcon-Referenzen,
+- Bridge- und Hue-Ressourcenidentitäten,
+- Legacy-Kennungen,
+- Raum- und Zonenzuordnungen,
+- optionale Versorgungsinformationen,
+- Presence-/Connectivity-Informationen,
+- `last_update` und `last_source`,
+- gruppenspezifische Stammdaten wie `reference` und `InhibitLimits`.
+
+Laufende Zustände wie Ein/Aus, Helligkeit, XY-Farbe und Mirek werden ausschließlich in den nativen Symcon-Variablen geführt. Ein paralleler `state`-Bereich in Geräte- oder Gruppen-HueData ist nicht mehr vorgesehen.
+
+### 28.3 Auswirkungen auf die SSE-Verarbeitung
+
+- `ApplyDeviceState()` und `ApplyGroupState()` normalisieren weiterhin partielle SSE-Zustandsänderungen.
+- Die normalisierten Werte werden direkt in die jeweils vorhandenen nativen Symcon-Variablen geschrieben.
+- Nicht im SSE-Ereignis enthaltene Zustandsvariablen bleiben unverändert.
+- Die HueData-Normalisierung entfernt einen gegebenenfalls noch vorhandenen `state`-Bereich aus älteren Datensätzen bzw. älteren Default-Definitionen.
+- `last_update` und `last_source` werden weiterhin aktualisiert.
+- `presence` bleibt von dieser Entscheidung unberührt und wird weiterhin separat verarbeitet.
+
+### 28.4 Implementierungsstand
+
+Die Umsetzung erfolgt im Branch `refactor/huedata-without-state`:
+
+- DeviceManager: keine Zustandsübernahme mehr in HueData; Zustandswerte werden weiterhin in native Variablen geschrieben.
+- Device- und Gruppen-Normalisierung: vorhandene `state`-Felder werden entfernt und nicht erneut aus Default-Definitionen übernommen.
+- Legacy-Definitionsvorlage: die `state`-Bereiche werden aus den Hue-Default-Strukturen entfernt.
+- Die aktive Symcon-Definitionsskriptinstanz `HW20_Visu_Definitions` liegt außerhalb des Repositorys. Ihre Hue-Default-Strukturen müssen nach dem Git-Pull ebenfalls angepasst werden; der neue DeviceManager entfernt den `state`-Bereich unabhängig davon bereits beim Normalisieren.
+
+### 28.5 Noch ausstehend
+
+- PHP-Syntaxprüfung der geänderten Dateien.
+- Review des resultierenden Git-Diffs.
+- Git-Pull durch den Nutzer.
+- Symbox-Test: SSE-Änderung nur der Helligkeit, nur Ein/Aus, XY/Mirek sowie Gruppenereignisse.
+- Kontrolle, dass vorhandene native Variablen korrekt aktualisiert werden und alte `state`-Felder aus HueData verschwinden.
+- Presence bleibt separat zu bewerten; es wird in diesem Schritt nicht entfernt.

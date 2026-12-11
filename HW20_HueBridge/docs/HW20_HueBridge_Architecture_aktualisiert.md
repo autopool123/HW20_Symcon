@@ -68,9 +68,9 @@ Die Komponenten haben bewusst unterschiedliche Verantwortlichkeiten.
 **HW20_HueDeviceManager**
 
 - Verwaltet die Daten eines bereits identifizierten Geräteobjekts.
-- Aktualisiert die JSON-Datenstruktur `HueData`.
-- Aktualisiert die zugehörigen nativen Symcon-Variablen.
-- Übernimmt auch partielle Zustandsänderungen.
+- Aktualisiert die Stammdaten und Aktualisierungsinformationen in `HueData`.
+- Schreibt normalisierte laufende Zustände in die zugehörigen nativen Symcon-Variablen.
+- Übernimmt auch partielle Zustandsänderungen, ohne einen parallelen Zustand in `HueData` zu führen.
 - Führt keine eigene Kommunikation mit der Hue Bridge durch.
 
 ### 2.2 Abgrenzung zu HW20_Core und Definitions
@@ -584,50 +584,24 @@ Ihre Aufgaben sind:
 
 1. HueData-Variable im Geräteobjekt finden.
 2. JSON-Daten einlesen und prüfen.
-3. Stammdaten aktualisieren.
-4. Zustandsinformationen partiell übernehmen.
+3. Stammdaten und technische Zuordnungen aktualisieren.
+4. Eingehende Zustandsinformationen normalisieren.
 5. Aktualisierungszeitpunkt und Datenquelle speichern.
-6. Datenstruktur über `CreateDeviceData()` normalisieren.
-7. HueData-JSON speichern.
-8. Vorhandene native Symcon-Variablen aktualisieren.
+6. Datenstruktur über `CreateDeviceData()` normalisieren; dabei wird kein `state`-Bereich in HueData geführt.
+7. HueData-JSON mit Stammdaten und Aktualisierungsinformationen speichern.
+8. Die tatsächlich im Ereignis enthaltenen Zustandswerte in die vorhandenen nativen Symcon-Variablen schreiben.
 
 ### 5.4 Partielle Zustandsänderungen
 
-Ein SSE-Ereignis enthält häufig nur die tatsächlich geänderten Eigenschaften.
+Ein SSE-Ereignis enthält häufig nur die tatsächlich geänderten Eigenschaften. Deshalb darf es nicht als vollständiger Gerätezustand behandelt werden.
 
-Deshalb darf ein Ereignis nicht als vollständiger Gerätezustand behandelt werden.
+`ApplyDeviceState()` und `ApplyGroupState()` normalisieren ausschließlich die im Ereignis enthaltenen Eigenschaften und schreiben diese in die jeweils vorhandenen nativen Symcon-Variablen.
 
-`ApplyDeviceState()` übernimmt nur die tatsächlich übergebenen Werte.
+Nicht im Ereignis enthaltene Variablen bleiben unverändert. Ein paralleler laufender Zustand wird nicht in HueData gespeichert.
 
-Nicht enthaltene Zustandsfelder bleiben erhalten.
+Beispiel: Ein Ereignis enthält ausschließlich eine neue Helligkeit. Dann wird nur die native Helligkeitsvariable aktualisiert; Ein/Aus, X/Y und Mirek bleiben unberührt.
 
-Beispiel:
-
-Vorhandener Zustand:
-
-```json
-{
-  "on": true,
-  "brightness": 31.62,
-  "xy": {
-    "x": 0.4608,
-    "y": 0.4139
-  },
-  "mirek": null
-}
-```
-
-Ein Ereignis liefert nur:
-
-```json
-{
-  "brightness": 55.0
-}
-```
-
-Danach bleibt der Ein-/Aus-Zustand und der vorhandene Farbwert erhalten. Lediglich die Helligkeit wird aktualisiert.
-
-Dieses Verhalten ist für die EventStream-Verarbeitung zwingend erforderlich.
+Diese partielle Verarbeitung ist für die EventStream-Verarbeitung zwingend erforderlich.
 
 ## 6. HueData – Datenstruktur
 
@@ -635,9 +609,9 @@ Dieses Verhalten ist für die EventStream-Verarbeitung zwingend erforderlich.
 
 Die zentrale Standardstruktur wird über `HW20_HUE_DEVICE_DATA_DEFAULT` in `HW20_Definitions` definiert.
 
-Sie bildet die einheitliche Datenbasis eines Hue-Geräts.
+Sie bildet die technische Objektbeschreibung eines Hue-Geräts.
 
-Die Struktur enthält technische Identität, Gruppenzuordnungen, optionale Versorgungsinformationen, Gerätezustand, Anwesenheit und Aktualisierungsinformationen.
+Die Struktur enthält technische Identität, Gruppenzuordnungen, optionale Versorgungsinformationen, Verfügbarkeitsinformationen und Aktualisierungsinformationen. Laufende Gerätezustände wie Ein/Aus, Helligkeit und Farbe werden ausschließlich in nativen Symcon-Variablen geführt und sind kein Bestandteil der HueData-Struktur.
 
 ### 6.2 Top-Level-Felder und Hue-Originalparameter
 
@@ -944,7 +918,7 @@ Fehler werden über Exceptions gemeldet und in der aufrufenden Bridge-Verarbeitu
 | Ignorieren von `bridge_home` | Implementiert |
 | Suche nach Lichtobjekten | Implementiert |
 | `HW20_HueDeviceManager` | Implementiert |
-| Partielle Aktualisierung von HueData | Implementiert |
+| Aktualisierung der HueData-Stammdaten und Aktualisierungsinformationen | Implementiert |
 | Aktualisierung nativer Variablen | Implementiert |
 | Aktualisierung der Gruppenreferenzen aus HueData | Vorhanden |
 

@@ -444,15 +444,6 @@ define('HW20_HUE_DEVICE_DATA_DEFAULT', [
         'switch_allowed' => 0
     ],
 
-    // Gerätezustand – nur relevant bei Geräten mit Light-Service
-    'state' => [
-        'on' => null,
-        'brightness' => null,
-        'xy' => null,
-        'mirek' => null,
-        'mirek_valid' => null
-    ],
-
     // Geräteverfügbarkeit
     'presence' => [
         'present' => null,
@@ -489,15 +480,6 @@ define('HW20_HUE_GROUP_DATA_DEFAULT', [
     'resource_type' => '',
     'resource_id' => '',
     'grouped_light_id' => '',
-
-    // Gruppenzustand
-    'state' => [
-        'on' => null,
-        'brightness' => null,
-        'xy' => null,
-        'mirek' => null,
-        'mirek_valid' => null
-    ],
 
     // Letzte Aktualisierung
     'last_update' => [

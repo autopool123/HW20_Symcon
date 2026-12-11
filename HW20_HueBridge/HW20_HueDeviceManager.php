@@ -139,28 +139,15 @@ class HW20_HueDeviceManager
         }
 
                 // --------------------------------------------------
-        // 5. Zustandsdaten partiell übernehmen
-        // --------------------------------------------------
-
-        // Zustandsdaten zentral normalisieren.
+        // 5. Zustandsdaten für native Variablen normalisieren
+        // Laufende Zustände werden nicht in HueData gespeichert.
+        // Die normalisierten Werte werden weiter unten ausschließlich
+        // in die vorhandenen nativen Symcon-Variablen geschrieben.
         $NormalizedState = $this->NormalizeHueState(
             $State,
             false
         );
 
-        // Normalisierte Werte partiell in HueData übernehmen.
-        if (
-            !isset($DeviceData['state'])
-            || !is_array($DeviceData['state'])
-        ) {
-            $DeviceData['state'] = [];
-        }
-
-        foreach ($NormalizedState as $Key => $Value) {
-            $DeviceData['state'][$Key] = $Value;
-        }
-
-        // --------------------------------------------------
         // 6. Aktualisierungsinformationen
         // --------------------------------------------------
 
@@ -702,28 +689,15 @@ class HW20_HueDeviceManager
         }
 
         // --------------------------------------------------
-        // 5. Zustandsdaten vorbereiten
-        // --------------------------------------------------
-
-        // Zustandsdaten zentral normalisieren.
+        // 5. Zustandsdaten für native Variablen normalisieren
+        // Auch bei Räumen und Zonen werden laufende Zustände nicht
+        // in HueData gespeichert, sondern in native Symcon-Variablen
+        // übernommen.
         $NormalizedState = $this->NormalizeHueState(
             $State,
             true
         );
 
-        // Normalisierte Werte partiell in HueData übernehmen.
-        if (
-            !isset($GroupData['state'])
-            || !is_array($GroupData['state'])
-        ) {
-            $GroupData['state'] = [];
-        }
-
-        foreach ($NormalizedState as $Key => $Value) {
-            $GroupData['state'][$Key] = $Value;
-        }
-
-        // --------------------------------------------------
         // 6. Aktualisierungsinformationen
         // --------------------------------------------------
 
@@ -993,7 +967,7 @@ class HW20_HueDeviceManager
             $Result[$Key] = $Data[$Key] ?? $DefaultValue;
         }
 
-        foreach (['groups', 'state', 'presence', 'last_update', 'power_supply'] as $Section) {
+        foreach (['groups', 'presence', 'last_update', 'power_supply'] as $Section) {
             if (!isset($Definition[$Section])) {
                 continue;
             }
@@ -1013,6 +987,10 @@ class HW20_HueDeviceManager
                 $Incoming
             );
         }
+
+        // Ein eventuell aus älteren Datensätzen oder Default-Definitionen stammender
+        // Zustandsbereich wird nicht in die normalisierte HueData übernommen.
+        unset($Result['state']);
 
         // Bridge und DeviceID sind für jedes Hue-Gerät Pflicht.
         foreach (['bridge', 'device_id'] as $Field) {
@@ -1074,7 +1052,7 @@ class HW20_HueDeviceManager
         }
 
         // Verschachtelte Bereiche zusammenführen
-        foreach (['state', 'last_update'] as $Section) {
+        foreach (['last_update'] as $Section) {
 
             if (!isset($Definition[$Section])) {
                 continue;
@@ -1099,6 +1077,10 @@ class HW20_HueDeviceManager
                 $Incoming
             );
         }
+
+        // Einen eventuell aus älteren Datensätzen oder Default-Definitionen stammenden
+        // Zustandsbereich entfernen.
+        unset($Result['state']);
 
         // Optionale Zonen-Einstellung erhalten.
         // Sie ist Stammdatum und darf bei SSE-Zustandsupdates nicht verloren gehen.
