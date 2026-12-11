@@ -689,6 +689,73 @@ class HW20_TeachManager
         $Result['json'] = $JSON;
         $Result['scene_variable_id'] = $SceneVariableID;
         $Result['scene'] = $PreparedScene['scene'];
+
+        // 7. Szenendatei als separate Spiegelung der Symcon-Variablen schreiben.
+        // Bestehende Dateien werden in dieser Ausbaustufe bewusst nicht überschrieben,
+        // solange die vereinbarte Backup-Funktion noch nicht implementiert ist.
+        $SceneDirectory = '/var/lib/symcon/user/MyScenes/';
+        $VariableName = IPS_GetName($SceneVariableID);
+        $SafeVariableName = preg_replace('/[^A-Za-z0-9._-]+/u', '_', $VariableName);
+
+        if (!is_string($SafeVariableName) || trim($SafeVariableName, '._-') === '') {
+            $Result['ok'] = false;
+            $Result['message'] = 'Der Variablenname ergibt keinen gültigen Dateinamen.';
+            return $Result;
+        }
+
+        $FileName = $SafeVariableName . '_' . $SceneVariableID . '.json';
+        $FilePath = $SceneDirectory . $FileName;
+
+        if (!is_dir($SceneDirectory) || !is_writable($SceneDirectory)) {
+            $Result['ok'] = false;
+            $Result['message'] = 'Das Szenenverzeichnis fehlt oder ist nicht beschreibbar.';
+            return $Result;
+        }
+
+        if (file_exists($FilePath)) {
+            $Result['ok'] = false;
+            $Result['message'] = 'Die Szenendatei existiert bereits. Überschreiben ist erst nach Implementierung der Backup-Funktion erlaubt.';
+            $Result['file'] = $FilePath;
+            return $Result;
+        }
+
+        $Now = date('Y-m-d H:i:s');
+        $FileData = [
+            'meta' => [
+                'format_version' => 1,
+                'symconScene_variable' => [
+                    'symcon_variable_id' => $SceneVariableID,
+                    'symcon_variable_name' => $VariableName
+                ],
+                'created' => $Now,
+                'last_modified' => $Now
+            ],
+            'scene' => $WorkData
+        ];
+
+        $FileJSON = json_encode(
+            $FileData,
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
+
+        if ($FileJSON === false) {
+            $Result['ok'] = false;
+            $Result['message'] = 'Die Szenendatei konnte nicht kodiert werden: ' . json_last_error_msg();
+            return $Result;
+        }
+
+        $TempPath = $FilePath . '.tmp';
+        $Written = @file_put_contents($TempPath, $FileJSON, LOCK_EX);
+
+        if ($Written === false || !@rename($TempPath, $FilePath)) {
+            @unlink($TempPath);
+            $Result['ok'] = false;
+            $Result['message'] = 'Die Szenendatei konnte nicht geschrieben werden.';
+            return $Result;
+        }
+
+        $Result['file'] = $FilePath;
+        $Result['message'] .= ' Szenendatei wurde neu angelegt.';
         $Result['partial'] = count($Result['errors']) > 0;
         $Result['ok'] = !$Result['partial'];
         $Result['message'] = $Result['partial']
