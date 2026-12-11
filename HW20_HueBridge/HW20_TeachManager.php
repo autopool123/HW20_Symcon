@@ -109,6 +109,154 @@ class HW20_TeachManager
         return $Result;
     }
     /**
+     * Bereitet die Zielszene für einen Teach-Vorgang vor.
+     *
+     * Die Szenendaten werden nur als lokale Arbeitskopie verarbeitet.
+     * Es erfolgt hier keinerlei Dateizugriff oder Persistenz.
+     *
+     * Regeln:
+     * - Slot hat Vorrang, wenn Slot und Name angegeben sind.
+     * - Ein nicht vorhandener Slot wird bis HW20_MAX_SCENE_SLOTS neu angelegt.
+     * - Ohne Namen erhält ein neuer Slot den Namen Slot_XX.
+     * - Nur ein Name: ausschließlich eine exakt passende bestehende Szene.
+     * - Weder Slot noch Name: Abbruch.
+     *
+     * @param array       $SceneData Bestehende Szenendaten
+     * @param string|null $SceneName Optionaler Szenenname
+     * @param int|null    $Slot Optionaler Slot (1 bis HW20_MAX_SCENE_SLOTS)
+     * @return array Ergebnis inklusive vollständiger Arbeitskopie
+     */
+    public function PrepareTeachScene(
+        array $SceneData,
+        ?string $SceneName,
+        ?int $Slot
+    ): array {
+        $Result = [
+            'ok' => false,
+            'created' => false,
+            'renamed' => false,
+            'scene' => null,
+            'scene_data' => $SceneData,
+            'error' => null
+        ];
+
+        $SceneName = $SceneName !== null ? trim($SceneName) : '';
+        $HasName = $SceneName !== '';
+        $HasSlot = $Slot !== null;
+
+        if (!$HasName && !$HasSlot) {
+            $Result['error'] = 'Weder Szenenname noch Slot angegeben.';
+            return $Result;
+        }
+
+        if ($HasSlot && ($Slot < 1 || $Slot > HW20_MAX_SCENE_SLOTS)) {
+            $Result['error'] = 'Der Slot muss zwischen 1 und '
+                . HW20_MAX_SCENE_SLOTS . ' liegen.';
+            return $Result;
+        }
+
+        // Szenenliste und vorhandene Slot-Nummern validieren.
+        $SlotIndexes = [];
+        foreach ($SceneData as $Index => $Scene) {
+            if (!is_array($Scene)) {
+                $Result['error'] = 'Ungültiger Szeneneintrag an Index ' . $Index . '.';
+                return $Result;
+            }
+
+            if (!array_key_exists('slot', $Scene) || !is_numeric($Scene['slot'])) {
+                $Result['error'] = 'Eine vorhandene Szene besitzt keine gültige Slot-Nummer.';
+                return $Result;
+            }
+
+            $ExistingSlot = (int)$Scene['slot'];
+            if ($ExistingSlot < 1 || $ExistingSlot > HW20_MAX_SCENE_SLOTS) {
+                $Result['error'] = 'Ungültige Slot-Nummer in der Szenendatei: '
+                    . $ExistingSlot . '.';
+                return $Result;
+            }
+
+            if (isset($SlotIndexes[$ExistingSlot])) {
+                $Result['error'] = 'Der Slot ' . $ExistingSlot
+                    . ' ist in der Szenendatei mehrfach vorhanden.';
+                return $Result;
+            }
+
+            $SlotIndexes[$ExistingSlot] = $Index;
+        }
+
+        $SceneIndex = null;
+
+        // Slot ist bei gemeinsamer Angabe maßgeblich.
+        if ($HasSlot) {
+            if (isset($SlotIndexes[$Slot])) {
+                $SceneIndex = $SlotIndexes[$Slot];
+            } else {
+                if (count($SlotIndexes) >= HW20_MAX_SCENE_SLOTS) {
+                    $Result['error'] = 'Das Slot-Limit von '
+                        . HW20_MAX_SCENE_SLOTS . ' Szenen ist erreicht.';
+                    return $Result;
+                }
+
+                $NewName = $HasName
+                    ? $SceneName
+                    : sprintf('Slot_%02d', $Slot);
+
+                $SceneData[] = [
+                    'slot' => $Slot,
+                    'scene_name' => $NewName,
+                    'participants' => [],
+                    'otherObjects' => []
+                ];
+
+                $SceneIndex = array_key_last($SceneData);
+                $Result['created'] = true;
+            }
+        } else {
+            // Name ohne Slot: nur eine exakt passende bestehende Szene suchen.
+            foreach ($SceneData as $Index => $Scene) {
+                if (($Scene['scene_name'] ?? null) === $SceneName) {
+                    $SceneIndex = $Index;
+                    break;
+                }
+            }
+
+            if ($SceneIndex === null) {
+                $Result['error'] = 'Keine bestehende Szene mit dem Namen "'
+                    . $SceneName . '" gefunden.';
+                return $Result;
+            }
+        }
+
+        // Bei vorhandener Szene wird ein angegebener Name übernommen.
+        if (!$Result['created'] && $HasSlot && $HasName) {
+            if (($SceneData[$SceneIndex]['scene_name'] ?? '') !== $SceneName) {
+                $SceneData[$SceneIndex]['scene_name'] = $SceneName;
+                $Result['renamed'] = true;
+            }
+        }
+
+        if (
+            !isset($SceneData[$SceneIndex]['participants'])
+            || !is_array($SceneData[$SceneIndex]['participants'])
+        ) {
+            $Result['error'] = 'Die ausgewählte Szene enthält keine gültige Teilnehmerliste.';
+            return $Result;
+        }
+
+        $Result['ok'] = true;
+        $Result['scene_data'] = $SceneData;
+        $Result['scene'] = [
+            'index' => $SceneIndex,
+            'slot' => (int)$SceneData[$SceneIndex]['slot'],
+            'scene_name' => (string)($SceneData[$SceneIndex]['scene_name'] ?? ''),
+            'created' => $Result['created'],
+            'renamed' => $Result['renamed']
+        ];
+
+        return $Result;
+    }
+
+    /**
      * Liest die aktuellen Hue-Zustände für die vorbereiteten Teach-Teilnehmer.
      *
      * Zonen:
