@@ -791,3 +791,59 @@ vornehmen.
 - Umsetzung in `HW20_TeachManager.php`, Commit `5549fe6626ce5ab613d329da41887f6d51ba3a63`.
 - Noch nicht auf Symbox getestet.
 
+
+
+## 20. Arbeitssitzung – 11.12.2026: Erfolgreicher Teach-Test mit Hue-Zone
+
+### 20.1 Testaufbau
+
+Der APIRequest-Aufruf `teach_hue_scene` wurde mit der HW20-Gruppe
+
+- ID: `58879`
+- Name: `HW20_Testgruppe2`
+
+und der darin enthaltenen Hue-Zone getestet:
+
+- Symcon-ID: `20904`
+- Name: `Z-WziDeckeQLights`
+- Bridge: `PENTHAUS`
+- Resource-Typ: `zone`
+- Resource-ID: `d48835aa-435e-495e-af5c-aa482549c895`
+- `uniqueRefId`: `3fab7114-5cf4-4748-9ae9-7bfe6d15a35e`
+
+### 20.2 Erfolgreiche Rückgabe
+
+Die Teach-Rückgabe enthielt Slot 1 mit dem Namen `WohnzimmerEin` und genau diesen Zonen-Teilnehmer:
+
+- `status = 1`
+- `brightness = 25`
+- `color_mode = xy`
+- `xy = { x: 0.4278, y: 0.4011 }`
+- `color = 10191957`
+- `colortemp = 0`
+
+Der Teilnehmername und die Symcon-ID wurden korrekt ausgegeben. Zusätzlich wurde die verwendete HW20-Gruppe als `hw20_groups` im Slot abgelegt. Der Rückgabe-Zeitstempel lautet `2026-12-11 10:47:16`.
+
+**Testergebnis:** Die Übernahme einer Hue-Zone in die Teach-Szenen-JSON über den bestehenden APIRequest-Testweg ist erfolgreich bestätigt.
+
+### 20.3 JSON-Datei in VS Code
+
+Die JSON-Ausgabe wurde nach erneutem Laden der Originalausgabe und erneutem Einfügen in `lastOutputScene.json` korrekt angezeigt. VS Code meldete anschließend keine Probleme. Die zwischenzeitlichen Meldungen `Expected comma` betrafen den fehlerhaften Dateiinhalt bzw. Einfügevorgang; die hier getestete JSON-Rückgabe ist gültig. Eingeklappte Bereiche wie `{ ... 31 lines ... }` sind lediglich die Editor-Code-Faltung.
+
+### 20.4 Sicherheits- und Testgrenzen
+
+- Der Test bestätigt die zurückgegebene Szenen-JSON, nicht die dauerhafte Speicherung in einer produktiven Szenendatei.
+- Der APIRequest-Test verarbeitet weiterhin eine Arbeitskopie; es wurde keine Original-Szenendatei geschrieben.
+- Die Neuanlage aus einer leeren JSON-Liste `[]` ist noch nicht praktisch getestet.
+- Die vollständige Feldinitialisierung einer neu angelegten Szene muss vor produktiver Nutzung noch mit dem tatsächlichen Szenenschema abgeglichen werden.
+- Speicher- und Backup-Routine bleiben offen.
+- Räume, Sensoren und KNX-Teilnehmer sind durch diesen Test nicht abgedeckt.
+
+### 20.5 Nächster konkreter Schritt
+
+1. Die Neuanlage aus `scene_data: []` separat testen, mit regulärem Slot und Szenennamen.
+2. Dabei die vollständige Struktur des erzeugten Szeneneintrags prüfen; insbesondere klären, welche optionalen bzw. legacy-seitigen Felder beim Neuanlegen initialisiert werden müssen.
+3. Danach den Teach-Ablauf für einen Hue-Raum testen und die Farbquelle festlegen.
+4. Erst anschließend die produktive Lade-, Backup- und Speicherstrategie planen und implementieren.
+
+**Wiedereinstieg:** Der Hue-Zonen-Teach ist im JSON-Rückgabetest erfolgreich. Als nächstes die Neuanlage aus `[]` prüfen. Weiterhin keine produktive Szenenpersistenz ergänzen, bevor Schema, Backup und Speicherziel geklärt sind.
