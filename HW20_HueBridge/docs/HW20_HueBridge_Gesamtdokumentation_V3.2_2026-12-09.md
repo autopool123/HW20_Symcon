@@ -2328,3 +2328,79 @@ Dokumentierte praktische Tests aus dem bisherigen Projektverlauf:
 Die Referenz beschreibt den implementierten Stand und nimmt keine
 zusätzlichen Befehle oder Funktionen vorweg.
 
+
+
+---
+
+# Ergänzung – TeachHueScene: erfolgreicher Hue-Zonen- und Szenenaufbau-Test
+
+**Testdatum:** 11.12.2026  
+**Zugehöriger Projektstatus:** `HW20_PROJEKTSTATUS.md`, Abschnitt 20
+
+## 1. Testaufbau
+
+Der APIRequest-Zweig `teach_hue_scene` wurde mit der HW20-Testgruppe
+
+- Gruppen-ID: `58879`
+- Gruppenname: `HW20_Testgruppe2`
+
+aufgerufen. Die Gruppe enthielt als Hue-Teilnehmer die Zone:
+
+- Symcon-Objekt-ID: `20904`
+- Name: `Z-WziDeckeQLights`
+- Bridge-Key: `PENTHAUS`
+- Hue-Ressourcentyp: `zone`
+- Resource-ID / `uniqueid`: `d48835aa-435e-495e-af5c-aa482549c895`
+- `uniqueRefId`: `3fab7114-5cf4-4748-9ae9-7bfe6d15a35e`
+
+## 2. Ergebnis der Teach-Rückgabe
+
+Der Teach-Aufruf erzeugte für Slot 1 (`WohnzimmerEin`) einen Teilnehmerdatensatz mit:
+
+| Feld | Rückgabewert |
+|---|---|
+| `id_Symcon` | `20904` |
+| `resource_type` | `zone` |
+| `status` | `1` |
+| `brightness` | `25` |
+| `color_mode` | `xy` |
+| `xy.x` | `0.4278` |
+| `xy.y` | `0.4011` |
+| `color` | `10191957` |
+| `colortemp` | `0` |
+
+Die Rückgabe enthielt außerdem die Gruppenmetadaten:
+
+```json
+"hw20_groups": [
+    {
+        "group_id": 58879,
+        "group_name": "HW20_Testgruppe2"
+    }
+]
+```
+
+Der Zeitstempel der getesteten Rückgabe war `2026-12-11 10:47:16`.
+
+## 3. Bewertung
+
+- Die Hue-Zone wurde als Teilnehmer erkannt und mit ihrem Namen übernommen.
+- Die Zonen-Zustandswerte wurden in den Szenen-Teilnehmerdatensatz übernommen.
+- Die ausgewählte HW20-Gruppe wurde im SzenenSlot unter `hw20_groups` dokumentiert.
+- Der Test bestätigt damit den Teach-Aufbau für eine Hue-Zone über den APIRequest-Weg.
+
+## 4. JSON-Ausgabe in VS Code
+
+Die zurückgegebene Szenen-JSON ließ sich nach erneutem Laden der Originalausgabe und erneutem Einfügen in `lastOutputScene.json` fehlerfrei darstellen. VS Code meldete anschließend keine JSON-Probleme. Eine stark eingeklappte Darstellung wie `{ ... 31 lines ... }` ist lediglich die Code-Faltung und kein JSON-Fehler.
+
+## 5. Abgrenzung
+
+Der Test bestätigt die erzeugte JSON-Rückgabe. Er bestätigt **keine dauerhafte Speicherung** in einer produktiven Szenendatei: Der aktuelle Test-API-Zweig verarbeitet die übergebenen Daten als Arbeitskopie und gibt das Ergebnis zurück. Es wurden durch diesen Test keine Original-Szenendaten persistiert.
+
+Ebenfalls noch nicht durch diesen Test bestätigt sind:
+- die Neuanlage einer Szene aus einer leeren JSON-Liste `[]`;
+- die vollständige Initialisierung aller optionalen bzw. legacy-seitigen Szenenfelder bei einer solchen Neuanlage;
+- die produktive Speicher- und Backup-Routine;
+- Hue-Raum-Farbquellen sowie Sensor- und KNX-Teilnehmer.
+
+**Ergebnis:** Hue-Zonen-Teach über die ausgewählte HW20-Gruppe ist im rückgabebasierten Symbox-Test erfolgreich. Persistenz und vollständige Szenen-Neuanlage bleiben getrennte Folgeschritte.
