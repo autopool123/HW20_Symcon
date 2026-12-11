@@ -447,29 +447,35 @@ class HW20_TeachManager
         $StateErrors = $TeachData['state_errors'] ?? [];
         $PrepareErrors = $TeachData['errors'] ?? [];
 
-        // 3. Bestehende Szenenteilnehmer nach Symcon-ID indizieren.
-        $ParticipantIndexes = [];
-        foreach ($WorkData[$SceneIndex]['participants'] as $Index => $SceneParticipant) {
+        // 3. Die ausgewählten HW20-Gruppen sind die maßgebliche Teilnehmerquelle.
+        // Gruppen-IDs und Namen werden zusätzlich am SzenenSlot dokumentiert.
+        $WorkData[$SceneIndex]['hw20_groups'] = [];
+        foreach (($TeachData['groups'] ?? []) as $Group) {
+            $WorkData[$SceneIndex]['hw20_groups'][] = [
+                'group_id' => (int)$Group['group_id'],
+                'group_name' => (string)$Group['group_name']
+            ];
+        }
+
+        // Bestehende Hue-Datensätze nur zur Übernahme zusätzlicher Slot-Felder
+        // (z. B. individueller Einstellungen) indizieren. Sie bestimmen NICHT
+        // mehr, welche Teilnehmer zur Szene gehören.
+        $ExistingParticipants = [];
+        foreach ($WorkData[$SceneIndex]['participants'] as $SceneParticipant) {
             if (!is_array($SceneParticipant)) {
-                $Result['errors'][] = [
-                    'participant' => $Index,
-                    'error' => 'Szenenteilnehmer ist kein gültiges Objekt.'
-                ];
                 continue;
             }
 
-            $ObjectID = (int)($SceneParticipant['id_Symcon'] ?? 0);
-            if ($ObjectID > 0) {
-                if (isset($ParticipantIndexes[$ObjectID])) {
-                    $Result['message'] = 'Die Szenenteilnehmerliste enthält die Symcon-ID '
-                        . $ObjectID . ' mehrfach.';
-                    return $Result;
-                }
-                $ParticipantIndexes[$ObjectID] = $Index;
+            $ExistingObjectID = (int)($SceneParticipant['id_Symcon'] ?? 0);
+            if ($ExistingObjectID > 0) {
+                $ExistingParticipants[$ExistingObjectID] = $SceneParticipant;
             }
         }
 
-        // 4. Nur Hue-Lichtobjekte übernehmen. Andere Typen bleiben unberührt.
+        // Die neue Teilnehmerliste wird vollständig aus den Hue-Objekten
+        // der ausgewählten HW20-Gruppen aufgebaut.
+        $NewParticipants = [];
+
         foreach ($HueParticipants as $HueParticipant) {
             $ObjectID = (int)($HueParticipant['object_id'] ?? 0);
             $State = $HueParticipant['state'] ?? null;
@@ -483,18 +489,7 @@ class HW20_TeachManager
                 continue;
             }
 
-            if (!isset($ParticipantIndexes[$ObjectID])) {
-                $Result['skipped']++;
-                $Result['errors'][] = [
-                    'object_id' => $ObjectID,
-                    'name' => $HueParticipant['name'] ?? '',
-                    'error' => 'Das Hue-Objekt ist in der ausgewählten Szene nicht als Teilnehmer vorhanden.'
-                ];
-                continue;
-            }
-
-            $Index = $ParticipantIndexes[$ObjectID];
-            $Participant = $WorkData[$SceneIndex]['participants'][$Index];
+            $Participant = $ExistingParticipants[$ObjectID] ?? [];
 
             // Technische Zuordnung aus der aktuellen HueData übernehmen.
             $Participant['id_Symcon'] = $ObjectID;
@@ -507,10 +502,7 @@ class HW20_TeachManager
                 $Participant['status'] = $State['on'] ? 1 : 0;
             }
 
-            if (
-                array_key_exists('brightness', $State)
-                && is_numeric($State['brightness'])
-            ) {
+            if (array_key_exists('brightness', $State) && is_numeric($State['brightness'])) {
                 $Brightness = (float)$State['brightness'];
                 if ($Brightness < 0 || $Brightness > 100) {
                     $Result['skipped']++;
@@ -533,7 +525,6 @@ class HW20_TeachManager
                 && ((float)$XY['x'] + (float)$XY['y']) <= 1.0001;
             $HasMirek = is_numeric($Mirek) && (int)$Mirek > 0;
 
-            // Farbtemperatur hat Vorrang. Alte, nicht mehr gültige Farbwerte löschen.
             if ($HasMirek) {
                 $Participant['color_mode'] = 'mirek';
                 $Participant['colortemp'] = (int)$Mirek;
@@ -571,9 +562,11 @@ class HW20_TeachManager
                 }
             }
 
-            $WorkData[$SceneIndex]['participants'][$Index] = $Participant;
+            $NewParticipants[] = $Participant;
             $Result['updated']++;
         }
+
+        $WorkData[$SceneIndex]['participants'] = $NewParticipants;
 
         $Result['errors'] = array_merge($Result['errors'], $PrepareErrors, $StateErrors);
         $Result['skipped'] += count($StateErrors) + count($PrepareErrors);
