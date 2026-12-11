@@ -997,3 +997,111 @@ Nach erfolgreichem Teach soll die Szenendatei als vollständige Kopie des aktuel
 **Noch offen:** Vor der Implementierung die tatsächlichen Verzeichnisrechte und die Pfadkonvention auf der Symbox prüfen; JSON-Metadaten-Schema im Detail festlegen; vorhandene Szenenvariable auf Typ und Inhalt prüfen; danach den SceneManager in einem kleinen ersten Schritt implementieren.
 
 Es wurde in dieser Arbeitssitzung kein PHP-Code geändert und keine Szenendatei geschrieben oder getestet.
+
+
+## 23. Meilenstein – Teach-Szenenvariable und dateibasierte Persistenz
+
+**Stand:** 11.12.2026  
+**Code-Commit:** `b1a39014e9437a5e6a053372c7805118b4ddde6d`
+
+### 23.1 Erreichter Teach-Meilenstein
+
+Die Teach-Schnittstelle wurde von einer übergebenen JSON-Arbeitskopie auf eine direkte Symcon-Szenenvariable umgestellt.
+
+Der Aufruf `teach_hue_scene` erwartet jetzt:
+
+- `scene_variable_id`: ID einer vorhandenen Symcon-String-Variable
+- `group_ids`: ausgewählte HW20-Gruppen
+- `scene_name`: optionaler Szenenname
+- `slot`: optionaler Szenenslot
+
+Eine leere String-Variable wird als leere Szenenliste `[]` behandelt. Vorhandenes JSON wird eingelesen und weiterverarbeitet. Ungültiges JSON führt zum Abbruch, ohne den bisherigen Variableninhalt zu überschreiben.
+
+### 23.2 Erfolgreicher Symbox-Teach-Test
+
+Der Nutzer hat den Teach-Aufruf auf der Symbox ausgeführt. Gemeldetes Ergebnis:
+
+- Szenenvariable: ID `25905` (`HW20_Szenen_Test`)
+- HW20-Gruppe: ID `58879` (`HW20_Testgruppe2`)
+- Szenenname: `WohnzimmerEin`
+- Slot: `1`
+- Ergebnis: `OK`
+- Zwei Teilnehmer aktualisiert, keiner übersprungen.
+
+Der zurückgemeldete Szeneninhalt enthielt:
+- die Hue-Zone `Z-WziDeckeQLights` (Symcon-ID `20904`);
+- das OtherObject `Wert` (Variablen-ID `16972`);
+- die HW20-Gruppenreferenz `58879`;
+- Szenenname, Slot und `last_save`.
+
+Damit ist der Teach-Aufbau aus einer echten Symcon-Szenenvariable auf der Symbox erfolgreich nachgewiesen. Dieser Test erfolgte vor der jetzt ergänzten Dateipersistenz.
+
+### 23.3 Beschlossene Szenenpersistenz
+
+Die Symcon-String-Variable bleibt die maßgebliche Datenquelle. Die JSON-Datei ist eine persistente Spiegelung des Szenenarrays.
+
+Verzeichnisse:
+- Szenendateien: `/var/lib/symcon/user/MyScenes/`
+- Backups: `/var/lib/symcon/user/backups/`
+
+Dateinamen:
+- Szene: `<Variablenname>_<VariablenID>.json`
+- Backup: gleicher Basisname mit Zeitstempel und Endung `.bak`
+
+Die Datei enthält einen Metadatenkopf und das Szenenarray:
+
+```json
+{
+  "meta": {
+    "format_version": 1,
+    "symconScene_variable": {
+      "symcon_variable_id": 25905,
+      "symcon_variable_name": "HW20_Szenen_Test"
+    },
+    "created": "YYYY-MM-DD HH:MM:SS",
+    "last_modified": "YYYY-MM-DD HH:MM:SS"
+  },
+  "scene": []
+}
+```
+
+Der konkrete Szeneninhalt steht in `scene`; die Symcon-Variable selbst enthält weiterhin direkt das JSON-Szenenarray ohne diesen Datei-Metadatenwrapper.
+
+### 23.4 Implementierter Dateischreib- und Backup-Ablauf
+
+Im Commit `b1a3901` wurde die Dateipersistenz in `HW20_TeachManager.php` ergänzt:
+
+1. Szenen- und Backup-Verzeichnis sowie Schreibbarkeit prüfen.
+2. Dateinamen aus dem bereinigten Variablennamen und der Variablen-ID bilden.
+3. Bei vorhandener Datei deren JSON-Struktur und gespeicherte Variablen-ID prüfen.
+4. Vor dem Ersetzen eine bytegetreue Backup-Kopie anlegen.
+5. Die neue Datei zunächst als temporäre Datei schreiben und anschließend umbenennen.
+6. Erst nach erfolgreichem Dateischreiben die Symcon-Szenenvariable aktualisieren.
+7. Bei fehlgeschlagener Variablenaktualisierung die vorherige Datei aus dem Backup zurückspielen bzw. eine neu angelegte Datei entfernen.
+8. Nach erfolgreicher Aktualisierung höchstens fünf Backups dieser Szenenvariable behalten.
+
+Beim ersten Anlegen einer Szenendatei existiert naturgemäß noch keine vorherige Datei, die gesichert werden könnte. Bei späteren Änderungen wird vor dem Ersetzen gesichert.
+
+### 23.5 Architekturentscheidung – keine separate SceneManager-Klasse
+
+Die zuvor dokumentierte Idee einer separaten `HW20_SceneManager`-Klasse wird für den aktuellen Entwicklungsstand nicht umgesetzt.
+
+Die Szenenfunktionen bleiben zunächst im bestehenden `HW20_TeachManager`. Eine Umbenennung in `HW20_SceneManager` wird erst am Ende erwogen, wenn die Szenenfunktionen vollständig sind. Es wird keine zusätzliche parallele Managerklasse angelegt.
+
+### 23.6 Aktueller Umsetzungs- und Teststatus
+
+**Auf der Symbox bereits bestätigt:**
+- Teach-Aufruf mit Szenenvariablen-ID.
+- Einlesen einer leeren Szenenvariable und Erzeugen des Szenenarrays.
+- Aktualisierung des Szenenslots mit Hue- und OtherObject-Teilnehmern.
+
+**Im GitHub-Code ergänzt, Symbox-Test noch ausstehend:**
+- Erstanlage der Szenendatei mit Metadaten.
+- Backup vor dem Ersetzen einer vorhandenen Datei.
+- Begrenzung auf fünf Backups je Szenenvariable.
+- Abgesicherte Reihenfolge zwischen Dateischreiben und Aktualisieren der Symcon-Variable.
+
+**Nächster Testschritt:**
+Nach Übertragung des Commits `b1a3901` auf die Symbox zunächst PHP-Syntax prüfen und danach einen kontrollierten Teach-Aufruf durchführen. Dabei Erstanlage der Datei, Inhalt und Metadaten kontrollieren. Erst in einem weiteren Teach-Aufruf die Backup-Erzeugung und die Begrenzung auf fünf Sicherungen prüfen.
+
+Die Dateipersistenz und Backup-Routine gelten bis zu diesen Tests ausdrücklich noch nicht als auf der Symbox bestätigt.
