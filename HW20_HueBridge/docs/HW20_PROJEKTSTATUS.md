@@ -1272,7 +1272,7 @@ Vor jeder Umsetzung gilt weiterhin: aktuelle Dateien und Aufrufstellen im Reposi
 ## 26. Festlegung – InhibitLimits für Hue-Zonen
 
 **Besprechungsstand:** 11.12.2026  
-**Status:** Fachliche Festlegung für die spätere Teilnehmer-/Zonensteuerung; noch nicht implementiert und noch nicht in Symbox getestet.
+**Status:** Fachliche Festlegung; erste Zonensteuerung ist im Repository implementiert. PHP-Syntax-/Symbox-Laufzeittest steht noch aus.
 
 ### 26.1 Ablageort des Parameters
 
@@ -1304,5 +1304,39 @@ Nicht unterstützte Funktionen dürfen weiterhin nicht an die Hue Bridge gesende
 ### 26.4 Konsequenz für die spätere Implementierung
 
 Die Steuerungslogik muss bei einer Zonensteuerung den Parameter aus den HueData-Daten genau dieser Zone lesen. Die HW20-Gruppenverwaltung muss dafür nicht erweitert werden. Fehlt der Parameter, ist standardmäßig keine Min-/Max-Anpassung vorzunehmen.
+
+### 26.5 Erste technische Umsetzung
+
+Die erste Implementierung liegt in `HW20_HueBridge/HW20_HueControlManager.php`:
+
+- `SetZoneSafe(int $ZoneObjectID, array $Settings)` erhält die Symcon-Objekt-ID der Zone und die anzuwendenden Einstellungen.
+- Die Methode liest `HueData` der Zone und prüft Bridge, `resource_type = zone`, `resource_id` und `grouped_light_id`.
+- `InhibitLimits` wird aus genau dieser HueData gelesen. Fehlt der Schlüssel, gilt `true`. Ein vorhandener Wert muss boolesch sein.
+- Die Zonenressource wird live über `HW20_HueApi::HueRequest()` gelesen. Die enthaltenen Light-Referenzen werden aufgelöst; gegebenenfalls vorhandene Device-Referenzen werden über die Device-Services auf Light-Ressourcen abgebildet.
+- Die Fähigkeiten jeder einzelnen Lampe werden live aus deren Light-Ressource gelesen. Die Implementierung ist damit zunächst nicht von einem vorhandenen Legacy-Capability-Cache abhängig.
+- Ein/Aus, Dimmen, XY-Farbe und Farbtemperatur werden gegen die Fähigkeiten aller Teilnehmer geprüft. Bei einem nicht unterstützten oder nicht zuverlässig prüfbaren Feature wird vor dem Schreibzugriff abgebrochen.
+- Bei `InhibitLimits = false` wird die gemeinsame Mindesthelligkeit als Maximum der individuellen `min_dim_level`-Werte bestimmt. Der Mirek-Bereich wird als Schnittmenge berechnet: gemeinsames Minimum = Maximum der individuellen Minima; gemeinsames Maximum = Minimum der individuellen Maxima. Ohne Überschneidung wird abgebrochen.
+- Bei `InhibitLimits = true` findet keine automatische Werteanpassung statt. Ein angeforderter Mirek-Wert wird dennoch gegen jeden individuellen Lampenbereich geprüft; liegt er außerhalb eines Bereichs, wird ohne Anpassung abgebrochen.
+- Der Schreibzugriff erfolgt erst nach allen Prüfungen über `PUT grouped_light/{grouped_light_id}`.
+
+Die Modul-API ist über den neuen Befehl `set_zone_safe` angebunden. Request-Form:
+
+```json
+{
+  "bridge": "PENTHAUS",
+  "set_zone_safe": {
+    "zone_object_id": 20904,
+    "settings": {
+      "on": true,
+      "brightness": 35,
+      "mirek": 300
+    }
+  }
+}
+```
+
+Die neue Klasse ist in `module.php` eingebunden. Der bestehende Teach-Ablauf und die SSE-Verarbeitung wurden nicht verändert. `HW20_HueDeviceManager::CreateGroupData()` erhält einen vorhandenen booleschen `InhibitLimits`-Wert beim Normalisieren der Gruppen-HueData, sodass SSE-Zustandsupdates die Einstellung nicht verlieren.
+
+**Noch offen:** Einzellichtsteuerung, Räume, Szenen-Playback und Capability-Cache-Aufbau sind nicht Bestandteil dieser ersten Implementierung. Vor Nutzung sind PHP-Syntaxprüfung, Installation/Synchronisierung auf Symbox und gezielte Funktionstests erforderlich. Es wurde noch kein realer Hue-Schreibzugriff getestet.
 
 Es wurde mit dieser Festlegung kein PHP-Code geändert und kein Symbox-Test durchgeführt.
