@@ -1100,6 +1100,19 @@ class HW20_HueDeviceManager
             );
         }
 
+        // Optionale Zonen-Einstellung erhalten.
+        // Sie ist Stammdatum und darf bei SSE-Zustandsupdates nicht verloren gehen.
+        if (array_key_exists('InhibitLimits', $Data)) {
+            if (!is_bool($Data['InhibitLimits'])) {
+                throw new InvalidArgumentException(
+                    'Gruppen-HueData: InhibitLimits muss true oder false sein.'
+                );
+            }
+            $Result['InhibitLimits'] = $Data['InhibitLimits'];
+        } elseif (array_key_exists('InhibitLimits', $Result)) {
+            unset($Result['InhibitLimits']);
+        }
+
         // Referenzleuchte einer Zone als Stammdatum erhalten.
         // Dieses Feld wird nicht von SSE-Zustandsereignissen geliefert,
         // darf bei der Normalisierung der HueData aber nicht verloren gehen.
