@@ -276,19 +276,38 @@ class HW20_TeachManager
      */
     public function ReadTeachStates(array $GroupIDs): array
     {
-        if ($this->HueApi === null) {
-            return [
-                'ok' => false,
-                'error' => 'HueApi wurde dem TeachManager nicht übergeben.'
-            ];
-        }
-
         $Result = $this->PrepareTeachParticipants($GroupIDs);
         if (empty($Result['ok'])) {
             return $Result;
         }
 
         $Result['state_errors'] = [];
+        $Result['other_object_states'] = [];
+
+        foreach ($Result['other_object_participants'] as $OtherObject) {
+            try {
+                $VariableID = (int)$OtherObject['object_id'];
+                $Result['other_object_states'][] = [
+                    'object_id' => $VariableID,
+                    'name' => $OtherObject['name'],
+                    'type' => $OtherObject['variable_type'],
+                    'status' => GetValue($VariableID),
+                    'group_ids' => $OtherObject['group_ids']
+                ];
+            } catch (Throwable $Exception) {
+                $Result['state_errors'][] = [
+                    'object_id' => $OtherObject['object_id'],
+                    'name' => $OtherObject['name'],
+                    'error' => $Exception->getMessage()
+                ];
+            }
+        }
+
+        if ($Result['hue_participants'] !== [] && $this->HueApi === null) {
+            $Result['state_errors'][] = [
+                'error' => 'HueApi wurde dem TeachManager nicht übergeben.'
+            ];
+        }
 
         foreach ($Result['hue_participants'] as &$Participant) {
             try {
@@ -442,13 +461,18 @@ class HW20_TeachManager
 
         // 2. Live-Zustände der ausgewählten Gruppen lesen.
         $TeachData = $this->ReadTeachStates($GroupIDs);
-        if (empty($TeachData['ok']) && empty($TeachData['hue_participants'])) {
+        if (
+            empty($TeachData['ok'])
+            && empty($TeachData['hue_participants'])
+            && empty($TeachData['other_object_states'])
+        ) {
             $Result['message'] = (string)($TeachData['error'] ?? 'Hue-Zustände konnten nicht gelesen werden.');
             $Result['errors'] = $TeachData['state_errors'] ?? $TeachData['errors'] ?? [];
             return $Result;
         }
 
         $HueParticipants = $TeachData['hue_participants'] ?? [];
+        $OtherObjectStates = $TeachData['other_object_states'] ?? [];
         $StateErrors = $TeachData['state_errors'] ?? [];
         $PrepareErrors = $TeachData['errors'] ?? [];
 
@@ -574,11 +598,33 @@ class HW20_TeachManager
 
         $WorkData[$SceneIndex]['participants'] = $NewParticipants;
 
+        // OtherObjects werden vollständig aus den ausgewählten Gruppen aufgebaut.
+        $NewOtherObjects = [];
+        foreach ($OtherObjectStates as $OtherObject) {
+            $VariableID = (int)($OtherObject['object_id'] ?? 0);
+            if ($VariableID <= 0 || !array_key_exists('status', $OtherObject)) {
+                $Result['skipped']++;
+                $Result['errors'][] = [
+                    'object_id' => $VariableID,
+                    'error' => 'OtherObject oder gelesener Variablenwert ist ungültig.'
+                ];
+                continue;
+            }
+
+            $NewOtherObjects[] = [
+                'name' => (string)$OtherObject['name'],
+                'id_Symcon' => $VariableID,
+                'status' => $OtherObject['status']
+            ];
+            $Result['updated']++;
+        }
+        $WorkData[$SceneIndex]['otherObjects'] = $NewOtherObjects;
+
         $Result['errors'] = array_merge($Result['errors'], $PrepareErrors, $StateErrors);
         $Result['skipped'] += count($StateErrors) + count($PrepareErrors);
 
         if ($Result['updated'] === 0) {
-            $Result['message'] = 'Kein Hue-Teilnehmer konnte aktualisiert werden. Die Szenendaten wurden nicht verändert.';
+            $Result['message'] = 'Kein Teilnehmer konnte aktualisiert werden. Die Szenendaten wurden nicht verändert.';
             return $Result;
         }
 
@@ -719,10 +765,13 @@ class HW20_TeachManager
      *   Liest die HueData des zugehörigen Hue-Objekts und bildet daraus
      *   die technische Ressourcenzuordnung für den späteren Teach.
      *
-     * HUE_SENSOR und KNX_SWITCH:
-     *   Bleiben typisiert erhalten. Ihre konkrete Überführung in die
-     *   Szenenstruktur wird separat behandelt, da sie nicht dem
-     *   Hue-Licht-Schema entsprechen.
+     * HUE_SENSOR:
+     *   Bleibt bis zur Festlegung der Sensor-Szenenrolle zurückgestellt.
+     *
+     * KNX_SWITCH:
+     *   Verweist auf eine konkrete Symcon-Variable. Boolean, Integer und
+     *   Float werden als OtherObjects vorbereitet; die Herkunftskennung
+     *   bleibt dabei KNX_SWITCH.
      *
      * @param array $GroupIDs Symcon-IDs der ausgewählten HW20-Gruppen
      * @return array
@@ -736,6 +785,7 @@ class HW20_TeachManager
         }
 
         $Result['hue_participants'] = [];
+        $Result['other_object_participants'] = [];
         $Result['deferred_participants'] = [];
         $Result['errors'] = [];
 
@@ -879,18 +929,32 @@ class HW20_TeachManager
                 }
 
                 if ($Type === HW20_MEMBER_TYPE_KNX_SWITCH) {
-                    if (($Object['ObjectType'] ?? null) !== OBJECTTYPE_INSTANCE) {
+                    if (($Object['ObjectType'] ?? null) !== OBJECTTYPE_VARIABLE) {
                         throw new RuntimeException(
-                            'KNX_SWITCH muss auf ein Symcon-Instanzobjekt zeigen.'
+                            'KNX_SWITCH muss auf eine Symcon-Variable zeigen.'
                         );
                     }
 
-                    $Result['deferred_participants'][] = [
+                    $VariableInfo = @IPS_GetVariable($ObjectID);
+                    if (!is_array($VariableInfo)) {
+                        throw new RuntimeException(
+                            'Die Variableninformationen konnten nicht gelesen werden.'
+                        );
+                    }
+
+                    $VariableType = $VariableInfo['VariableType'] ?? null;
+                    if (!in_array($VariableType, [VARIABLETYPE_BOOLEAN, VARIABLETYPE_INTEGER, VARIABLETYPE_FLOAT], true)) {
+                        throw new RuntimeException(
+                            'Nicht unterstützter Variablentyp für KNX_SWITCH. Erlaubt sind Boolean, Integer und Float.'
+                        );
+                    }
+
+                    $Result['other_object_participants'][] = [
                         'object_id' => $ObjectID,
                         'type' => $Type,
+                        'variable_type' => $VariableType,
                         'group_ids' => $Participant['group_ids'],
-                        'name' => IPS_GetName($ObjectID),
-                        'reason' => 'Die Zuordnung zur Szenenstruktur für KNX wird separat behandelt.'
+                        'name' => IPS_GetName($ObjectID)
                     ];
 
                     continue;
