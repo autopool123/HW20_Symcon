@@ -14,6 +14,7 @@ require_once __DIR__ . '/HW20_HueDeviceManager.php';
 require_once __DIR__ . '/HW20_HueEventProcessor.php';
 require_once __DIR__ . '/HW20_HueApi.php';
 require_once __DIR__ . '/HW20_TeachManager.php';
+require_once __DIR__ . '/HW20_HueControlManager.php';
 require_once __DIR__ . '/../libs/HW20_GroupManager.php';
 
 class HW20_HueBridge extends IPSModule 
@@ -467,6 +468,7 @@ $this->SendDebug(
                 'prepare_teach_participants',
                 'read_teach_states',
                 'teach_hue_scene',
+                'set_zone_safe',
                 'resources'
             ] as $Candidate
         ) {
@@ -594,6 +596,45 @@ $this->SendDebug(
                     $Slot,
                     $GroupIDs
                 );
+
+
+            // Sichere Steuerung einer Hue-Zone über ihre Symcon-HueData.
+            case 'set_zone_safe':
+                $ZoneRequest = $Request['set_zone_safe'];
+
+                if (!is_array($ZoneRequest)) {
+                    return [
+                        'ok' => false,
+                        'error' => 'set_zone_safe muss ein Objekt mit zone_object_id und settings enthalten.'
+                    ];
+                }
+
+                $ZoneObjectID = $ZoneRequest['zone_object_id'] ?? null;
+                $Settings = $ZoneRequest['settings'] ?? null;
+
+                if (!is_int($ZoneObjectID) || $ZoneObjectID <= 0) {
+                    return [
+                        'ok' => false,
+                        'error' => 'zone_object_id muss eine positive Integer-Objekt-ID sein.'
+                    ];
+                }
+
+                if (!is_array($Settings)) {
+                    return [
+                        'ok' => false,
+                        'error' => 'settings muss ein Array sein.'
+                    ];
+                }
+
+                if (!$this->EnsureHueApi()) {
+                    return [
+                        'ok' => false,
+                        'error' => 'HueApi konnte nicht initialisiert werden.'
+                    ];
+                }
+
+                $ControlManager = new HW20_HueControlManager($this->HueApi);
+                return $ControlManager->SetZoneSafe($ZoneObjectID, $Settings);
 
 
             // Sammelabfrage: mehrere GET-Ressourcen in einem Modulaufruf.
