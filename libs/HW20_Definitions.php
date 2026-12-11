@@ -69,3 +69,12 @@ if (!defined('HW20_GROUP_DATA_DEFAULT')) {
         'members'    => []
     ]);
 }
+
+// ==================================================
+// HW20 TEACH / SCENE DEFINITIONS
+// ==================================================
+
+// Maximale Anzahl an Szenen-Slots pro Szenendatei.
+if (!defined('HW20_MAX_SCENE_SLOTS')) {
+    define('HW20_MAX_SCENE_SLOTS', 20);
+}
