@@ -406,149 +406,196 @@ $this->SendDebug(
 
     public function RequestAction($Ident, $Value)
     {
-        if ($Ident === 'TestHueEnvironment') {
-            $this->TestHueEnvironment();
-            return;
+        switch ($Ident) {
+            case 'TestHueEnvironment':
+                $this->TestHueEnvironment();
+                return;
+
+            case 'APIRequest':
+                if (!is_string($Value)) {
+                    return;
+                }
+
+                $Request = json_decode($Value, true);
+
+                if (!is_array($Request)) {
+                    $Result = [
+                        'ok' => false,
+                        'error' => 'Ungültiges JSON im API-Auftrag.'
+                    ];
+                } else {
+                    $Result = $this->ProcessAPIRequest($Request);
+                }
+
+                $JSON = json_encode(
+                    $Result,
+                    JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE
+                );
+
+                SetValueString(
+                    $this->GetIDForIdent('APIResponse'),
+                    $JSON !== false ? $JSON : '{}'
+                );
+                return;
+
+            default:
+                return;
+        }
+    }
+
+
+    /**
+     * Verarbeitet einen dekodierten API-Auftrag.
+     *
+     * Die Reihenfolge der unterstützten Kommandos bleibt bewusst erhalten:
+     * teach_groups, prepare_teach_participants, read_teach_states,
+     * resources und anschließend die allgemeine Einzelabfrage.
+     *
+     * @param array $Request
+     * @return array
+     */
+    private function ProcessAPIRequest(array $Request): array
+    {
+        $BridgeKey = (string)($Request['bridge'] ?? '');
+
+        // Das erste vorhandene Kommando gemäß der festgelegten Priorität ermitteln.
+        $Command = null;
+
+        foreach (
+            [
+                'teach_groups',
+                'prepare_teach_participants',
+                'read_teach_states',
+                'resources'
+            ] as $Candidate
+        ) {
+            if (array_key_exists($Candidate, $Request)) {
+                $Command = $Candidate;
+                break;
+            }
         }
 
-        if ($Ident !== 'APIRequest' || !is_string($Value)) {
-            return;
-        }
-
-        $Request = json_decode($Value, true);
-
-        if (!is_array($Request)) {
-            $Result = [
-                'ok' => false,
-                'error' => 'Ungültiges JSON im API-Auftrag.'
-            ];
-        } else {
-            $BridgeKey = (string)($Request['bridge'] ?? '');//um welche Bridge geht es?
-
+        switch ($Command) {
             // Lesender Teach-Test: HW20-Gruppen und Teilnehmer auflösen.
-            if (array_key_exists('teach_groups', $Request)) { //teach_groups: [SymconID]
-                $GroupIDs = $Request['teach_groups'];//Symcon ID der Gruppen aus Befehl lösen 
+            case 'teach_groups':
+                $GroupIDs = $Request['teach_groups'];
 
                 if (!is_array($GroupIDs)) {
-                    $Result = [
+                    return [
                         'ok' => false,
                         'error' => 'teach_groups muss ein Array von Gruppen-IDs sein.'
                     ];
-                } else {
-                    $TeachManager = new HW20_TeachManager();
-                    $Result = $TeachManager->TeachGroups($GroupIDs);
                 }
 
+                $TeachManager = new HW20_TeachManager();
+                return $TeachManager->TeachGroups($GroupIDs);
+
+
             // Lesender Teach-Test: Teilnehmer-Stammdaten aus HueData aufbereiten.
-            } elseif (array_key_exists('prepare_teach_participants', $Request)) {//prepare_teach_participants: [SymconID]
-                $GroupIDs = $Request['prepare_teach_participants'];//Symcon ID der Gruppen aus Befehl lösen 
+            case 'prepare_teach_participants':
+                $GroupIDs = $Request['prepare_teach_participants'];
 
                 if (!is_array($GroupIDs)) {
-                    $Result = [
+                    return [
                         'ok' => false,
                         'error' => 'prepare_teach_participants muss ein Array von Gruppen-IDs sein.'
                     ];
-                } else {
-                    if (!$this->EnsureHueApi()) {
-                        $Result = [
-                            'ok' => false,
-                            'error' => 'HueApi konnte nicht initialisiert werden.'
-                        ];
-                    } else {
-                        $TeachManager = new HW20_TeachManager($this->HueApi);
-                        $Result = $TeachManager->PrepareTeachParticipants($GroupIDs);
-                    }
                 }
 
+                if (!$this->EnsureHueApi()) {
+                    return [
+                        'ok' => false,
+                        'error' => 'HueApi konnte nicht initialisiert werden.'
+                    ];
+                }
+
+                $TeachManager = new HW20_TeachManager($this->HueApi);
+                return $TeachManager->PrepareTeachParticipants($GroupIDs);
+
+
             // Live-Zustände für Teach-Teilnehmer lesen (ausschließlich GET).
-            } elseif (array_key_exists('read_teach_states', $Request)) {
+            case 'read_teach_states':
                 $GroupIDs = $Request['read_teach_states'];
 
                 if (!is_array($GroupIDs)) {
-                    $Result = [
+                    return [
                         'ok' => false,
                         'error' => 'read_teach_states muss ein Array von Gruppen-IDs sein.'
                     ];
-                } else {
-                    if (!$this->EnsureHueApi()) {
-                        $Result = [
-                            'ok' => false,
-                            'error' => 'HueApi konnte nicht initialisiert werden.'
-                        ];
-                    } else {
-                        $TeachManager = new HW20_TeachManager($this->HueApi);
-                        $Result = $TeachManager->ReadTeachStates($GroupIDs);
-                    }
                 }
 
-            // Sammelabfrage: mehrere GET-Ressourcen in einem Modulaufruf.
-            } elseif (array_key_exists('resources', $Request)) {
                 if (!$this->EnsureHueApi()) {
-                    $Result = [
+                    return [
+                        'ok' => false,
+                        'error' => 'HueApi konnte nicht initialisiert werden.'
+                    ];
+                }
+
+                $TeachManager = new HW20_TeachManager($this->HueApi);
+                return $TeachManager->ReadTeachStates($GroupIDs);
+
+
+            // Sammelabfrage: mehrere GET-Ressourcen in einem Modulaufruf.
+            case 'resources':
+                if (!$this->EnsureHueApi()) {
+                    return [
                         'ok' => false,
                         'bridge' => strtoupper(trim($BridgeKey)),
                         'resources' => [],
                         'errors' => ['HueApi konnte nicht initialisiert werden.']
                     ];
-                } else {
+                }
+
                 $ResourcePaths = $Request['resources'];
                 $Method = strtoupper(trim((string)($Request['method'] ?? 'GET')));
 
                 if ($Method !== 'GET') {
-                    $Result = [
+                    return [
                         'ok' => false,
                         'bridge' => strtoupper(trim($BridgeKey)),
                         'resources' => [],
                         'errors' => ['Sammelabfragen unterstützen ausschließlich GET.']
                     ];
-                } elseif (!is_array($ResourcePaths)) {
-                    $Result = [
+                }
+
+                if (!is_array($ResourcePaths)) {
+                    return [
                         'ok' => false,
                         'bridge' => strtoupper(trim($BridgeKey)),
                         'resources' => [],
                         'errors' => ['resources muss ein Array von Resource-Pfaden sein.']
                     ];
-                } else {
-                    $Result = $this->HueRequestMultiple(
-                        $BridgeKey,
-                        $ResourcePaths
-                    );
                 }
-                }
-            } else {
-                // Bisherige Einzelabfrage bleibt vollständig kompatibel.
+
+                return $this->HueRequestMultiple(
+                    $BridgeKey,
+                    $ResourcePaths
+                );
+
+
+            // Bisherige allgemeine Einzelabfrage bleibt vollständig kompatibel.
+            default:
                 $Method = (string)($Request['method'] ?? 'GET');
                 $ResourcePath = (string)($Request['resource'] ?? '');
                 $Payload = $Request['payload'] ?? null;
 
                 if ($Payload !== null && !is_array($Payload)) {
-                    $Result = [
+                    return [
                         'ok' => false,
                         'error' => 'Payload muss ein Array oder null sein.'
                     ];
-                } else {
-                    $Result = $this->HueRequest(
-                        $BridgeKey,
-                        $Method,
-                        $ResourcePath,
-                        $Payload
-                    );
                 }
-            }
+
+                return $this->HueRequest(
+                    $BridgeKey,
+                    $Method,
+                    $ResourcePath,
+                    $Payload
+                );
         }
-
-        $JSON = json_encode(
-            $Result,
-            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE
-        );
-
-        SetValueString(
-            $this->GetIDForIdent('APIResponse'),
-            $JSON !== false ? $JSON : '{}'
-        );
     }
 
-    
+
     /**
      * Empfängt und dekodiert SSE-Ereignisse der Hue Bridge.
      * Zur Info:
