@@ -171,6 +171,41 @@ class HW20_HueControlManager
         $EffectiveSettings = $Settings;
         $Adjustments = [];
 
+        // Ohne automatische Anpassung muss der angeforderte Mirek-Wert
+        // weiterhin innerhalb jedes individuellen Lampenbereichs liegen.
+        if ($InhibitLimits && array_key_exists('mirek', $Settings)) {
+            $RangeProblems = [];
+            foreach ($Capabilities as $ResourceID => $Cap) {
+                $RequestedMirek = (float)$Settings['mirek'];
+                $Minimum = $Cap['mirek_minimum'] ?? null;
+                $Maximum = $Cap['mirek_maximum'] ?? null;
+
+                if (
+                    !is_numeric($Minimum)
+                    || !is_numeric($Maximum)
+                    || $RequestedMirek < (float)$Minimum
+                    || $RequestedMirek > (float)$Maximum
+                ) {
+                    $RangeProblems[] = [
+                        'resource_id' => $ResourceID,
+                        'name' => $Cap['name'],
+                        'requested' => $RequestedMirek,
+                        'minimum' => $Minimum,
+                        'maximum' => $Maximum,
+                        'reason' => 'Angeforderter Mirek-Wert liegt außerhalb des individuellen Lampenbereichs.'
+                    ];
+                }
+            }
+
+            if ($RangeProblems !== []) {
+                return $this->Failure(
+                    'validate_mirek',
+                    'Zonenbefehl wegen eines individuellen Mirek-Grenzwerts abgebrochen. Es wurde nichts angepasst.',
+                    ['problems' => $RangeProblems]
+                );
+            }
+        }
+
         if (!$InhibitLimits) {
             $LimitResult = $this->ApplyCommonLimits($EffectiveSettings, $Capabilities);
             if (empty($LimitResult['ok'])) {
