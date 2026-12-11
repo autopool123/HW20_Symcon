@@ -745,3 +745,38 @@ den gewählten HW20-Gruppen aufgebaute Hue-Teilnehmerliste über den
 bestehenden JSON-In/Out-Testweg prüfen. Dabei insbesondere einen Slot
 testen, dessen bisherige Teilnehmerliste von den ausgewählten Gruppen
 abweicht.
+
+
+## 18. Arbeitssitzung – 11.12.2026: API-Testzugang für TeachHueScene
+
+### Umsetzung
+
+Commit `25883933d22f0de48d1457dbfd98b9ec4e9fa392`
+(`Expose read-only Hue scene teach test API`) ergänzt in
+`HW20_HueBridge/module.php` den APIRequest-Befehl
+`teach_hue_scene`.
+
+Der Aufruf erwartet unter `teach_hue_scene` ein Objekt mit:
+- `scene_data`: vollständig dekodierte bestehende Szenendaten,
+- `group_ids`: Array der ausgewählten HW20-Gruppen-IDs,
+- `scene_name`: Szenenname oder `null`,
+- `slot`: Slotnummer oder `null`.
+
+Der Aufruf initialisiert die vorhandene HueApi-Instanz und ruft
+`HW20_TeachManager::TeachHueScene()` auf. Das Ergebnis wird wie bei den
+anderen APIRequest-Befehlen in `APIResponse` zurückgegeben.
+
+### Sicherheitsgrenze
+
+- Es wird nur eine Arbeitskopie der übergebenen Szenendaten verarbeitet.
+- Das Ergebnis enthält das erzeugte JSON, schreibt aber keine Szenendatei.
+- Die Eingabe wird nicht überschrieben.
+- Die Änderung ist im GitHub-Quellcode nach dem Commit erneut abgerufen
+  und bestätigt.
+- Ein PHP-Syntaxcheck der geänderten `module.php` sowie ein Symbox-Test
+  dieses neuen APIRequest-Befehls stehen noch aus.
+
+**Nächster Schritt:** `module.php` auf die Symbox übernehmen, danach
+`APIRequest` mit einem vollständigen JSON-Testauftrag aufrufen und
+`APIResponse` prüfen. Erst nach Sichtung der Rückgabe weitere Änderungen
+vornehmen.
