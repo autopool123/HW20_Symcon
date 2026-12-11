@@ -637,3 +637,48 @@ Pro Szenendatei sind zunächst maximal 20 Slots zulässig.
 5. Testergebnisse und den nächsten Einstiegspunkt hier fortschreiben.
 
 **Wiedereinstieg im nächsten Chat:** Bei Abschnitt 15 beginnen. Die gemeinsame Definitionsdatei enthält bereits `HW20_MAX_SCENE_SLOTS = 20`. Als nächstes Legacy-Teach und aktives Szenen-Daten-/Controller-Konzept vollständig prüfen; danach Slot-Auswahl und Neuanlage in `HW20_TeachManager` implementieren. Keine separate Teach-Definitionsdatei anlegen und keine Szenenpersistenz erfinden.
+
+## 16. Arbeitssitzung – 11.12.2026: Erste Szenen-Slot-Vorbereitung im TeachManager
+
+### 16.1 Legacy-Abgleich
+
+- `HW20_TeachSceneParticipantsV2()` enthält die ältere Zustandsübernahme, schreibt aber bei der Szenenauswahl direkt in die übergebene Szenenstruktur und hat noch die alte Zonen-Helligkeitsquelle (Referenzleuchte).
+- `HW20_TeachSceneParticipantsClaude()` verwendet eine Arbeitskopie und eine differenziertere Fehlerbehandlung. Die dortige Auswahlregel entspricht jedoch nicht den inzwischen beschlossenen Slot-Regeln.
+- `HW20_TeachSceneParticipantsV3()` im Legacy-Controller ist ein schlanker Ansatz für die Szenenauswahl und Arbeitskopie, enthält aber noch keine Neuanlage von Slots.
+- Die neue Implementierung folgt deshalb den aktuellen Beschlüssen und übernimmt nicht unverändert eine der Legacy-Auswahlregeln.
+
+### 16.2 Umsetzung
+
+Commit `b34e917f8b20dd9dd7445d44a1a72ebf93648706`
+(`Add Teach scene slot preparation`) ergänzt
+`HW20_TeachManager::PrepareTeachScene()`.
+
+Die Methode:
+- verarbeitet übergebene Szenendaten als lokale Arbeitskopie;
+- prüft, ob Name oder Slot angegeben wurde;
+- validiert Slotnummern gegen den Bereich 1 bis `HW20_MAX_SCENE_SLOTS`;
+- erkennt doppelte bzw. ungültige Slotnummern in den vorhandenen Daten;
+- behandelt den Slot als maßgeblich, wenn Slot und Name gemeinsam angegeben sind;
+- aktualisiert bei vorhandenem Slot den Namen nur dann, wenn ein Name übergeben wurde;
+- legt einen fehlenden Slot innerhalb des Limits mit dem angegebenen Namen oder automatisch als `Slot_XX` an;
+- sucht bei alleiniger Namensangabe ausschließlich eine exakt passende vorhandene Szene;
+- prüft die Teilnehmerliste der ausgewählten Szene.
+
+Die Methode führt keine Hue-Abfragen, keine Symcon-Zustandsänderungen und keinerlei Dateizugriffe oder Persistenz aus.
+
+### 16.3 Noch offen / nicht getestet
+
+- Die neue Methode ist im GitHub-Quellcode vorhanden; ein lokaler PHP-Syntaxcheck wurde in dieser Sitzung nicht durchgeführt.
+- Die Methode ist noch nicht über einen APIRequest-Zweig erreichbar und wurde daher weder isoliert noch auf der Symbox ausgeführt.
+- Das vollständige Szenen-Datenmodell für eine neu angelegte Szene ist anhand eines aktiven Beispieldatensatzes noch nicht abschließend bestätigt. Die aktuelle Minimalstruktur verwendet `slot`, `scene_name`, `participants` und `otherObjects`; vor dem produktiven Teach muss diese Struktur mit einer realen Szenendatei abgeglichen werden.
+- Ein aktiver Szenencontroller bzw. eine aktive Speicher-/Laderoutine ist im aktuellen Repository-Baum nicht vorhanden. Die Legacy-Dateien liegen ausschließlich unter `docs/legacy`. Deshalb wurde bewusst keine Speicherstelle angenommen und keine Persistenz ergänzt.
+- Der Live-Test einer Hue-Zone bleibt offen. Es wurden weiterhin keine Szenendaten gespeichert oder verändert.
+
+### 16.4 Nächster Schritt
+
+1. Einen realen, aktuellen Szenendatensatz und dessen tatsächliche Herkunft/Laderoutine identifizieren.
+2. Das vollständige Schema einer bestehenden Szene prüfen, bevor die Minimalstruktur für neue Slots als endgültig gilt.
+3. Danach einen rein lesenden bzw. rückgabebasierten Testzugang für `PrepareTeachScene()` ergänzen und die beschlossenen Fälle auf der Symbox testen.
+4. Erst anschließend die Live-Zustände in die Arbeitskopie übernehmen. Persistenz und Backup bleiben ein separater, späterer Schritt.
+
+**Wiedereinstieg:** `PrepareTeachScene()` ist als erster Slot-Baustein im TeachManager angelegt, aber noch nicht getestet. Als Nächstes das aktive Szenen-Datenmodell bzw. eine reale Szenendatei identifizieren; keine Persistenz ergänzen, solange die tatsächliche Speicherstelle und Backup-Strategie nicht geklärt sind.
