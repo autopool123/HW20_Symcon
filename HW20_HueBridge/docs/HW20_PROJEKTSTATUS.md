@@ -1191,3 +1191,79 @@ Dies ist ein **Quellcode-Abgleich**, kein vollständiger Symbox-Funktionstest. D
 Es wurde bei diesem Abgleich kein PHP-Code geändert. Die Legacy-Datei unter `docs/legacy/` bleibt unverändert. Vor einer Wiederaufnahme einzelner Funktionen sind die damaligen Tests und Randbedingungen aus der Legacy-Implementierung zu berücksichtigen. Insbesondere die Safe-/Capability-Funktionen haben Priorität vor einer späteren allgemeinen Schreibschnittstelle.
 
 **Ergebnis:** Die frühere HueApi-Funktionalität ist nur teilweise in die neue Architektur überführt. HueRequest ersetzt den Transport, nicht die fachlichen Funktionen. Die fehlenden Funktionen sind damit nicht automatisch obsolet.
+
+
+## 25. Architekturplanung – HueData, Teilnehmersteuerung und SSE-Zuständigkeiten
+
+**Besprechungsstand:** 11.12.2026  
+**Status:** Architekturüberlegungen für die nächsten Entwicklungsschritte; noch keine Umsetzung und noch keine abschließende Freigabe aller vorgeschlagenen Zuständigkeiten.
+
+### 25.1 Bereits vorhandene SSE-Verarbeitung – ausdrücklich beibehalten
+
+Die Verarbeitung eingehender Hue-SSE-Ereignisse ist bereits in einer eigenen Klasse gekapselt und soll nicht neu aufgebaut oder in eine andere Klasse verschoben werden:
+
+- `HW20_HueEventProcessor` normalisiert eingehende SSE-Ereignisse.
+- `HW20_HueDeviceManager` übernimmt die daraus resultierenden Zustandsänderungen in die vorhandenen HueData-Strukturen und Symcon-Variablen. Dafür bestehen unter anderem `ApplyDeviceState()` und `ApplyGroupState()`.
+- `HW20_HueApi` bleibt für die technische Kommunikation mit der Hue Bridge zuständig.
+
+Damit ist die Trennung zwischen Ereignisaufbereitung und Übernahme der Zustände festgehalten. Eine zusätzliche SSE- oder Event-Manager-Klasse ist nicht vorgesehen.
+
+### 25.2 HueData-Erstellung und -Initialisierung
+
+Der aktuelle Quellcode des `HW20_HueDeviceManager` enthält bereits Funktionen zum Erzeugen und Normalisieren von HueData-Datenstrukturen sowie zum Aktualisieren vorhandener Datensätze:
+
+- `CreateDeviceData()` erstellt bzw. normalisiert ein Geräte-Datenarray.
+- `CreateGroupData()` erstellt bzw. normalisiert ein Gruppen-Datenarray.
+- `MergeDeviceData()` führt Gerätedaten zusammen.
+- `ApplyDeviceState()` und `ApplyGroupState()` aktualisieren vorhandene HueData-Datensätze und zugehörige Symcon-Zustände.
+
+**Wichtige Abgrenzung:** `CreateDeviceData()` und `CreateGroupData()` legen nach dem bisher geprüften Quellcode nicht selbst die Symcon-Objekte oder HueData-Variablen an. Eine vollständige Provisionierung – also das Anlegen bzw. Initialisieren fehlender Symcon-HueData-Objekte und Variablen – ist damit noch nicht nachgewiesen.
+
+Vor einer Implementierung ist zu klären, wo diese Provisionierung hingehört und welche vorhandenen Modul-/Objektfunktionen dafür wiederverwendet werden können. Eine neue Klasse ist dafür nicht automatisch erforderlich.
+
+### 25.3 Geplante Teilnehmersteuerung
+
+Für das künftige Schalten und Steuern einzelner Hue-Teilnehmer sowie von Gruppen/Zonen wurde eine eigenständige Klasse als möglicher Zuschnitt vorgeschlagen:
+
+`HW20_HueControlManager`
+
+Als mögliche Aufgaben wurden besprochen:
+
+- Teilnehmer und ihre Hue-Ressourcen auflösen;
+- gewünschte Zustandsänderungen validieren;
+- Fähigkeiten des jeweiligen Teilnehmers berücksichtigen;
+- passende Hue-Payloads aufbauen;
+- Schreibaufrufe über `HW20_HueApi` ausführen;
+- Ergebnisse und Fehler je Teilnehmer zurückgeben.
+
+Der ControlManager würde damit die fachliche Steuerungslogik bündeln. Die HueApi bliebe der technische Transportweg und würde nicht um fachliche Safe-/Capability- oder Szenenlogik erweitert.
+
+**Status:** Vorschlag, noch nicht abschließend beschlossen und nicht implementiert. Vor dem Anlegen der Klasse sind die vorhandenen Funktionen und Aufrufwege erneut im aktuellen Quellcode zu prüfen. Insbesondere die Legacy-Funktionen `BuildChanges`, `SetLightSafe` und `SetRoomOrZoneSafe` sowie die Capability-Funktionen aus Abschnitt 24 sind dabei zu berücksichtigen.
+
+### 25.4 Capability-Verwaltung
+
+Die individuelle Ermittlung und Bereitstellung der Hue-Gerätefähigkeiten ist im aktuellen aktiven Code nach dem Legacy-Abgleich noch nicht gleichwertig vorhanden.
+
+Als erster Vorschlag wurde besprochen, die Capability-Daten und deren Cache-Verwaltung dem `HW20_HueDeviceManager` zuzuordnen, da sie gerätebezogene Informationen darstellen. Die endgültige Zuordnung ist noch offen und muss anhand des Datenmodells und der späteren Nutzung festgelegt werden.
+
+### 25.5 Teach und spätere Szenenausführung
+
+- `HW20_TeachManager` bleibt für den Teach-Ablauf, das frische Auslesen der Teach-Teilnehmer und die Erstellung bzw. Persistierung der Szenendaten zuständig.
+- Teach und das spätere Ausführen einer gespeicherten Szene sind unterschiedliche Aufgaben.
+- Für die spätere Szenenausführung wurde ein möglicher `HW20_PlaybackManager` angesprochen. Er könnte eine gespeicherte Szene koordinieren und die eigentliche Steuerung an einen ControlManager delegieren.
+- Ein PlaybackManager wird jetzt ausdrücklich noch nicht angelegt. Seine Notwendigkeit und Schnittstelle sind erst zu klären, wenn die Teilnehmersteuerung steht.
+
+### 25.6 Vorgeschlagene Reihenfolge der nächsten Entwicklungsschritte
+
+Die folgende Reihenfolge ist eine Arbeitsplanung, keine bereits erfolgte Umsetzung:
+
+1. **HueData-Provisionierung klären und vervollständigen:** feststellen, wie fehlende Symcon-Objekte und HueData-Variablen angelegt und initialisiert werden; vorhandene Funktionen wiederverwenden.
+2. **Capability-Verwaltung wiederherstellen:** benötigte Fähigkeiten je Hue-Teilnehmer ermitteln und verlässlich bereitstellen.
+3. **Teilnehmersteuerung entwickeln:** zunächst einen einzelnen Teilnehmer sicher schalten; danach weitere Zustandsfelder, Farbe/Farbtemperatur und Gruppen-/Zonensteuerung ergänzen.
+4. **Szenenausführung später betrachten:** erst nach einer belastbaren Steuerung entscheiden, ob ein eigener PlaybackManager erforderlich ist.
+
+### 25.7 Prüf- und Umsetzungsgrenze
+
+In dieser Besprechung wurden Architekturrollen und mögliche nächste Schritte geklärt. Es wurde kein PHP-Code geändert, keine neue Klasse angelegt und kein zusätzlicher Symbox-Test durchgeführt.
+
+Vor jeder Umsetzung gilt weiterhin: aktuelle Dateien und Aufrufstellen im Repository prüfen, vorhandene Funktionalität nicht duplizieren und die Zuständigkeiten vor dem Programmieren festlegen. Die in diesem Abschnitt als Vorschläge gekennzeichneten Punkte dürfen nicht als bereits beschlossene oder implementierte Funktionen behandelt werden.
