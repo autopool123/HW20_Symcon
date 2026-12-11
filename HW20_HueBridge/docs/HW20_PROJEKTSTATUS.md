@@ -780,3 +780,14 @@ anderen APIRequest-Befehlen in `APIResponse` zurückgegeben.
 `APIRequest` mit einem vollständigen JSON-Testauftrag aufrufen und
 `APIResponse` prüfen. Erst nach Sichtung der Rückgabe weitere Änderungen
 vornehmen.
+
+## 19. Reservierter Szenen-Slot 0
+
+- Slot 0 ist als reservierter Sonder-Slot in bestehenden Szenendaten zulässig.
+- Reguläre Teach-Aufrufe akzeptieren weiterhin ausschließlich Slot 1 bis `HW20_MAX_SCENE_SLOTS`.
+- Slot 0 bleibt bei normalen Teach-Aufrufen unangetastet, solange er nicht ausdrücklich als Ziel ausgewählt wird.
+- Slot 0 zählt nicht zum Limit der 20 regulären Slots.
+- Die Validierung prüft weiterhin doppelte Slotnummern, auch für Slot 0.
+- Umsetzung in `HW20_TeachManager.php`, Commit `5549fe6626ce5ab613d329da41887f6d51ba3a63`.
+- Noch nicht auf Symbox getestet.
+
