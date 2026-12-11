@@ -115,6 +115,8 @@ class HW20_TeachManager
      * Es erfolgt hier keinerlei Dateizugriff oder Persistenz.
      *
      * Regeln:
+     * - Slot 0 ist als reservierter Sonder-Slot in bestehenden Daten erlaubt.
+     * - Reguläre Teach-Slots bleiben 1 bis HW20_MAX_SCENE_SLOTS.
      * - Slot hat Vorrang, wenn Slot und Name angegeben sind.
      * - Ein nicht vorhandener Slot wird bis HW20_MAX_SCENE_SLOTS neu angelegt.
      * - Ohne Namen erhält ein neuer Slot den Namen Slot_XX.
@@ -123,7 +125,7 @@ class HW20_TeachManager
      *
      * @param array       $SceneData Bestehende Szenendaten
      * @param string|null $SceneName Optionaler Szenenname
-     * @param int|null    $Slot Optionaler Slot (1 bis HW20_MAX_SCENE_SLOTS)
+     * @param int|null    $Slot Optionaler regulärer Slot (1 bis HW20_MAX_SCENE_SLOTS)
      * @return array Ergebnis inklusive vollständiger Arbeitskopie
      */
     public function PrepareTeachScene(
@@ -169,7 +171,8 @@ class HW20_TeachManager
             }
 
             $ExistingSlot = (int)$Scene['slot'];
-            if ($ExistingSlot < 1 || $ExistingSlot > HW20_MAX_SCENE_SLOTS) {
+            // Slot 0 ist reserviert und darf in der Szenendatei bestehen.
+            if ($ExistingSlot < 0 || $ExistingSlot > HW20_MAX_SCENE_SLOTS) {
                 $Result['error'] = 'Ungültige Slot-Nummer in der Szenendatei: '
                     . $ExistingSlot . '.';
                 return $Result;
@@ -191,7 +194,9 @@ class HW20_TeachManager
             if (isset($SlotIndexes[$Slot])) {
                 $SceneIndex = $SlotIndexes[$Slot];
             } else {
-                if (count($SlotIndexes) >= HW20_MAX_SCENE_SLOTS) {
+                // Der reservierte Slot 0 zählt nicht zum Limit der regulären Slots.
+                $RegularSlotCount = count($SlotIndexes) - (isset($SlotIndexes[0]) ? 1 : 0);
+                if ($RegularSlotCount >= HW20_MAX_SCENE_SLOTS) {
                     $Result['error'] = 'Das Slot-Limit von '
                         . HW20_MAX_SCENE_SLOTS . ' Szenen ist erreicht.';
                     return $Result;
