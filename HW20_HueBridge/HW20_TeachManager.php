@@ -497,6 +497,7 @@ class HW20_TeachManager
             $Participant = $ExistingParticipants[$ObjectID] ?? [];
 
             // Technische Zuordnung aus der aktuellen HueData übernehmen.
+            $Participant['name'] = (string)($HueParticipant['name'] ?? ($Participant['name'] ?? ''));
             $Participant['id_Symcon'] = $ObjectID;
             $Participant['bridge_key'] = $HueParticipant['bridge_key'];
             $Participant['resource_type'] = $HueParticipant['resource_type'];
