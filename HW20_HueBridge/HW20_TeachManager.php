@@ -395,6 +395,252 @@ class HW20_TeachManager
     }
 
     /**
+     * Führt den Teach ausschließlich für Hue-Lichtobjekte aus.
+     *
+     * Die Szene wird lokal vorbereitet. Hue-Zustände werden über die
+     * vorhandenen ReadTeachStates()- und PrepareTeachScene()-Methoden
+     * gelesen und anschließend anhand der Symcon-Objekt-ID zugeordnet.
+     * Es erfolgt keinerlei Dateizugriff oder Persistenz.
+     *
+     * @param array $SceneData Vollständige Szenendaten
+     * @param string|null $SceneName Optionaler Szenenname
+     * @param int|null $Slot Optionaler Szenen-Slot
+     * @param array $GroupIDs Ausgewählte HW20-Gruppen
+     * @return array Ergebnis inklusive JSON-Arbeitsstand
+     */
+    public function TeachHueScene(
+        array $SceneData,
+        ?string $SceneName,
+        ?int $Slot,
+        array $GroupIDs
+    ): array {
+        $Result = [
+            'ok' => false,
+            'partial' => false,
+            'message' => '',
+            'scene' => null,
+            'updated' => 0,
+            'skipped' => 0,
+            'errors' => [],
+            'json' => null
+        ];
+
+        // 1. Zielszene bestimmen und Arbeitskopie vorbereiten.
+        $PreparedScene = $this->PrepareTeachScene($SceneData, $SceneName, $Slot);
+        if (empty($PreparedScene['ok'])) {
+            $Result['message'] = (string)($PreparedScene['error'] ?? 'Szenenvorbereitung fehlgeschlagen.');
+            return $Result;
+        }
+
+        $WorkData = $PreparedScene['scene_data'];
+        $SceneIndex = $PreparedScene['scene']['index'];
+
+        // 2. Live-Zustände der ausgewählten Gruppen lesen.
+        $TeachData = $this->ReadTeachStates($GroupIDs);
+        if (empty($TeachData['ok']) && empty($TeachData['hue_participants'])) {
+            $Result['message'] = (string)($TeachData['error'] ?? 'Hue-Zustände konnten nicht gelesen werden.');
+            $Result['errors'] = $TeachData['state_errors'] ?? $TeachData['errors'] ?? [];
+            return $Result;
+        }
+
+        $HueParticipants = $TeachData['hue_participants'] ?? [];
+        $StateErrors = $TeachData['state_errors'] ?? [];
+        $PrepareErrors = $TeachData['errors'] ?? [];
+
+        // 3. Bestehende Szenenteilnehmer nach Symcon-ID indizieren.
+        $ParticipantIndexes = [];
+        foreach ($WorkData[$SceneIndex]['participants'] as $Index => $SceneParticipant) {
+            if (!is_array($SceneParticipant)) {
+                $Result['errors'][] = [
+                    'participant' => $Index,
+                    'error' => 'Szenenteilnehmer ist kein gültiges Objekt.'
+                ];
+                continue;
+            }
+
+            $ObjectID = (int)($SceneParticipant['id_Symcon'] ?? 0);
+            if ($ObjectID > 0) {
+                if (isset($ParticipantIndexes[$ObjectID])) {
+                    $Result['message'] = 'Die Szenenteilnehmerliste enthält die Symcon-ID '
+                        . $ObjectID . ' mehrfach.';
+                    return $Result;
+                }
+                $ParticipantIndexes[$ObjectID] = $Index;
+            }
+        }
+
+        // 4. Nur Hue-Lichtobjekte übernehmen. Andere Typen bleiben unberührt.
+        foreach ($HueParticipants as $HueParticipant) {
+            $ObjectID = (int)($HueParticipant['object_id'] ?? 0);
+            $State = $HueParticipant['state'] ?? null;
+
+            if ($ObjectID <= 0 || !is_array($State)) {
+                $Result['skipped']++;
+                $Result['errors'][] = [
+                    'object_id' => $ObjectID,
+                    'error' => 'Hue-Teilnehmer oder gelesener Zustand ist ungültig.'
+                ];
+                continue;
+            }
+
+            if (!isset($ParticipantIndexes[$ObjectID])) {
+                $Result['skipped']++;
+                $Result['errors'][] = [
+                    'object_id' => $ObjectID,
+                    'name' => $HueParticipant['name'] ?? '',
+                    'error' => 'Das Hue-Objekt ist in der ausgewählten Szene nicht als Teilnehmer vorhanden.'
+                ];
+                continue;
+            }
+
+            $Index = $ParticipantIndexes[$ObjectID];
+            $Participant = $WorkData[$SceneIndex]['participants'][$Index];
+
+            // Technische Zuordnung aus der aktuellen HueData übernehmen.
+            $Participant['id_Symcon'] = $ObjectID;
+            $Participant['bridge_key'] = $HueParticipant['bridge_key'];
+            $Participant['resource_type'] = $HueParticipant['resource_type'];
+            $Participant['uniqueid'] = $HueParticipant['uniqueid'];
+            $Participant['uniqueRefId'] = $HueParticipant['uniqueRefId'];
+
+            if (array_key_exists('on', $State) && is_bool($State['on'])) {
+                $Participant['status'] = $State['on'] ? 1 : 0;
+            }
+
+            if (
+                array_key_exists('brightness', $State)
+                && is_numeric($State['brightness'])
+            ) {
+                $Brightness = (float)$State['brightness'];
+                if ($Brightness < 0 || $Brightness > 100) {
+                    $Result['skipped']++;
+                    $Result['errors'][] = [
+                        'object_id' => $ObjectID,
+                        'error' => 'Ungültige Helligkeit außerhalb 0 bis 100.'
+                    ];
+                    continue;
+                }
+                $Participant['brightness'] = (int)round($Brightness);
+            }
+
+            $XY = $State['color']['xy'] ?? null;
+            $Mirek = $State['color_temperature']['mirek'] ?? null;
+            $HasXY = is_array($XY)
+                && is_numeric($XY['x'] ?? null)
+                && is_numeric($XY['y'] ?? null)
+                && (float)$XY['x'] > 0
+                && (float)$XY['y'] > 0
+                && ((float)$XY['x'] + (float)$XY['y']) <= 1.0001;
+            $HasMirek = is_numeric($Mirek) && (int)$Mirek > 0;
+
+            // Farbtemperatur hat Vorrang. Alte, nicht mehr gültige Farbwerte löschen.
+            if ($HasMirek) {
+                $Participant['color_mode'] = 'mirek';
+                $Participant['colortemp'] = (int)$Mirek;
+                $Participant['color'] = null;
+                $Participant['xy'] = null;
+            } elseif ($HasXY) {
+                $X = (float)$XY['x'];
+                $Y = (float)$XY['y'];
+                $ColorBrightness = (float)($Participant['brightness'] ?? 100);
+                $RGB = $this->XYToRGB($X, $Y, $ColorBrightness);
+
+                $Participant['color_mode'] = 'xy';
+                $Participant['xy'] = [
+                    'x' => round($X, 4),
+                    'y' => round($Y, 4)
+                ];
+                $Participant['color'] = $RGB;
+                $Participant['colortemp'] = 0;
+            } else {
+                $Participant['color_mode'] = 'none';
+                $Participant['colortemp'] = 0;
+                $Participant['xy'] = null;
+                $Participant['color'] = null;
+            }
+
+            // Transition bleibt eine Symcon-Einstellung des Hue-Objekts.
+            if (
+                function_exists('GetChildVariableByIdent')
+                && function_exists('IPS_ObjectExists')
+                && IPS_ObjectExists($ObjectID)
+            ) {
+                $TransitionID = GetChildVariableByIdent($ObjectID, 'transition');
+                if ($TransitionID) {
+                    $Participant['transition'] = GetValue($TransitionID);
+                }
+            }
+
+            $WorkData[$SceneIndex]['participants'][$Index] = $Participant;
+            $Result['updated']++;
+        }
+
+        $Result['errors'] = array_merge($Result['errors'], $PrepareErrors, $StateErrors);
+        $Result['skipped'] += count($StateErrors) + count($PrepareErrors);
+
+        if ($Result['updated'] === 0) {
+            $Result['message'] = 'Kein Hue-Teilnehmer konnte aktualisiert werden. Die Szenendaten wurden nicht verändert.';
+            return $Result;
+        }
+
+        // 5. JSON ausschließlich als Testergebnis erzeugen.
+        $WorkData[$SceneIndex]['participants'] = array_values($WorkData[$SceneIndex]['participants']);
+        $WorkData[$SceneIndex]['last_save'] = date('Y-m-d H:i:s');
+
+        $JSON = json_encode(
+            $WorkData,
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
+
+        if ($JSON === false) {
+            $Result['errors'][] = ['error' => 'JSON-Kodierung fehlgeschlagen: ' . json_last_error_msg()];
+            $Result['message'] = 'Die aktualisierten Szenendaten konnten nicht als JSON kodiert werden.';
+            return $Result;
+        }
+
+        $Result['json'] = $JSON;
+        $Result['scene'] = $PreparedScene['scene'];
+        $Result['partial'] = count($Result['errors']) > 0;
+        $Result['ok'] = !$Result['partial'];
+        $Result['message'] = $Result['partial']
+            ? 'Hue-Teach teilweise abgeschlossen: ' . $Result['updated'] . ' aktualisiert, '
+                . $Result['skipped'] . ' übersprungen.'
+            : 'Hue-Teach erfolgreich abgeschlossen: ' . $Result['updated'] . ' Teilnehmer aktualisiert.';
+
+        return $Result;
+    }
+
+    /**
+     * Wandelt Hue-XY unter Verwendung der Szenenhelligkeit in RGB um.
+     * XY bleibt dabei der maßgebliche Originalfarbwert.
+     */
+    private function XYToRGB(float $X, float $Y, float $Brightness): ?int
+    {
+        if ($X <= 0 || $Y <= 0 || $X + $Y > 1.0001) {
+            return null;
+        }
+
+        $Luminance = max(0.0, min(1.0, $Brightness / 100.0));
+        $XYZ_X = ($Luminance / $Y) * $X;
+        $XYZ_Y = $Luminance;
+        $XYZ_Z = ($Luminance / $Y) * (1.0 - $X - $Y);
+
+        $R = 1.656492 * $XYZ_X - 0.354851 * $XYZ_Y - 0.255038 * $XYZ_Z;
+        $G = -0.707196 * $XYZ_X + 1.655397 * $XYZ_Y + 0.036152 * $XYZ_Z;
+        $B = 0.051713 * $XYZ_X - 0.121364 * $XYZ_Y + 1.011530 * $XYZ_Z;
+
+        $Gamma = static function (float $Value): int {
+            $Value = max(0.0, min(1.0, $Value));
+            $Value = ($Value <= 0.0031308)
+                ? 12.92 * $Value
+                : 1.055 * pow($Value, 1.0 / 2.4) - 0.055;
+            return (int)round(max(0.0, min(1.0, $Value)) * 255);
+        };
+
+        return ($Gamma($R) << 16) | ($Gamma($G) << 8) | $Gamma($B);
+    }
+
+    /**
      * Liest genau eine Hue-Ressource und prüft die API-Antwort.
      */
     private function ReadResource(string $BridgeKey, string $ResourceType, string $ResourceID): array
