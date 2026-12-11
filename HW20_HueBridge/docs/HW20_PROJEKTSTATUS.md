@@ -1460,18 +1460,20 @@ Laufende Zustände wie Ein/Aus, Helligkeit, XY-Farbe und Mirek werden ausschlie�
 
 ### 28.4 Implementierungsstand
 
-Die Umsetzung erfolgt im Branch `refactor/huedata-without-state`:
+Die Umsetzung ist in `main` enthalten:
 
+- Commit `00324b7d685bb2656f83c2c9a4b838e63d7f66e5`: DeviceManager, Legacy-Definitionsvorlage und erste Dokumentationsanpassung.
+- Commit `35cdb5dd6cdaec4b1dae02169f7f1def8b28d5b9`: Bereinigung der noch widersprüchlichen Architektur- und Projektstatusdokumentation.
 - DeviceManager: keine Zustandsübernahme mehr in HueData; Zustandswerte werden weiterhin in native Variablen geschrieben.
 - Device- und Gruppen-Normalisierung: vorhandene `state`-Felder werden entfernt und nicht erneut aus Default-Definitionen übernommen.
 - Legacy-Definitionsvorlage: die `state`-Bereiche werden aus den Hue-Default-Strukturen entfernt.
-- Die aktive Symcon-Definitionsskriptinstanz `HW20_Visu_Definitions` liegt außerhalb des Repositorys. Ihre Hue-Default-Strukturen müssen nach dem Git-Pull ebenfalls angepasst werden; der neue DeviceManager entfernt den `state`-Bereich unabhängig davon bereits beim Normalisieren.
+- Die aktive Symcon-Definitionsskriptinstanz `HW20_Visu_Definitions` liegt außerhalb des Repositorys. Ihre Hue-Default-Strukturen müssen noch angepasst werden; der neue DeviceManager entfernt den `state`-Bereich unabhängig davon bereits beim Normalisieren.
 
 ### 28.5 Noch ausstehend
 
-- PHP-Syntaxprüfung der geänderten Dateien.
-- Review des resultierenden Git-Diffs.
+- PHP-Syntaxprüfung auf einer PHP-/Symcon-Umgebung; sie konnte hier nicht ausgeführt werden.
 - Git-Pull durch den Nutzer.
+- Symbox-Tests für partielle Einzelgeräte- und Gruppen-SSE-Updates.
 - Symbox-Test: SSE-Änderung nur der Helligkeit, nur Ein/Aus, XY/Mirek sowie Gruppenereignisse.
 - Kontrolle, dass vorhandene native Variablen korrekt aktualisiert werden und alte `state`-Felder aus HueData verschwinden.
 - Presence bleibt separat zu bewerten; es wird in diesem Schritt nicht entfernt.
