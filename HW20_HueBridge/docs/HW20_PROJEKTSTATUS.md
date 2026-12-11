@@ -590,3 +590,50 @@ Die Rückgabe hatte `partial: true`, weil der KNX-Teilnehmer bewusst noch nicht 
 5. Erst nach erfolgreicher Zustandsauflösung und dem vereinbarten Backup die Szenen-JSON-Übernahme beginnen.
 
 **Wiedereinstieg:** Mit dem Symbox-Live-Test einer Hue-Zone fortfahren. Die festgelegte Datenquellenregel für Zonen nicht ändern. Keine Szenen schreiben, bevor der Zonentest und die weitere Szenenstrukturprüfung abgeschlossen sind.
+
+## 15. Arbeitssitzung – 11.12.2026: Teach-Szenen-Slots und gemeinsame Definitionen
+
+### 15.1 Gemeinsame Definitionsdatei erweitert
+
+- Die bestehende gemeinsame Datei `libs/HW20_Definitions.php` wurde weiterverwendet; es wurde keine separate Definitionsdatei für den TeachController angelegt.
+- Ergänzt wurde:
+  - `HW20_MAX_SCENE_SLOTS = 20`
+- Die Definition ist mit `defined()` abgesichert, damit sie nicht mehrfach definiert wird.
+- Die Datei wird bereits durch `libs/HW20_GroupManager.php` mit `require_once` eingebunden. Sowohl `HW20_Core` als auch `HW20_HueBridge` binden den GroupManager aus `libs/` ein. Die gemeinsame Definitionsdatei steht dadurch in beiden Modulkontexten zur Verfügung; ein zusätzlicher paralleler Include ist aktuell nicht erforderlich.
+- GitHub-Commit: `59127008dd7babc98407807d95066ce468d83ad7`.
+- Die Änderung ist im GitHub-Quellcode bestätigt. Ein lokaler PHP-Syntaxcheck und ein Symbox-Laufzeittest dieser Ergänzung sind noch nicht dokumentiert.
+
+### 15.2 Beschlossene Regeln für Szenen-Slots
+
+Pro Szenendatei sind zunächst maximal 20 Slots zulässig.
+
+| Eingabe | Beschlossenes Verhalten |
+|---|---|
+| Slot existiert, Name angegeben | Vorhandenen Slot aktualisieren; bei abweichendem Namen umbenennen |
+| Slot existiert, kein Name | Vorhandenen Slot aktualisieren und Namen beibehalten |
+| Slot existiert nicht, Name angegeben | Neuen Slot anlegen und den angegebenen Namen verwenden |
+| Slot existiert nicht, kein Name | Neuen Slot mit dem Namen `Slot_XX` anlegen |
+| Nur Name angegeben | Vorhandene Szene mit exakt diesem Namen aktualisieren; wenn nicht vorhanden, keine neue Szene erzeugen |
+| Weder Slot noch Name | Teach abbrechen |
+| Slot-Limit erreicht | Keinen weiteren neuen Slot anlegen; bestehende Slots bleiben aktualisierbar |
+
+- Wenn Slot und Name gemeinsam angegeben werden, ist der Slot maßgeblich.
+- Die automatische Benennung eines neuen Slots verwendet die Slotnummer im Format `Slot_XX`.
+- Neue Slots dürfen nur bis zum festgelegten Limit `HW20_MAX_SCENE_SLOTS` angelegt werden.
+
+### 15.3 Noch nicht umgesetzt
+
+- Die eigentliche Szenen-Teach-Methode im `HW20_TeachManager` ist noch nicht implementiert.
+- Die Slot-Auswahl, Namensbehandlung, Neuanlage und Limitprüfung müssen dort auf Basis einer Arbeitskopie der Szenendaten umgesetzt werden.
+- Es ist noch zu prüfen, wie die Szenendatei im aktiven Laufzeitkonzept geladen und gespeichert wird. Keine Speicherstelle oder Schreibstrategie voraussetzen, bevor sie im aktuellen Quellcode bestätigt ist.
+- Vor Änderungen am Original bleibt die vereinbarte Backup-Anforderung bestehen: Sicherung muss erfolgreich sein, bevor das Original geändert wird.
+
+### 15.4 Nächster konkreter Schritt
+
+1. Lokalen Syntaxcheck von `libs/HW20_Definitions.php` durchführen und die Änderung auf der Symbox verfügbar machen.
+2. Die vollständige Legacy-Teach-Implementierung und das aktuelle Szenen-Daten-/Controller-Konzept nochmals am Quellcode abgleichen.
+3. Darauf aufbauend die Auswahl- und Slot-Verwaltung im `HW20_TeachManager` als ersten klar abgegrenzten Baustein implementieren – zunächst ohne ungeprüfte Persistenz.
+4. Danach die Szenenfelder mit den bereits getesteten Live-Zuständen zusammenführen; den offenen Live-Test mit einer tatsächlichen Hue-Zone und die Raum-Farbquelle weiterhin berücksichtigen.
+5. Testergebnisse und den nächsten Einstiegspunkt hier fortschreiben.
+
+**Wiedereinstieg im nächsten Chat:** Bei Abschnitt 15 beginnen. Die gemeinsame Definitionsdatei enthält bereits `HW20_MAX_SCENE_SLOTS = 20`. Als nächstes Legacy-Teach und aktives Szenen-Daten-/Controller-Konzept vollständig prüfen; danach Slot-Auswahl und Neuanlage in `HW20_TeachManager` implementieren. Keine separate Teach-Definitionsdatei anlegen und keine Szenenpersistenz erfinden.
