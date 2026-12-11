@@ -1267,3 +1267,42 @@ Die folgende Reihenfolge ist eine Arbeitsplanung, keine bereits erfolgte Umsetzu
 In dieser Besprechung wurden Architekturrollen und mögliche nächste Schritte geklärt. Es wurde kein PHP-Code geändert, keine neue Klasse angelegt und kein zusätzlicher Symbox-Test durchgeführt.
 
 Vor jeder Umsetzung gilt weiterhin: aktuelle Dateien und Aufrufstellen im Repository prüfen, vorhandene Funktionalität nicht duplizieren und die Zuständigkeiten vor dem Programmieren festlegen. Die in diesem Abschnitt als Vorschläge gekennzeichneten Punkte dürfen nicht als bereits beschlossene oder implementierte Funktionen behandelt werden.
+
+
+## 26. Festlegung – InhibitLimits für Hue-Zonen
+
+**Besprechungsstand:** 11.12.2026  
+**Status:** Fachliche Festlegung für die spätere Teilnehmer-/Zonensteuerung; noch nicht implementiert und noch nicht in Symbox getestet.
+
+### 26.1 Ablageort des Parameters
+
+`InhibitLimits` ist eine Eigenschaft der jeweiligen Hue-Zone und wird deshalb in den **HueData-Daten dieser Zone** gespeichert.
+
+Der Parameter gehört ausdrücklich:
+- nicht in die HW20-Gruppendaten;
+- nicht in den Datensatz eines Gruppenmitglieds;
+- nicht in die Szenen-/Teach-Daten.
+
+Eine Zone kann über ein Gruppenmitglied vom Typ `HUE_LIGHT` referenziert werden. `HUE_ZONE` ist kein definierter HW20-Mitgliedertyp und wird nicht eingeführt. Ob das durch `HUE_LIGHT` referenzierte Hue-Objekt tatsächlich eine Zone ist, ergibt sich aus den HueData-Angaben, insbesondere `resource_type = zone`.
+
+### 26.2 Bedeutung von InhibitLimits
+
+Der Parameter steuert, ob angeforderte Werte automatisch an die gemeinsamen zulässigen Grenzen der Teilnehmer einer Zone angepasst werden:
+
+- `InhibitLimits = true`: Keine automatische Anpassung/Begrenzung der angeforderten Werte anhand der ermittelten Min-/Max-Grenzen.
+- `InhibitLimits = false`: Die automatische Anpassung an die gemeinsamen zulässigen Min-/Max-Grenzen wird angewendet.
+- `InhibitLimits` fehlt in HueData: Verhalten wie `true`; es erfolgt **keine automatische Anpassung**.
+
+Der fehlende Parameter erhält damit bewusst dieselbe Wirkung wie „Inhibit“ (keine Anpassung). Bestehende HueData-Datensätze werden durch die neue Funktion nicht stillschweigend auf eine automatische Begrenzung umgestellt.
+
+### 26.3 Unabhängige Capability-Prüfung
+
+`InhibitLimits` setzt ausschließlich die automatische Werteanpassung außer Kraft. Die Prüfung, ob die beteiligten Hue-Ressourcen die angeforderte Funktion überhaupt unterstützen, bleibt davon unberührt.
+
+Nicht unterstützte Funktionen dürfen weiterhin nicht an die Hue Bridge gesendet werden. Die Capability-Prüfung und die Min-/Max-Werteanpassung sind zwei getrennte Prüfungen.
+
+### 26.4 Konsequenz für die spätere Implementierung
+
+Die Steuerungslogik muss bei einer Zonensteuerung den Parameter aus den HueData-Daten genau dieser Zone lesen. Die HW20-Gruppenverwaltung muss dafür nicht erweitert werden. Fehlt der Parameter, ist standardmäßig keine Min-/Max-Anpassung vorzunehmen.
+
+Es wurde mit dieser Festlegung kein PHP-Code geändert und kein Symbox-Test durchgeführt.
