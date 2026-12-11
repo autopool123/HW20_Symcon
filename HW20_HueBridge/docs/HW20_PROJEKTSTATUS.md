@@ -1090,18 +1090,26 @@ Die Szenenfunktionen bleiben zunächst im bestehenden `HW20_TeachManager`. Eine 
 
 ### 23.6 Aktueller Umsetzungs- und Teststatus
 
-**Auf der Symbox bereits bestätigt:**
+**Auf der Symbox erfolgreich getestet und vom Nutzer bestätigt:**
 - Teach-Aufruf mit Szenenvariablen-ID.
 - Einlesen einer leeren Szenenvariable und Erzeugen des Szenenarrays.
 - Aktualisierung des Szenenslots mit Hue- und OtherObject-Teilnehmern.
+- Erstanlage der JSON-Szenendatei im vereinbarten Verzeichnis mit Metadaten.
+- Erneuter Teach-Aufruf erzeugt eine Backup-Datei im Verzeichnis `/var/lib/symcon/user/backups/`.
+- Die Aufbewahrungsregel wurde durch wiederholte Teach-Aufrufe geprüft: Es werden fünf Backups je Szenenvariable vorgehalten; beim nächsten Backup wird das älteste entfernt, sodass die Anzahl bei fünf bleibt.
 
-**Im GitHub-Code ergänzt, Symbox-Test noch ausstehend:**
-- Erstanlage der Szenendatei mit Metadaten.
-- Backup vor dem Ersetzen einer vorhandenen Datei.
-- Begrenzung auf fünf Backups je Szenenvariable.
-- Abgesicherte Reihenfolge zwischen Dateischreiben und Aktualisieren der Symcon-Variable.
+**Ergebnis:** Die Szenenpersistenz einschließlich Backup-Erstellung und Begrenzung auf fünf Sicherungen ist auf der Symbox erfolgreich getestet.
 
-**Nächster Testschritt:**
-Nach Übertragung des Commits `b1a3901` auf die Symbox zunächst PHP-Syntax prüfen und danach einen kontrollierten Teach-Aufruf durchführen. Dabei Erstanlage der Datei, Inhalt und Metadaten kontrollieren. Erst in einem weiteren Teach-Aufruf die Backup-Erzeugung und die Begrenzung auf fünf Sicherungen prüfen.
 
-Die Dateipersistenz und Backup-Routine gelten bis zu diesen Tests ausdrücklich noch nicht als auf der Symbox bestätigt.
+### 23.7 Abschluss des Persistenztests – 11.12.2026
+
+Der Nutzer hat die Tests auf der Symbox abgeschlossen und bestätigt:
+
+- Die Szenendatei wurde beim ersten Teach angelegt.
+- Beim erneuten Teach wurde eine Backup-Datei erzeugt. Der Nutzer zeigte das Verzeichnis `/var/lib/symcon/user/backups/` in WinSCP; die neue Datei zur Szenenvariable war sichtbar.
+- Die Backup-Rotation wurde anschließend durch weitere Teach-Aufrufe geprüft.
+- Es werden fünf Backups vorgehalten. Beim Erzeugen eines weiteren Backups wird das älteste Backup entfernt; die Zahl bleibt damit auf fünf begrenzt.
+
+Damit ist der Persistenz-Meilenstein einschließlich der Backup-Aufbewahrungsregel auf der Symbox erfolgreich bestätigt.
+
+**Sitzungsabschluss:** 11.12.2026. Nächster Arbeitsschritt wird in einer neuen Sitzung festgelegt; der aktuelle Stand ist in diesem Dokument und in der Gesamtdokumentation festgehalten.
