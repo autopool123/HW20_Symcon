@@ -1340,3 +1340,82 @@ Die neue Klasse ist in `module.php` eingebunden. Der bestehende Teach-Ablauf und
 **Noch offen:** Einzellichtsteuerung, Räume, Szenen-Playback und Capability-Cache-Aufbau sind nicht Bestandteil dieser ersten Implementierung. Vor Nutzung sind PHP-Syntaxprüfung, Installation/Synchronisierung auf Symbox und gezielte Funktionstests erforderlich. Es wurde noch kein realer Hue-Schreibzugriff getestet.
 
 Es wurde mit dieser Festlegung kein PHP-Code geändert und kein Symbox-Test durchgeführt.
+
+
+---
+
+## 27. Architekturprüfung – Default-Strukturen und Erhalt zusätzlicher HueData-Felder
+
+**Stand: 11.12.2026 – Prüfung, noch keine Codeänderung**
+
+### 27.1 Verbindliche Grundentscheidung
+
+`HW20_HUE_DEVICE_DATA_DEFAULT` und `HW20_HUE_GROUP_DATA_DEFAULT` sind Mindest-/Default-Strukturen. Sie definieren, welche Standardfelder vorhanden sein sollen. Sie sind **keine abschließenden Whitelists** für alle zulässigen HueData-Felder.
+
+Daraus folgt:
+- Vorhandene zusätzliche Top-Level-Felder müssen bei einer Normalisierung erhalten bleiben.
+- Zusätzliche Felder innerhalb von Datenbereichen müssen ebenfalls erhalten bleiben, sofern der jeweilige Bereich nicht ausdrücklich als geschlossene Struktur definiert ist.
+- Fehlende Standardfelder werden mit ihren Default-Werten ergänzt.
+- Bekannte Felder können weiterhin gezielt validiert und normalisiert werden.
+- Ein SSE-Zustandsupdate darf keine unabhängigen Stammdaten oder Erweiterungsfelder entfernen.
+- `InhibitLimits` bleibt eine Eigenschaft in der HueData der jeweiligen Zone. Es gehört weder in GroupData noch in einen Member-Datensatz.
+
+### 27.2 Befund im aktuellen Quellcode
+
+Geprüfte Datei: `HW20_HueBridge/HW20_HueDeviceManager.php`  
+Aktueller Blob-SHA: `fbc5d81fcae2c357c412f721ca199781abcb26dd`
+
+**CreateDeviceData()**
+- Baut aktuell ein neues Ergebnis ausschließlich aus den Schlüsseln von `HW20_HUE_DEVICE_DATA_DEFAULT` auf.
+- Zusätzliche Top-Level-Felder aus `$Data` gehen dadurch verloren.
+- Die Bereiche `groups`, `state`, `presence`, `last_update` und `power_supply` werden anhand der jeweiligen Defaults rekursiv zusammengeführt.
+- Innerhalb dieser Bereiche kann `MergeDeviceData()` zusätzliche Schlüssel erhalten; die Top-Level-Auswahl davor verhindert aber, dass unbekannte Top-Level-Bereiche überhaupt ins Ergebnis gelangen.
+
+**CreateGroupData()**
+- Baut ebenfalls zunächst nur die Schlüssel aus `HW20_HUE_GROUP_DATA_DEFAULT` auf.
+- Zusätzliche Top-Level-Felder gehen grundsätzlich verloren.
+- `InhibitLimits` und `reference` werden derzeit als Sonderfälle ausdrücklich erhalten.
+- Diese Sonderbehandlung ist ein Symptom der zu engen Ergebnisbildung und sollte durch ein allgemeines Erhaltungsprinzip ersetzt werden.
+- Die Gruppen-HueData umfasst sowohl Hue-Räume als auch Hue-Zonen; die Sonderregel für `InhibitLimits` muss dennoch auf Zonen begrenzt bleiben.
+
+**Zustandsupdates**
+- `ApplyDeviceState()` und `ApplyGroupState()` lesen zuerst den bestehenden vollständigen JSON-Datensatz ein und aktualisieren gezielt Zustandsfelder.
+- Danach rufen sie die jeweilige Create-Funktion auf. Der mögliche Datenverlust entsteht daher in der Normalisierung, nicht dadurch, dass das SSE-Ereignis selbst die Stammdaten überschreibt.
+- `ApplyDevicePresence()` nutzt ebenfalls `CreateDeviceData()` und ist daher gleichermaßen betroffen.
+
+**MergeDeviceData()**
+- Führt assoziative Arrays rekursiv zusammen.
+- Listen werden ersetzt.
+- Neue Schlüssel im Incoming-Array bleiben erhalten.
+- Diese Funktion unterstützt bereits das gewünschte Erweiterungsprinzip für verschachtelte Bereiche; die vorgelagerte Top-Level-Ergebnisbildung muss dazu passen.
+
+### 27.3 Architekturvorschlag zur gemeinsamen Regel
+
+Für beide Create-Funktionen soll künftig dasselbe Grundmuster gelten:
+
+1. Mit den übergebenen vollständigen Daten beginnen, statt ein leeres Ergebnis anzulegen.
+2. Alle fehlenden Schlüssel aus der jeweiligen Default-Struktur ergänzen.
+3. Definierte verschachtelte Bereiche weiterhin mit `MergeDeviceData(Default, Incoming)` zusammenführen.
+4. Bekannte Pflichtfelder und bekannte optionale Felder gezielt validieren.
+5. Zusätzliche, nicht ausdrücklich verbotene Felder erhalten.
+6. Bei gruppenbezogenen Feldern zwischen `room` und `zone` unterscheiden, insbesondere `InhibitLimits` nur für `resource_type = zone` zulassen bzw. anwenden.
+
+Vor der Umsetzung ist noch zu entscheiden, ob zusätzliche Felder in bestimmten Bereichen (z. B. `state`) generell zulässig sind oder ob einzelne Bereiche ausdrücklich geschlossene Schemas erhalten sollen. Der derzeitige Merge-Mechanismus spricht dafür, zusätzliche Schlüssel grundsätzlich zu erhalten, während bekannte Felder weiter validiert werden.
+
+### 27.4 Nächste Arbeitsschritte
+
+1. Definitionen `HW20_HUE_DEVICE_DATA_DEFAULT` und `HW20_HUE_GROUP_DATA_DEFAULT` im tatsächlichen Definitions-Quellort vollständig prüfen.
+2. Alle Aufrufer von `CreateDeviceData()`, `CreateGroupData()` und `MergeDeviceData()` prüfen, einschließlich Presence- und SSE-Pfad.
+3. Gemeinsame Normalisierungsregel verbindlich festlegen; dabei keine Gruppen-/Member-Struktur für `InhibitLimits` ändern.
+4. Erst danach beide Create-Funktionen gezielt überarbeiten.
+5. PHP-Syntax prüfen und Testfälle für zusätzliche Top-Level-Felder, zusätzliche verschachtelte Felder, fehlende Defaults, partielle SSE-Updates sowie `InhibitLimits` auf Zonen definieren.
+6. Anschließend GitHub-Änderung committen; Nutzer führt `git pull` und Symbox-Tests aus.
+
+### 27.5 Arbeitsstand / Unterbrechungssicherung
+
+- In dieser Architekturprüfung wurden **keine PHP-Dateien geändert**.
+- `HW20_HueControlManager.php` bleibt im bisherigen Entwurfsstand; die Zonensteuerung ist noch nicht als fertig oder Symbox-getestet anzusehen.
+- `HW20_HueDeviceManager.php` wurde nur gelesen, nicht geändert.
+- `HW20_GroupManager.php` und die Member-Struktur bleiben unverändert.
+- Verbindliche Festlegung: `InhibitLimits` liegt ausschließlich in der HueData der jeweiligen Zone.
+- Nächster Einstieg in einem neuen Chat: diesen Abschnitt 27 lesen und mit Schritt 1 fortfahren. Vor jeder Änderung die aktuellen Dateien und Blob-SHAs erneut aus GitHub holen.
