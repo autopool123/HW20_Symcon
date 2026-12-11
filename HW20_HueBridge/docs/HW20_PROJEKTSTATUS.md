@@ -682,3 +682,66 @@ Die Methode führt keine Hue-Abfragen, keine Symcon-Zustandsänderungen und kein
 4. Erst anschließend die Live-Zustände in die Arbeitskopie übernehmen. Persistenz und Backup bleiben ein separater, späterer Schritt.
 
 **Wiedereinstieg:** `PrepareTeachScene()` ist als erster Slot-Baustein im TeachManager angelegt, aber noch nicht getestet. Als Nächstes das aktive Szenen-Datenmodell bzw. eine reale Szenendatei identifizieren; keine Persistenz ergänzen, solange die tatsächliche Speicherstelle und Backup-Strategie nicht geklärt sind.
+
+
+## 17. Arbeitssitzung – 11.12.2026: HW20-Gruppen als Teilnehmerquelle und Slot-Information
+
+### 17.1 Verbindliche Teilnehmerquelle
+
+- Die bei einem Teach-Aufruf übergebenen HW20-Gruppen bestimmen vollständig,
+  welche Objekte Teilnehmer des ausgewählten SzenenSlots sind.
+- Die bisherige Teilnehmerliste im SzenenSlot darf nicht als Filter dienen.
+  Ein Hue-Objekt aus den ausgewählten Gruppen wird auch dann aufgenommen,
+  wenn es vorher noch nicht in der Szene stand.
+- Die Teilnehmerliste wird aus den aufgelösten Hue-Teilnehmern der
+  ausgewählten Gruppen neu aufgebaut. Hue-Teilnehmer, die nicht mehr in
+  den ausgewählten Gruppen enthalten sind, werden aus dieser Liste entfernt.
+- Bereits vorhandene Datensatzfelder eines Teilnehmers werden für dieselbe
+  Symcon-Objekt-ID zunächst übernommen; die aktuellen technischen Hue-Daten
+  und gelesenen Zustände werden anschließend aktualisiert.
+- Der aktuelle Arbeitsumfang bleibt ausschließlich bei Hue-Objekten.
+  Andere Mitgliedertypen werden weiterhin nicht in die Szenen-Teilnehmerliste
+  übernommen.
+
+### 17.2 Gruppeninformation im SzenenSlot
+
+Jeder Teach-Vorgang legt zusätzlich im ausgewählten SzenenSlot das Feld
+`hw20_groups` ab. Es enthält die tatsächlich verwendeten HW20-Gruppen mit
+deren Objekt-ID und Namen, beispielsweise:
+
+```json
+"hw20_groups": [
+    {
+        "group_id": 58879,
+        "group_name": "HW20_Testgruppe2"
+    }
+]
+```
+
+Damit bleibt am Slot nachvollziehbar, welche HW20-Gruppen die
+Teilnehmerzusammenstellung bestimmt haben. Die Gruppeninformation ist
+getrennt von der eigentlichen Hue-Teilnehmerliste.
+
+### 17.3 Umsetzung und Prüfstatus
+
+- Commit `08a9a8e8321ce8bf14a285fc864a29ca5d59819a`
+  (`Build scene participants from selected HW20 groups`) ändert
+  `HW20_TeachManager::TeachHueScene()`.
+- Die bisherige Prüfung, ob ein Hue-Objekt bereits in der alten
+  Szenen-Teilnehmerliste existiert, wurde entfernt.
+- `hw20_groups` wird aus den von `ReadTeachStates()` gelieferten
+  Gruppeninformationen gebildet.
+- Die Hue-Teilnehmerliste wird aus den aktuellen Hue-Teilnehmern der
+  ausgewählten Gruppen aufgebaut.
+- Die Änderung ist im GitHub-Quellcode nach dem Commit erneut abgerufen
+  und bestätigt.
+- Ein lokaler PHP-Syntaxcheck und ein Symbox-Laufzeittest sind noch nicht
+  durchgeführt bzw. dokumentiert.
+- Die Änderung erzeugt weiterhin nur das JSON-Testergebnis; es erfolgt
+  keine Dateipersistenz und keine Änderung am Original-Szenenbestand.
+
+**Nächster Schritt:** Die neue Gruppeninformation und die vollständig aus
+den gewählten HW20-Gruppen aufgebaute Hue-Teilnehmerliste über den
+bestehenden JSON-In/Out-Testweg prüfen. Dabei insbesondere einen Slot
+testen, dessen bisherige Teilnehmerliste von den ausgewählten Gruppen
+abweicht.
