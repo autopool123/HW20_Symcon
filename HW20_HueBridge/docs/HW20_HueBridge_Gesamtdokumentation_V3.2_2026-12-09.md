@@ -2576,3 +2576,14 @@ Die Gegenüberstellung umfasst jede Legacy-Methode und weist aus, ob sie in eine
 Bereits funktional verlagert sind insbesondere die Event-Normalisierung in `HW20_HueEventProcessor::NormalizeEvent()`, die Zustandsnormalisierung/-übernahme in `HW20_HueDeviceManager` und die XY-zu-RGB-Umrechnung in `HW20_TeachManager::XYToRGB()`. Teach-spezifische Leseoperationen verwenden `ReadResource()` und die Extraktionsmethoden, sind aber kein vollständiger Ersatz der allgemeinen Legacy-Read-Wrapper.
 
 Der Vergleich ist eine Prüfung des aktuellen Quellcodes und kein Symbox-Laufzeittest. Es wurde kein PHP-Code verändert; die Legacy-Datei bleibt als Referenz unverändert. Für die vollständige Tabelle, die genaue Einstufung jeder der 30 Methoden und die Architekturfolgen siehe `HW20_PROJEKTSTATUS.md`, Abschnitt 24.
+
+
+# Ergänzung – Funktionsabgleich Legacy-HueApi und aktuelle Klassen (11.12.2026)
+
+Der vollständige Methodenvergleich ist im zentralen Projektstatus in Abschnitt 24 dokumentiert. Maßgebliche Aussage: `HW20_HueApi::HueRequest()` ersetzt den generischen HTTP-Transport, nicht die 30 fachlichen Funktionen der früheren `docs/legacy/HW20_HueApi.php`.
+
+Die Gegenüberstellung umfasst jede Legacy-Methode und weist aus, ob sie in einer aktuellen Klasse übernommen, teilweise abgedeckt, funktional verlagert oder in der aktiven Architektur nicht gleichwertig vorhanden ist. Besonders nicht als erledigt zu betrachten sind die sicheren Schreibfunktionen (`HW20_HueSetLightSafe()`, `HW20_HueSetRoomOrZoneSafe()`), die Capability-Ermittlung und ihr Cache, `HW20_HueBuildChanges()`, die Room-/Zone-Schreiblogik, der Legacy-Inventar-/Servicezugriff sowie die Hue-Szenenaktivierung.
+
+Bereits funktional verlagert sind insbesondere die Event-Normalisierung in `HW20_HueEventProcessor::NormalizeEvent()`, die Zustandsnormalisierung/-übernahme in `HW20_HueDeviceManager` und die XY-zu-RGB-Umrechnung in `HW20_TeachManager::XYToRGB()`. Teach-spezifische Leseoperationen verwenden `ReadResource()` und die Extraktionsmethoden, sind aber kein vollständiger Ersatz der allgemeinen Legacy-Read-Wrapper.
+
+Der Vergleich ist eine Prüfung des aktuellen Quellcodes und kein Symbox-Laufzeittest. Es wurde kein PHP-Code verändert; die Legacy-Datei bleibt als Referenz unverändert. Für die vollständige Tabelle, die genaue Einstufung jeder der 30 Methoden und die Architekturfolgen siehe `HW20_PROJEKTSTATUS.md`, Abschnitt 24.
