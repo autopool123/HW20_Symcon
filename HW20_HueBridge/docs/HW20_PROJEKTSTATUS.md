@@ -1113,3 +1113,81 @@ Der Nutzer hat die Tests auf der Symbox abgeschlossen und bestätigt:
 Damit ist der Persistenz-Meilenstein einschließlich der Backup-Aufbewahrungsregel auf der Symbox erfolgreich bestätigt.
 
 **Sitzungsabschluss:** 11.12.2026. Nächster Arbeitsschritt wird in einer neuen Sitzung festgelegt; der aktuelle Stand ist in diesem Dokument und in der Gesamtdokumentation festgehalten.
+
+
+## 24. Legacy-Abgleich – bisherige HW20_HueApi gegenüber aktueller Architektur
+
+**Stand der Prüfung:** 11.12.2026  
+**Geprüfte Legacy-Datei:** `HW20_HueBridge/docs/legacy/HW20_HueApi.php`  
+**Geprüfte aktive Dateien:** `HW20_HueBridge/HW20_HueApi.php`, `HW20_HueBridge/HW20_HueDeviceManager.php`, `HW20_HueBridge/HW20_TeachManager.php`, `HW20_HueBridge/HW20_HueEventProcessor.php` und `HW20_HueBridge/module.php`.
+
+### 24.1 Kernergebnis
+
+Die neue `HW20_HueApi::HueRequest()` hat **nicht** die fachlichen Aufgaben der bisherigen Legacy-HueApi übernommen. Sie ersetzt ausschließlich den generischen Transportpfad: Bridge-Konfiguration auflösen, HTTP-Aufruf an die Hue-API v2 senden und Antwort-/Fehlerdaten zurückgeben. `HueRequestMultiple()` ergänzt Mehrfachabfragen.
+
+Die aktuelle `HW20_HueApi.php` enthält nur den Konstruktor sowie `ResolveBridgeConfig()`, `HueRequest()` und `HueRequestMultiple()`. Die Legacy-Datei enthält 30 eigenständige Funktionen. Ein großer Teil dieser Fachfunktionen ist in den aktiven Klassen noch nicht als gleichwertige, allgemein nutzbare Funktion vorhanden. Einige Teilaufgaben werden inzwischen in TeachManager, HueDeviceManager, HueEventProcessor oder im Modul ausgeführt.
+
+**Wichtig:** „Über HueRequest technisch möglich“ ist nicht gleichbedeutend mit „fachlich übernommen“. Ein direkter Request an einen Endpoint ersetzt weder Validierung noch Capability-Prüfung, Cache-Verwaltung, Zustandsnormalisierung oder eine sichere Schreibstrategie.
+
+### 24.2 Methodischer Einzelabgleich
+
+| Legacy-Methode | Aktueller Stand | Ergebnis / Abgrenzung |
+|---|---|---|
+| `HW20_HueResolveBridgeConfig()` | `HW20_HueApi::ResolveBridgeConfig()` | **Übernommen.** Bridge-Konfiguration wird über den Resolver-Callback aufgelöst. |
+| `HW20_HueRequest()` | `HW20_HueApi::HueRequest()` | **Ersetzt.** Generischer HTTP-Transport einschließlich Antwort- und Fehlerbehandlung. Dies ist die eigentliche Aufgabe der neuen HueApi. |
+| `HW20_HueReadLight()` | `HW20_TeachManager::ReadResource()` plus `ExtractLightState()` | **Teilweise abgedeckt.** Teach kann die benötigte Lichtressource frisch lesen und auswerten. Ein allgemeiner ReadLight-Wrapper mit identischer Rückgabestruktur fehlt. |
+| `HW20_HueWriteLight()` | Kein gleichwertiger aktiver Wrapper gefunden | **Fehlt als Fach-Wrapper.** Ein PUT ist über HueRequest möglich; Resource-ID-Prüfung und Changes-Prüfung des Legacy-Wrappers sind damit nicht automatisch vorhanden. |
+| `HW20_HueReadLights()` | Kein gleichwertiger aktiver Wrapper gefunden | **Fehlt als Komfortfunktion.** GET auf `light` ist über HueRequest möglich. |
+| `HW20_HueSetLight()` | Kein gleichwertiger aktiver Wrapper gefunden | **Fehlt.** Insbesondere fehlt die Legacy-Verknüpfung aus `BuildChanges()` und `WriteLight()`. |
+| `HW20_HueSetLightSafe()` | Kein gleichwertiger aktiver Ersatz | **Fehlt – wichtig.** Die geprüfte Legacy-Funktion validiert Einstellungen, prüft die individuellen Lampenfähigkeiten aus dem Cache, berücksichtigt Mirek-Grenzen und Mindesthelligkeit und verhindert unsichere Schreibvorgänge. Diese Schutzlogik darf nicht mit HueRequest gleichgesetzt werden. |
+| `HW20_HueReadRooms()` | Kein eigener Wrapper; generischer Request möglich | **Fehlt als Komfortfunktion.** GET auf `room` ist technisch möglich. |
+| `HW20_HueReadZones()` | Kein eigener Wrapper; generischer Request möglich | **Fehlt als Komfortfunktion.** GET auf `zone` ist technisch möglich. |
+| `HW20_HueReadRoomOrZone()` | Kein gleichwertiger allgemeiner Wrapper | **Fehlt als Fach-Wrapper.** Teach verarbeitet bereits vorbereitete Room-/Zone-Metadaten, führt aber nicht dieselbe allgemeine Ressourcen-Leseoperation als HueApi-Funktion bereit. |
+| `HW20_HueReadRoomOrZoneState()` | `HW20_TeachManager::ReadTeachStates()`, `ReadResource()`, `ExtractGroupedLightState()` | **Teilweise abgedeckt.** Teach liest Gruppenzustände frisch über `grouped_light`; dies ist auf den Teach-Ablauf zugeschnitten und kein allgemeiner Room-/Zone-State-Wrapper. |
+| `HW20_HueWriteRoomOrZone()` | Kein gleichwertiger aktiver Wrapper | **Fehlt.** Die Legacy-Auflösung von Room-/Zone-ID auf `grouped_light` und der anschließende PUT sind nicht als allgemeine Methode vorhanden. |
+| `HW20_HueResolveRoomOrZoneState()` | `HW20_TeachManager::ExtractGroupedLightState()` | **Teilweise abgedeckt.** Teach extrahiert Ein/Aus und Helligkeit aus dem Gruppenstatus; eine allgemeine Resolve-Funktion mit Legacy-Rückgabevertrag fehlt. |
+| `HW20_HueSetRoomOrZone()` | Kein gleichwertiger aktiver Wrapper | **Fehlt.** Weder der allgemeine Changes-Aufbau noch der Room-/Zone-Schreibwrapper sind aktuell vorhanden. |
+| `HW20_HueSetRoomOrZoneSafe()` | Kein gleichwertiger aktiver Ersatz | **Fehlt – wichtig.** Die Legacy-Funktion enthält umfangreiche Sicherheits- und Capability-Logik für Gruppen-/Zonenänderungen. Ein generischer Request bietet diese Prüfungen nicht. |
+| `HW20_HueReadDevices()` | Kein eigener Wrapper; generischer Request möglich | **Fehlt als Komfortfunktion.** GET auf `device` ist technisch möglich. |
+| `HW20_HueReadRoomDetails()` | Kein gleichwertiger aktiver Ersatz | **Fehlt.** Das Zusammenführen von Raum-, Geräte- und Serviceinformationen ist nicht als aktuelle Funktion nachgewiesen. |
+| `HW20_HueReadScenes()` | Kein eigener Wrapper; generischer Request möglich | **Fehlt als Komfortfunktion.** GET auf `scene` ist technisch möglich. |
+| `HW20_HueActivateScene()` | Kein gleichwertiger aktiver Ersatz | **Fehlt.** Eine Hue-Szene kann technisch über einen passenden Request adressiert werden; ein geprüfter Aktivierungswrapper mit Legacy-Verhalten existiert nicht. |
+| `HW20_HueReadLightCapabilities()` | Kein gleichwertiger aktiver Ersatz | **Fehlt – wichtig.** Die individuelle Ermittlung von On/Off, Dimming, XY, Mirek-Schema und Mindesthelligkeit ist aktuell nicht in einer aktiven Funktion vorhanden. |
+| `HW20_HueRefreshCapabilitiesCache()` | Kein gleichwertiger aktiver Ersatz | **Fehlt – wichtig.** Der vollständige, bridgebezogene Cache-Aufbau einschließlich Abbruch bei unvollständiger Ermittlung ist nicht übernommen. |
+| `HW20_HueGetCachedLightCapabilities()` | Kein gleichwertiger aktiver Ersatz | **Fehlt – wichtig.** Der lesende Zugriff auf den Capability-Cache je Bridge und Lampe ist nicht vorhanden. |
+| `HW20_HueInventoryLoad()` | Aktuelle HueData-/Objektstruktur und Modulauflösung | **Nicht gleichwertig ersetzt.** Aktive Klassen lesen und aktualisieren HueData an Symcon-Objekten; ein Loader für das Legacy-Inventar-JSON mit dessen Schema ist nicht vorhanden. |
+| `HW20_HueFindDevice()` | `HW20_HueBridge::FindHueDeviceByDeviceID()` | **Teilweise/funktional verlagert.** Das Modul sucht ein Symcon-Hue-Objekt anhand Bridge und Device-ID. Es liest nicht das Legacy-Inventar und hat einen anderen Datenbestand/Rückgabevertrag. |
+| `HW20_HueFindService()` | Kein gleichwertiger aktiver Ersatz | **Fehlt.** Die Suche eines Service-RIDs innerhalb eines Geräts ist nicht als allgemeine Methode vorhanden. |
+| `HW20_HueBuildChanges()` | Kein gleichwertiger aktiver Ersatz | **Fehlt – wichtig.** Validierung und Übersetzung der Settings (`on`, `brightness`, `xy`, `mirek`) in Hue-Payloads ist aktuell nicht als gemeinsame Funktion vorhanden. |
+| `HW20_HueGetLightState()` | `HW20_TeachManager::ReadResource()` | **Teilweise abgedeckt.** Teach liest die Ressource frisch; die Legacy-Funktion mit eigenem Fehler-/Rückgabevertrag ist nicht als allgemeine API-Methode vorhanden. |
+| `HW20_HueGetLightStateNormalized()` | `HW20_HueDeviceManager::NormalizeHueState()` und Teach-Extraktion | **Teilweise abgedeckt.** Die aktuelle Normalisierung validiert/vereinheitlicht Zustandsfelder für die Übernahme in HueData. Sie bildet nicht vollständig den Legacy-Wrapper mit Bridge, RID, Name, Rohdaten und verschachtelter Rückgabestruktur nach. |
+| `HW20_HueXYToRGBV2()` | `HW20_TeachManager::XYToRGB()` | **Funktional übernommen, aber verlagert/dupliziert.** Die mathematische Umrechnung ist in TeachManager vorhanden; sie ist nicht Teil der HueApi. Die beiden Implementierungen sollten später auf eine gemeinsame Stelle geprüft werden. |
+| `HW20_HueNormalizeEvent()` | `HW20_HueEventProcessor::NormalizeEvent()` | **Funktional verlagert und erweitert.** Der EventProcessor normalisiert Light- und grouped_light-Ereignisse einschließlich Room-/Zone-Zuordnung. Er ist der aktive SSE-Fachbaustein. |
+
+### 24.3 Konsequenzen und noch zu sichernde Funktionalität
+
+Aus dem Vergleich ergeben sich insbesondere folgende Funktionsbereiche, die nicht als durch HueRequest erledigt betrachtet werden dürfen:
+
+1. **Sichere Schreiboperationen:** `BuildChanges`, `SetLightSafe` und `SetRoomOrZoneSafe` einschließlich Capability-Prüfung, individuellem Mirek-Bereich und Mindesthelligkeit.
+2. **Capability-Verwaltung:** Einzelermittlung, vollständiger Cache-Aufbau, bridgebezogene Cache-Struktur und Cache-Lesezugriff.
+3. **Allgemeine Ressourcen-Wrapper:** Read-/Write-Funktionen für Light, Room, Zone, Device und Scene sowie Room-/Zone-Auflösung auf `grouped_light`.
+4. **Inventar-/Servicezugriff:** Legacy-Inventar laden und Service-RIDs auflösen. Die heutige Symcon-HueData-Struktur ist ein anderer Datenbestand und darf nicht stillschweigend als identisch behandelt werden.
+5. **Szenenaktivierung:** Die alte Hue-Szene-Aktivierung ist nicht mit dem aktuellen Teach-Szenenaufbau oder der dateibasierten HW20-Szenenpersistenz gleichzusetzen.
+
+### 24.4 Architekturzuordnung für die weitere Entwicklung
+
+Die bisher vereinbarte Trennung bleibt bestehen:
+
+- `HW20_HueApi`: ausschließlich technische Hue-Kommunikation (Bridge-Konfiguration, HTTP, Payload-Transport, Antwort und Transportfehler). Fachliche Sicherheits- und Szenenlogik wird nicht in die API-Klasse verschoben.
+- `HW20_HueDeviceManager`: HueData-Strukturen, Geräte-/Gruppenzustände und deren Normalisierung/Übernahme.
+- `HW20_HueEventProcessor`: Normalisierung eingehender SSE-Ereignisse.
+- `HW20_TeachManager`: Teach-Orchestrierung, frisches Auslesen der Teach-Teilnehmer und Szenenpersistenz.
+- Weitere fachliche Funktionen sind nach ihrem Zweck einer passenden bestehenden Klasse zuzuordnen. Eine neue Managerklasse wird nicht allein wegen des Legacy-Vergleichs angelegt.
+
+### 24.5 Status und Prüfgrenze
+
+Dies ist ein **Quellcode-Abgleich**, kein vollständiger Symbox-Funktionstest. Die Einstufung „fehlt“ bedeutet: In den geprüften aktiven Dateien wurde keine gleichwertige Implementierung gefunden. Dass ein Endpoint mit einem direkten `HueRequest()` erreichbar ist, gilt nicht als Ersatz der Legacy-Fachfunktion.
+
+Es wurde bei diesem Abgleich kein PHP-Code geändert. Die Legacy-Datei unter `docs/legacy/` bleibt unverändert. Vor einer Wiederaufnahme einzelner Funktionen sind die damaligen Tests und Randbedingungen aus der Legacy-Implementierung zu berücksichtigen. Insbesondere die Safe-/Capability-Funktionen haben Priorität vor einer späteren allgemeinen Schreibschnittstelle.
+
+**Ergebnis:** Die frühere HueApi-Funktionalität ist nur teilweise in die neue Architektur überführt. HueRequest ersetzt den Transport, nicht die fachlichen Funktionen. Die fehlenden Funktionen sind damit nicht automatisch obsolet.
