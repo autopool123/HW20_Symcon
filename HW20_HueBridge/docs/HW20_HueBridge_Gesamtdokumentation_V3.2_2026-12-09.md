@@ -1,7 +1,7 @@
 # HW20_HueBridge – Gesamtdokumentation
 
-**Version:** 3.2  
-**Stand:** 10.12.2026 – ergänzt um den Teach-Live-Test
+**Version:** 3.3  
+**Stand:** 11.12.2026 – ergänzt um Teach-Szenenaufbau, OtherObjects und Playback-Vorbereitung
 
 Diese Datei ist die gemeinsame Markdown-Masterdokumentation für das GitHub-Repository.
 Sie führt das technische Handbuch und die Moduldokumentation zusammen.
@@ -2404,3 +2404,135 @@ Ebenfalls noch nicht durch diesen Test bestätigt sind:
 - Hue-Raum-Farbquellen sowie Sensor- und KNX-Teilnehmer.
 
 **Ergebnis:** Hue-Zonen-Teach über die ausgewählte HW20-Gruppe ist im rückgabebasierten Symbox-Test erfolgreich. Persistenz und vollständige Szenen-Neuanlage bleiben getrennte Folgeschritte.
+
+
+---
+
+# Ergänzung – Teach-Szenenaufbau und Vorbereitung des Scene-Playbacks
+
+**Stand:** 11.12.2026  
+**Zugehöriger Projektstatus:** `HW20_PROJEKTSTATUS.md`, Abschnitte 20 und 21
+
+## 1. Teach-Szenenaufbau – bestätigter Testausschnitt
+
+Der rückgabebasierte APIRequest-Test `teach_hue_scene` wurde mit der
+HW20-Gruppe `58879` (`HW20_Testgruppe2`) und der Hue-Zone
+`20904` (`Z-WziDeckeQLights`) durchgeführt.
+
+Der zuletzt vorliegende Szenenausschnitt enthält neben dem Hue-Teilnehmer
+auch ein OtherObject:
+
+| Feld | Wert |
+|---|---|
+| Szenenslot | 1 |
+| Szenenname | `WohnzimmerEin` |
+| Hue-Zone | `Z-WziDeckeQLights`, Symcon-ID 20904 |
+| HW20-Gruppe | `HW20_Testgruppe2`, ID 58879 |
+| OtherObject | `Wert`, Variablen-ID 16972 |
+| OtherObject-Status | Boolean `true` |
+
+Die Hue-Zonenwerte entsprechen dem zuvor dokumentierten erfolgreichen
+Zonen-Teach-Test. Der OtherObject-Eintrag verwendet die direkte Symcon-
+Variablen-ID. Für die spätere Ausführung ist der native Variablentyp
+maßgeblich; Boolean-, Integer- und Float-Werte dürfen nicht pauschal
+ineinander umgewandelt werden.
+
+## 2. Legacy-Playback – übernommene fachliche Erkenntnisse
+
+Die Legacy-Datei
+`HW20_HueBridge/docs/legacy/scenenScriptsActuell.php` wurde als
+Verhaltensreferenz betrachtet. Sie wird nicht als Codevorlage für eine
+Übernahme der alten Modulstruktur verwendet.
+
+Für den aktuellen Playback-Umfang sind folgende Eigenschaften relevant:
+
+- Transition-Werte werden vor den eigentlichen Zielwerten gesetzt.
+- Anschließend werden Ein/Aus und – sofern eingeschaltet – die weiteren
+  Hue-Zielwerte verarbeitet.
+- Bei Status AUS werden Helligkeit und Farbe für diesen Teilnehmer
+  übersprungen.
+- OtherObjects werden über ihre direkte Symcon-Variablen-ID mit
+  `RequestAction()` angesprochen.
+- Das Legacy-Skript schrieb zusätzlich zuletzt gesetzte Werte und
+  Szenenmetadaten in ein separates Hue-Objekt-JSON. Diese Datenstruktur
+  gehörte zum damals verwendeten Hue-Modul und ist nicht mit der aktuellen
+  HW20-HueData-Struktur gleichzusetzen.
+
+Musik und `notTeachable` sind ausdrücklich nicht Teil des derzeitigen
+Playback-Umfangs.
+
+## 3. HW20-SSE als Zustandsrückmeldung
+
+Der aktuelle Quellcode enthält bereits einen vollständigen Pfad zur
+Übernahme eingehender Hue-Zustandsereignisse:
+
+1. `HW20_HueBridge::ReceiveData()` empfängt die SSE-Nachrichten.
+2. `HW20_HueEventProcessor` normalisiert die Hue-Ressourcenereignisse.
+3. Einzellicht-Ereignisse werden an
+   `HW20_HueDeviceManager::ApplyDeviceState()` übergeben.
+4. Raum-/Zonen-Gruppenereignisse werden an
+   `HW20_HueDeviceManager::ApplyGroupState()` übergeben.
+5. Die DeviceManager-Methoden aktualisieren die jeweilige HueData-JSON
+   sowie vorhandene native Symcon-Variablen und Aktualisierungsmetadaten.
+
+Die beiden Apply-Methoden führen selbst keinen Hue-HTTP-Aufruf aus.
+Sie übernehmen bereits gelieferte Zustandsdaten und arbeiten partiell:
+Nicht im Ereignis enthaltene Zustandsfelder bleiben erhalten.
+
+### Architekturregel für Playback
+
+Playback sendet Sollwerte an die Hue Bridge. Die Rückmeldung des
+tatsächlichen Zustands erfolgt weiterhin über SSE und den vorhandenen
+DeviceManager-Pfad.
+
+Playback soll deshalb nicht parallel die HueData mit den bloßen
+Szenen-Sollwerten überschreiben. Soll- und Ist-Zustand bleiben getrennt.
+SSE ist ereignisgesteuert und stellt keine synchrone Bestätigung jedes
+einzelnen Playback-Befehls dar.
+
+## 4. Vorhandene Funktionen und Abgrenzung
+
+| Komponente / Methode | Aktuelle Aufgabe | Playback-Verwendung |
+|---|---|---|
+| `HW20_HueApi::HueRequest()` | Allgemeiner Hue-HTTP-Transport (GET, PUT, POST, DELETE) | Vorhandene Transportbasis für Hue-Schreibbefehle |
+| `HW20_HueDeviceManager::ApplyDeviceState()` | Übernahme eines normalisierten Einzellichtzustands | SSE-Rückmeldung; nicht als zweiter Schreibpfad verwenden |
+| `HW20_HueDeviceManager::ApplyGroupState()` | Übernahme eines normalisierten Gruppen-/Zonenzustands | SSE-Rückmeldung; nicht als zweiter Schreibpfad verwenden |
+| `HW20_TeachManager::ReadTeachStates()` | Frisches Auslesen der Zustände für Teach | Keine Playback-Funktion |
+| `HW20_HueBridge::ReceiveData()` | SSE-Empfang und Weiterleitung | Rückmeldung nach Hue-Befehlen |
+
+In den geprüften Dateien wurde keine fertige szenenspezifische
+Playback-Funktion gefunden. Ein eigener Playback-Ablauf ist daher noch
+zu konzipieren. Vorhandene Transport- und Zustandsfunktionen sollen
+wiederverwendet werden; sie dürfen nicht ohne Prüfung dupliziert werden.
+
+## 5. Vereinbarter nächster Entwicklungsschritt
+
+Die Entwicklung erfolgt bewusst in kleinen, einzeln abgestimmten Schritten.
+Der erste Schritt ist ausschließlich:
+
+1. Szenendaten einlesen.
+2. Gewünschten Szenenslot eindeutig finden.
+3. Eingelesene Datenstruktur und erforderliche Felder prüfen.
+
+Erst danach werden die Ausführungsphasen und Hue-Payloads festgelegt.
+Anschließend folgen die Hue-Befehle in der Reihenfolge Transition vor
+Zielwerten und die generische Ausführung der OtherObjects.
+
+Bis zu einer gesonderten Entscheidung bleiben Musik und
+`notTeachable` ausgeklammert.
+
+## 6. Implementierungs- und Testgrenze
+
+Zum Stand dieser Ergänzung gilt:
+
+- Der Teach-Aufbau für eine Hue-Zone wurde im rückgabebasierten
+  Symbox-Test bestätigt.
+- Ein Szenenausschnitt mit einem OtherObject wurde vom Nutzer
+  bereitgestellt.
+- Die aktuelle SSE-/DeviceManager-Zustandsübernahme wurde im Quellcode
+  geprüft.
+- Ein PlaybackManager ist noch nicht angelegt.
+- Szenenladen, Slot-Suche und Szenenausführung sind noch nicht
+  implementiert.
+- Es wurde noch kein Playback-Befehl aus einer Szenen-JSON gesendet.
+- Ein Playback-Symbox-Test liegt nicht vor.
