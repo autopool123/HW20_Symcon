@@ -466,6 +466,7 @@ $this->SendDebug(
                 'teach_groups',
                 'prepare_teach_participants',
                 'read_teach_states',
+                'teach_hue_scene',
                 'resources'
             ] as $Candidate
         ) {
@@ -533,6 +534,66 @@ $this->SendDebug(
 
                 $TeachManager = new HW20_TeachManager($this->HueApi);
                 return $TeachManager->ReadTeachStates($GroupIDs);
+
+
+            // Rückgabebasierter Hue-Szenen-Teach-Test ohne Dateipersistenz.
+            case 'teach_hue_scene':
+                $TeachRequest = $Request['teach_hue_scene'];
+
+                if (!is_array($TeachRequest)) {
+                    return [
+                        'ok' => false,
+                        'error' => 'teach_hue_scene muss ein Objekt mit scene_data, group_ids, scene_name und slot enthalten.'
+                    ];
+                }
+
+                $SceneData = $TeachRequest['scene_data'] ?? null;
+                $GroupIDs = $TeachRequest['group_ids'] ?? null;
+                $SceneName = $TeachRequest['scene_name'] ?? null;
+                $Slot = $TeachRequest['slot'] ?? null;
+
+                if (!is_array($SceneData)) {
+                    return [
+                        'ok' => false,
+                        'error' => 'scene_data muss ein Array mit den vorhandenen Szenendaten sein.'
+                    ];
+                }
+
+                if (!is_array($GroupIDs)) {
+                    return [
+                        'ok' => false,
+                        'error' => 'group_ids muss ein Array von HW20-Gruppen-IDs sein.'
+                    ];
+                }
+
+                if ($SceneName !== null && !is_string($SceneName)) {
+                    return [
+                        'ok' => false,
+                        'error' => 'scene_name muss ein String oder null sein.'
+                    ];
+                }
+
+                if ($Slot !== null && (!is_int($Slot) || $Slot < 1)) {
+                    return [
+                        'ok' => false,
+                        'error' => 'slot muss eine positive Integer-Zahl oder null sein.'
+                    ];
+                }
+
+                if (!$this->EnsureHueApi()) {
+                    return [
+                        'ok' => false,
+                        'error' => 'HueApi konnte nicht initialisiert werden.'
+                    ];
+                }
+
+                $TeachManager = new HW20_TeachManager($this->HueApi);
+                return $TeachManager->TeachHueScene(
+                    $SceneData,
+                    $SceneName,
+                    $Slot,
+                    $GroupIDs
+                );
 
 
             // Sammelabfrage: mehrere GET-Ressourcen in einem Modulaufruf.
