@@ -2536,3 +2536,32 @@ Zum Stand dieser Ergänzung gilt:
   implementiert.
 - Es wurde noch kein Playback-Befehl aus einer Szenen-JSON gesendet.
 - Ein Playback-Symbox-Test liegt nicht vor.
+
+
+---
+
+# Ergänzung – Teach-Persistenz als Meilenstein (11.12.2026)
+
+Die Teach-Schnittstelle arbeitet inzwischen mit einer vorhandenen Symcon-String-Variable als Szenenquelle. Der API-Aufruf `teach_hue_scene` verwendet dafür `scene_variable_id`, `group_ids`, `scene_name` und `slot`. Eine leere Szenenvariable wird als `[]` interpretiert; ungültiges JSON wird abgewiesen.
+
+Ein erfolgreicher Symbox-Test wurde mit der Szenenvariable `HW20_Szenen_Test` (ID 25905), der Gruppe `HW20_Testgruppe2` (ID 58879), dem Slot 1 und dem Szenennamen `WohnzimmerEin` gemeldet. Zwei Teilnehmer wurden aktualisiert: die Hue-Zone `Z-WziDeckeQLights` (ID 20904) und das OtherObject `Wert` (ID 16972). Damit ist der Teach-Aufbau aus einer realen Symcon-Szenenvariable bestätigt.
+
+## Dateipersistenz und Backups – Code-Stand
+
+Commit `b1a39014e9437a5e6a053372c7805118b4ddde6d` ergänzt in `HW20_TeachManager.php` die dateibasierte Spiegelung der Szenenvariable:
+
+- Szenendateien: `/var/lib/symcon/user/MyScenes/<Variablenname>_<VariablenID>.json`
+- Backups: `/var/lib/symcon/user/backups/`
+- Datei-Metadaten: Formatversion, Symcon-Variablen-ID und -Name, Erstellungs- und Änderungszeitpunkt.
+- Vorhandene gültige Dateien werden vor dem Ersetzen gesichert.
+- Maximal fünf Backups je Szenenvariable.
+- Temporäres Schreiben mit anschließendem Umbenennen.
+- Die Symcon-Variable wird erst nach erfolgreichem Dateischreiben aktualisiert; bei einem Fehler der Variablenaktualisierung wird die Dateiseite zurückgesetzt.
+
+Die Symcon-Variable enthält weiterhin direkt das Szenenarray. Nur die Datei verwendet den äußeren `meta`-/`scene`-Wrapper.
+
+Die Dateipersistenz wurde zum Zeitpunkt dieser Dokumentation noch nicht auf der Symbox getestet. Der zuvor erfolgreiche Teach-Test bestätigte den Variablen-Teach, nicht die neue Datei- und Backup-Routine. Erstanlage, Metadaten, Backup und Aufbewahrungsgrenze sind daher die nächsten gezielten Symbox-Prüfungen.
+
+## Architekturentscheidung
+
+Eine zusätzliche `HW20_SceneManager`-Klasse wird vorerst nicht angelegt. Die Szenenfunktionen bleiben zunächst im `HW20_TeachManager`; eine spätere Umbenennung wird erst nach Fertigstellung des Funktionsumfangs geprüft.
