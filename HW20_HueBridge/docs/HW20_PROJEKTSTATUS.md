@@ -1350,7 +1350,7 @@ Es wurde mit dieser Festlegung kein PHP-Code geändert und kein Symbox-Test durc
 
 ### 27.1 Verbindliche Grundentscheidung
 
-`HW20_HUE_DEVICE_DATA_DEFAULT` und `HW20_HUE_GROUP_DATA_DEFAULT` sind Mindest-/Default-Strukturen. Sie definieren, welche Standardfelder vorhanden sein sollen. Sie sind **keine abschließenden Whitelists** für alle zulässigen HueData-Felder.
+`HW20_HUE_DEVICE_DATA_DEFAULT` und `HW20_HUE_GROUP_DATA_DEFAULT` beschreiben vollständig die aktuell vorgesehenen Standardfelder der HueData. Optionale Werte werden mit `null` vorbelegt, wenn dies fachlich „nicht gesetzt“ bedeutet. Die Defaults sind **keine abschließenden Whitelists**: zusätzliche, noch nicht standardisierte Felder müssen bei der Normalisierung erhalten bleiben. Laufende Zustände bleiben ausdrücklich außerhalb der HueData.
 
 Daraus folgt:
 - Vorhandene zusätzliche Top-Level-Felder müssen bei einer Normalisierung erhalten bleiben.
@@ -1402,14 +1402,28 @@ Für beide Create-Funktionen soll künftig dasselbe Grundmuster gelten:
 
 Vor der Umsetzung ist noch zu entscheiden, ob zusätzliche Felder in bestimmten Bereichen (z. B. `state`) generell zulässig sind oder ob einzelne Bereiche ausdrücklich geschlossene Schemas erhalten sollen. Der derzeitige Merge-Mechanismus spricht dafür, zusätzliche Schlüssel grundsätzlich zu erhalten, während bekannte Felder weiter validiert werden.
 
-### 27.4 Nächste Arbeitsschritte
+### 27.4 Umsetzung – erster Migrationsschritt
 
-1. Definitionen `HW20_HUE_DEVICE_DATA_DEFAULT` und `HW20_HUE_GROUP_DATA_DEFAULT` im tatsächlichen Definitions-Quellort vollständig prüfen.
-2. Alle Aufrufer von `CreateDeviceData()`, `CreateGroupData()` und `MergeDeviceData()` prüfen, einschließlich Presence- und SSE-Pfad.
-3. Gemeinsame Normalisierungsregel verbindlich festlegen; dabei keine Gruppen-/Member-Struktur für `InhibitLimits` ändern.
-4. Erst danach beide Create-Funktionen gezielt überarbeiten.
-5. PHP-Syntax prüfen und Testfälle für zusätzliche Top-Level-Felder, zusätzliche verschachtelte Felder, fehlende Defaults, partielle SSE-Updates sowie `InhibitLimits` auf Zonen definieren.
-6. Anschließend GitHub-Änderung committen; Nutzer führt `git pull` und Symbox-Tests aus.
+Die erste Migration ist in `main` umgesetzt:
+
+- `HW20_HUE_DEVICE_DATA_DEFAULT` und `HW20_HUE_GROUP_DATA_DEFAULT` liegen nun in `libs/HW20_Definitions.php`.
+- Die Defaults enthalten die aktuell vorgesehenen HueData-Stammdaten und optionalen Felder. Ein `state`-Bereich ist ausdrücklich nicht enthalten.
+- `HW20_HUE_GROUP_DATA_DEFAULT` enthält `InhibitLimits` mit dem Defaultwert `null` sowie die Referenzstruktur mit `light_rid`, `device_object_id` und `name`, jeweils zunächst `null`.
+- Die aktuell vom aktiven HueBridge-Code benötigten Hue-Ident-Konstanten sowie die verwendeten Hue-Kategorie-Idents und `HW20_FRAMEWORK_CATEGORY_ID` wurden ebenfalls nach `libs/HW20_Definitions.php` übernommen.
+- `HW20_HueBridge/module.php` bindet `../libs/HW20_Definitions.php` jetzt ausdrücklich direkt ein. Es wird kein zusätzlicher Definitionsbereich und keine weitere Definitionsdatei angelegt.
+- `CreateDeviceData()` und `CreateGroupData()` beginnen mit den vollständigen übergebenen Daten, ergänzen fehlende Default-Felder und erhalten zusätzliche Top-Level- sowie verschachtelte Felder.
+- `state` wird weiterhin konsequent aus HueData entfernt.
+- `InhibitLimits` und `reference` werden nur für Zonen geführt. `InhibitLimits = null` entspricht weiterhin einer nicht gesetzten Einstellung. Zusätzliche Felder innerhalb von `reference` bleiben erhalten.
+- `HW20_GroupManager.php`, die Member-Struktur und die Legacy-Datei wurden nicht geändert.
+
+### 27.5 Noch ausstehende Prüfungen
+
+1. PHP-Syntaxprüfung der geänderten Dateien.
+2. Kontrolle der Definitionen und der Include-Reihenfolge auf der Symbox.
+3. Symbox-Tests für zusätzliche Top-Level-Felder, zusätzliche verschachtelte Felder, fehlende Defaults, partielle Geräte-/Gruppen-SSE-Updates sowie `InhibitLimits` und `reference` bei Zonen.
+4. Prüfung, dass Räume keine Zonenfelder erhalten und alte `state`-Felder weiterhin entfernt werden.
+
+Die Symbox-Tests führt der Nutzer nach dem Git-Pull aus.
 
 ### 27.5 Arbeitsstand / Unterbrechungssicherung
 
@@ -1513,4 +1527,4 @@ Die Zuordnung erfolgt anhand der tatsächlichen Verwendung und Verantwortung, ni
 
 Vor dem Anlegen einer neuen Definitionsdatei oder dem Verschieben von Definitionen ist diese Architekturentscheidung zu beachten. Es dürfen keine zusätzlichen Definitionsbereiche vorgeschlagen oder angelegt werden, ohne die Grundentscheidung zuvor ausdrücklich gemeinsam neu abzustimmen.
 
-Diese Festlegung betrifft die Zielstruktur und die schrittweise Migration von Definitionen. Die bisherige Definitionsquelle und ihre Einbindung über `LoadHW20Definitions()` bleiben zunächst als Übergangslösung bestehen. Sobald einzelne Definitionen bei konkreten Entwicklungsarbeiten nach `libs` oder `HW20_Core` übertragen und dort aktiv bereitgestellt werden, können die entsprechenden bisherigen Definitionen bzw. Include-Anteile schrittweise entfallen. Die bestehende Einbindung wird also nicht pauschal sofort entfernt, sondern erst im Zuge der tatsächlichen Migration angepasst. Jede Änderung erfolgt nach Prüfung des aktuellen Repository-Stands und nach vorheriger Abstimmung.
+Diese Festlegung betrifft die Zielstruktur und die schrittweise Migration von Definitionen. Für die HueBridge werden benötigte Definitionen ab sofort in `libs/HW20_Definitions.php` aufgenommen und von `HW20_HueBridge/module.php` direkt eingebunden. Ein zusätzlicher Definitionsbereich oder eine HueBridge-eigene Definitionsdatei wird nicht angelegt. Die bisherige externe Definitionsquelle wird nicht pauschal eingebunden; benötigte Definitionen werden bei konkretem Bedarf in `libs` übernommen. Jede Änderung erfolgt nach Prüfung des aktuellen Repository-Stands und nach vorheriger Abstimmung.
