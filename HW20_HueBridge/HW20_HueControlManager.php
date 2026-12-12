@@ -56,11 +56,14 @@ class HW20_HueControlManager
         }
 
         $InhibitLimits = true;
-        if (array_key_exists('InhibitLimits', $HueData)) {
+        if (
+            array_key_exists('InhibitLimits', $HueData)
+            && $HueData['InhibitLimits'] !== null
+        ) {
             if (!is_bool($HueData['InhibitLimits'])) {
                 return $this->Failure(
                     'validate_huedata',
-                    'HueData.InhibitLimits muss true oder false sein.'
+                    'HueData.InhibitLimits muss null, true oder false sein.'
                 );
             }
             $InhibitLimits = $HueData['InhibitLimits'];
