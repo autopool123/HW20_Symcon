@@ -1346,7 +1346,7 @@ Es wurde mit dieser Festlegung kein PHP-Code geändert und kein Symbox-Test durc
 
 ## 27. Architekturprüfung – Default-Strukturen und Erhalt zusätzlicher HueData-Felder
 
-**Stand: 11.12.2026 – Prüfung, noch keine Codeänderung**
+**Stand: 12.12.2026 – erste Umsetzung auf `main`; Codeprüfung und Symbox-Tests noch offen**
 
 ### 27.1 Verbindliche Grundentscheidung
 
@@ -1360,10 +1360,9 @@ Daraus folgt:
 - Ein SSE-Zustandsupdate darf keine unabhängigen Stammdaten oder Erweiterungsfelder entfernen.
 - `InhibitLimits` bleibt eine Eigenschaft in der HueData der jeweiligen Zone. Es gehört weder in GroupData noch in einen Member-Datensatz.
 
-### 27.2 Befund im aktuellen Quellcode
+### 27.2 Ursprünglicher Befund vor der Umsetzung
 
-Geprüfte Datei: `HW20_HueBridge/HW20_HueDeviceManager.php`  
-Aktueller Blob-SHA: `fbc5d81fcae2c357c412f721ca199781abcb26dd`
+Die folgenden Punkte dokumentieren den Befund, der zur Umsetzung geführt hat. Sie beschreiben nicht mehr den aktuellen Quellcode.
 
 **CreateDeviceData()**
 - Baut aktuell ein neues Ergebnis ausschließlich aus den Schlüsseln von `HW20_HUE_DEVICE_DATA_DEFAULT` auf.
@@ -1389,9 +1388,9 @@ Aktueller Blob-SHA: `fbc5d81fcae2c357c412f721ca199781abcb26dd`
 - Neue Schlüssel im Incoming-Array bleiben erhalten.
 - Diese Funktion unterstützt bereits das gewünschte Erweiterungsprinzip für verschachtelte Bereiche; die vorgelagerte Top-Level-Ergebnisbildung muss dazu passen.
 
-### 27.3 Architekturvorschlag zur gemeinsamen Regel
+### 27.3 Verbindlich beschlossene Normalisierungsregel
 
-Für beide Create-Funktionen soll künftig dasselbe Grundmuster gelten:
+Für beide Create-Funktionen gilt dasselbe Grundmuster:
 
 1. Mit den übergebenen vollständigen Daten beginnen, statt ein leeres Ergebnis anzulegen.
 2. Alle fehlenden Schlüssel aus der jeweiligen Default-Struktur ergänzen.
@@ -1400,7 +1399,7 @@ Für beide Create-Funktionen soll künftig dasselbe Grundmuster gelten:
 5. Zusätzliche, nicht ausdrücklich verbotene Felder erhalten.
 6. Bei gruppenbezogenen Feldern zwischen `room` und `zone` unterscheiden, insbesondere `InhibitLimits` nur für `resource_type = zone` zulassen bzw. anwenden.
 
-Vor der Umsetzung ist noch zu entscheiden, ob zusätzliche Felder in bestimmten Bereichen (z. B. `state`) generell zulässig sind oder ob einzelne Bereiche ausdrücklich geschlossene Schemas erhalten sollen. Der derzeitige Merge-Mechanismus spricht dafür, zusätzliche Schlüssel grundsätzlich zu erhalten, während bekannte Felder weiter validiert werden.
+Die Entscheidung ist getroffen: Zusätzliche Felder bleiben grundsätzlich erhalten, sofern sie nicht ausdrücklich ausgeschlossen sind. `state` ist ausdrücklich ausgeschlossen, weil laufende Zustände ausschließlich in nativen Symcon-Variablen liegen.
 
 ### 27.4 Umsetzung – erster Migrationsschritt
 
@@ -1425,14 +1424,14 @@ Die erste Migration ist in `main` umgesetzt:
 
 Die Symbox-Tests führt der Nutzer nach dem Git-Pull aus.
 
-### 27.5 Arbeitsstand / Unterbrechungssicherung
+### 27.6 Arbeitsstand / Unterbrechungssicherung
 
-- In dieser Architekturprüfung wurden **keine PHP-Dateien geändert**.
-- `HW20_HueControlManager.php` bleibt im bisherigen Entwurfsstand; die Zonensteuerung ist noch nicht als fertig oder Symbox-getestet anzusehen.
-- `HW20_HueDeviceManager.php` wurde nur gelesen, nicht geändert.
-- `HW20_GroupManager.php` und die Member-Struktur bleiben unverändert.
-- Verbindliche Festlegung: `InhibitLimits` liegt ausschließlich in der HueData der jeweiligen Zone.
-- Nächster Einstieg in einem neuen Chat: diesen Abschnitt 27 lesen und mit Schritt 1 fortfahren. Vor jeder Änderung die aktuellen Dateien und Blob-SHAs erneut aus GitHub holen.
+- Die erste Codeumsetzung ist auf `main` eingecheckt. Sie ist noch nicht durch PHP-Syntaxprüfung oder Symbox-Tests verifiziert.
+- Geänderte PHP-Dateien: `libs/HW20_Definitions.php`, `HW20_HueBridge/module.php`, `HW20_HueBridge/HW20_HueDeviceManager.php` und `HW20_HueBridge/HW20_HueControlManager.php`.
+- `HW20_GroupManager.php`, die allgemeine Member-Struktur und die Legacy-Datei wurden nicht geändert.
+- Die Dokumentation wird weiterhin direkt auf `main` gepflegt. Weitere PHP-Codeänderungen erfolgen ab jetzt auf einem separaten Arbeits-Branch.
+- Nächster Einstieg: aktuellen `main`-Stand prüfen, danach einen Code-Prüfbranch anlegen und die vier geänderten PHP-Dateien vollständig reviewen. Erst nach Review und Abstimmung folgen Syntaxprüfung und Symbox-Tests.
+- Vor jeder Änderung die aktuellen Dateien und Blob-SHAs erneut aus GitHub holen.
 
 
 ## 28. Architekturentscheidung – HueData ohne laufende Zustände
