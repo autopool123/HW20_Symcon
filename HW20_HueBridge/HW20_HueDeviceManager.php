@@ -1097,11 +1097,14 @@ class HW20_HueDeviceManager
         $Result['InhibitLimits'] = $InhibitLimits;
 
         // Referenzdaten vervollständigen und unbekannte Unterfelder erhalten.
-        $Reference = array_key_exists('reference', $Data)
+        $HasReference = array_key_exists('reference', $Data);
+        $Reference = $HasReference
             ? $Data['reference']
             : $Definition['reference'];
 
-        if ($Reference === null) {
+        if (!$HasReference || $Reference === null) {
+            // Noch keine Referenz festgelegt. Die vollständige optionale
+            // Struktur bleibt vorhanden; light_rid darf hier null sein.
             $Result['reference'] = $Definition['reference'];
         } else {
             if (!is_array($Reference)) {
