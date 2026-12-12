@@ -9,6 +9,9 @@
  */
 
 declare(strict_types=1);
+
+// Zentrale HW20- und Hue-Definitionen ausdrücklich laden.
+require_once __DIR__ . '/../libs/HW20_Definitions.php';
 //einbinden weiterer Modulklassen
 require_once __DIR__ . '/HW20_HueDeviceManager.php';
 require_once __DIR__ . '/HW20_HueEventProcessor.php';
