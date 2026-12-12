@@ -1413,7 +1413,7 @@ Die erste Migration ist in `main` umgesetzt:
 - `HW20_HueBridge/module.php` bindet `../libs/HW20_Definitions.php` jetzt ausdrücklich direkt ein. Es wird kein zusätzlicher Definitionsbereich und keine weitere Definitionsdatei angelegt.
 - `CreateDeviceData()` und `CreateGroupData()` beginnen mit den vollständigen übergebenen Daten, ergänzen fehlende Default-Felder und erhalten zusätzliche Top-Level- sowie verschachtelte Felder.
 - `state` wird weiterhin konsequent aus HueData entfernt.
-- `InhibitLimits` und `reference` werden nur für Zonen geführt. `InhibitLimits = null` entspricht weiterhin einer nicht gesetzten Einstellung. Zusätzliche Felder innerhalb von `reference` bleiben erhalten.
+- `InhibitLimits` und `reference` werden nur für Zonen geführt. `InhibitLimits = null` entspricht weiterhin einer nicht gesetzten Einstellung; `HW20_HueControlManager` behandelt diesen Wert wie den bisherigen Standard `true`. Eine noch nicht konfigurierte `reference` wird mit den vollständigen Feldern und `null`-Werten geführt; eine ausdrücklich angegebene Referenz wird validiert. Zusätzliche Felder innerhalb von `reference` bleiben erhalten.
 - `HW20_GroupManager.php`, die Member-Struktur und die Legacy-Datei wurden nicht geändert.
 
 ### 27.5 Noch ausstehende Prüfungen
