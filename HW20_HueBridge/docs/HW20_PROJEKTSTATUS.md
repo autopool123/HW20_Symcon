@@ -77,7 +77,7 @@ Rollenverteilung, nicht den Nachweis bereits vorhandener Methoden.
 
 - `HW20_GroupManager` ist herstellerneutral und liegt deshalb in der gemeinsamen Bibliothek `libs/`, nicht im Verzeichnis eines einzelnen Moduls.
 - `libs/HW20_Definitions.php` enthält zunächst nur die Definitionen, die der GroupManager benötigt. Weitere gemeinsame Definitionen werden bei konkretem Bedarf schrittweise ergänzt.
-- `HW20_Core/module.php` bindet die gemeinsame Klasse über `../libs/HW20_GroupManager.php` ein. `HW20_HueBridge` lädt sie in `LoadHW20Definitions()` nach den aktiven HW20-Definitionen ebenfalls aus `../libs/`.
+- `HW20_Core/module.php` bindet die gemeinsame Klasse über `../libs/HW20_GroupManager.php` ein. `HW20_HueBridge` nutzt ebenfalls die gemeinsame Bibliothek `libs/`; die Definitionen werden nicht in einem eigenen Definitionsbereich der HueBridge geführt. Die konkrete Include-Reihenfolge ist anhand des jeweils aktuellen Modul-Quellcodes zu prüfen.
 - Die alte Datei `HW20_Core/HW20_GroupManager.php` wurde nach der Verlagerung entfernt. Die Legacy-Dateien unter `docs/legacy/` blieben unverändert.
 - Zwei Symbox-Tests waren erfolgreich: der direkte lesende Aufruf aus einem Symcon-Skript und anschließend der Aufruf über `APIRequest` / `RequestAction()` im laufenden `HW20_HueBridge`-Modul. Der zweite Test bestätigte das Laden der Klasse im Modulkontext und das Lesen der Gruppe 58879.
 
@@ -1477,3 +1477,40 @@ Die Umsetzung ist in `main` enthalten:
 - Symbox-Test: SSE-Änderung nur der Helligkeit, nur Ein/Aus, XY/Mirek sowie Gruppenereignisse.
 - Kontrolle, dass vorhandene native Variablen korrekt aktualisiert werden und alte `state`-Felder aus HueData verschwinden.
 - Presence bleibt separat zu bewerten; es wird in diesem Schritt nicht entfernt.
+
+## 29. Verbindliche Architekturentscheidung – Definitionsbereiche zunächst nur libs und HW20_Core
+
+**Beschlossen am 12.12.2026**
+
+### 29.1 Grundsatz
+
+Für die weitere Entwicklung werden zunächst ausschließlich zwei Definitionsbereiche verwendet:
+
+- **`libs`** für gemeinsame, modulübergreifende Definitionen.
+- **`HW20_Core`** für Definitionen, die zur zentralen HW20-Core-Funktionalität gehören.
+
+Es wird vorerst **kein dritter Definitionsbereich** und insbesondere **keine eigene Definitionsdatei für `HW20_HueBridge`** angelegt.
+
+### 29.2 Schrittweise Zuordnung
+
+Definitionen werden nicht pauschal oder vorsorglich vollständig migriert. Sobald wir im Rahmen einer konkreten Entwicklungsaufgabe auf eine Definition stoßen, prüfen wir ihre fachliche Zuständigkeit und übernehmen sie bei Bedarf schrittweise in einen der beiden bestehenden Bereiche:
+
+- modulübergreifend und allgemein verwendbare Definitionen nach `libs`;
+- Definitionen der zentralen HW20-Funktionalität nach `HW20_Core`.
+
+Die Zuordnung erfolgt anhand der tatsächlichen Verwendung und Verantwortung, nicht allein danach, in welchem Modul eine Definition gerade benötigt wird. Die HueBridge verwendet die Definitionen aus diesen bestehenden Bereichen, erhält aber zunächst keinen eigenen Definitionsbereich.
+
+### 29.3 Umgang mit der Legacy-Definitionsdatei
+
+`HW20_HueBridge/docs/legacy/HW20_Visu_Definitions.php` ist ausschließlich historische Vorlage und Dokumentation des ursprünglichen Standes.
+
+- Die Datei wird niemals geändert.
+- Sie wird nicht zur Laufzeit eingebunden oder anderweitig aktiv verwendet.
+- Definitionen dürfen bei konkretem Bedarf aus ihr gelesen und in den passenden aktiven Definitionsbereich unter `libs` oder `HW20_Core` übernommen werden.
+- Eine vollständige oder pauschale Migration der Legacy-Datei ist nicht vorgesehen.
+
+### 29.4 Verbindliche Arbeitsregel
+
+Vor dem Anlegen einer neuen Definitionsdatei oder dem Verschieben von Definitionen ist diese Architekturentscheidung zu beachten. Es dürfen keine zusätzlichen Definitionsbereiche vorgeschlagen oder angelegt werden, ohne die Grundentscheidung zuvor ausdrücklich gemeinsam neu abzustimmen.
+
+Diese Festlegung betrifft die Ablage und schrittweise Migration von Definitionen. Sie ändert nicht automatisch bestehende Laufzeit-Includes oder PHP-Code. Deren Anpassung erfolgt nur bei konkretem Bedarf, nach Prüfung des aktuellen Repository-Stands und nach vorheriger Abstimmung.
