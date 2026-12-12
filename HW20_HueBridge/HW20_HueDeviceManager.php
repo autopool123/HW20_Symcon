@@ -961,14 +961,18 @@ class HW20_HueDeviceManager
         }
 
         $Definition = HW20_HUE_DEVICE_DATA_DEFAULT;
-        $Result = [];
+        $Result = $Data;
 
+        // Unbekannte Top-Level-Felder bleiben erhalten; fehlende Defaults ergänzen.
         foreach ($Definition as $Key => $DefaultValue) {
-            $Result[$Key] = $Data[$Key] ?? $DefaultValue;
+            if (!array_key_exists($Key, $Result)) {
+                $Result[$Key] = $DefaultValue;
+            }
         }
 
+        // Definierte assoziative Datenbereiche rekursiv vervollständigen.
         foreach (['groups', 'presence', 'last_update', 'power_supply'] as $Section) {
-            if (!isset($Definition[$Section])) {
+            if (!array_key_exists($Section, $Definition)) {
                 continue;
             }
 
@@ -976,23 +980,17 @@ class HW20_HueDeviceManager
                 throw new RuntimeException('Ungültige Standardstruktur: ' . $Section);
             }
 
-            $Incoming = $Data[$Section] ?? [];
-
+            $Incoming = array_key_exists($Section, $Data) ? $Data[$Section] : [];
             if (!is_array($Incoming)) {
                 throw new InvalidArgumentException('Ungültige HueData-Sektion: ' . $Section);
             }
 
-            $Result[$Section] = $this->MergeDeviceData(
-                $Definition[$Section],
-                $Incoming
-            );
+            $Result[$Section] = $this->MergeDeviceData($Definition[$Section], $Incoming);
         }
 
-        // Ein eventuell aus älteren Datensätzen oder Default-Definitionen stammender
-        // Zustandsbereich wird nicht in die normalisierte HueData übernommen.
+        // Laufende Zustände sind ausschließlich in nativen Symcon-Variablen.
         unset($Result['state']);
 
-        // Bridge und DeviceID sind für jedes Hue-Gerät Pflicht.
         foreach (['bridge', 'device_id'] as $Field) {
             if (
                 !isset($Result[$Field])
@@ -1007,7 +1005,6 @@ class HW20_HueDeviceManager
 
         // Ein Gerät kann auch ohne Light-Service existieren.
         $LightRID = $Result['light_rid'] ?? null;
-
         if (
             $LightRID !== null
             && (!is_string($LightRID) || trim($LightRID) === '')
@@ -1021,18 +1018,6 @@ class HW20_HueDeviceManager
     }
 
 
-
-    /**
-     * Erstellt die standardisierte Hue-Gruppendatenstruktur.
-     *
-     * Grundlage ist HW20_HUE_GROUP_DATA_DEFAULT aus HW20_Definitions.
-     * Übergebene Daten ergänzen bzw. überschreiben die Standardwerte.
-     *
-     * Verschachtelte Bereiche werden separat zusammengeführt.
-     *
-     * @param array $Data Gruppendaten
-     * @return array Standardisierte Gruppendaten
-     */
     private function CreateGroupData(array $Data): array
     {
         if (
@@ -1045,87 +1030,32 @@ class HW20_HueDeviceManager
         }
 
         $Definition = HW20_HUE_GROUP_DATA_DEFAULT;
-        $Result = [];
+        $Result = $Data;
 
+        // Unbekannte Top-Level-Felder bleiben erhalten; fehlende Defaults ergänzen.
         foreach ($Definition as $Key => $DefaultValue) {
-            $Result[$Key] = $Data[$Key] ?? $DefaultValue;
+            if (!array_key_exists($Key, $Result)) {
+                $Result[$Key] = $DefaultValue;
+            }
         }
 
-        // Verschachtelte Bereiche zusammenführen
-        foreach (['last_update'] as $Section) {
-
-            if (!isset($Definition[$Section])) {
-                continue;
-            }
-
-            if (!is_array($Definition[$Section])) {
-                throw new RuntimeException(
-                    'Ungültige Gruppen-Standardstruktur: ' . $Section
-                );
-            }
-
-            $Incoming = $Data[$Section] ?? [];
-
-            if (!is_array($Incoming)) {
-                throw new InvalidArgumentException(
-                    'Ungültige Gruppen-HueData-Sektion: ' . $Section
-                );
-            }
-
-            $Result[$Section] = $this->MergeDeviceData(
-                $Definition[$Section],
-                $Incoming
+        $IncomingLastUpdate = array_key_exists('last_update', $Data)
+            ? $Data['last_update']
+            : [];
+        if (!is_array($IncomingLastUpdate)) {
+            throw new InvalidArgumentException(
+                'Gruppen-HueData-Sektion last_update muss ein Array sein.'
             );
         }
 
-        // Einen eventuell aus älteren Datensätzen oder Default-Definitionen stammenden
-        // Zustandsbereich entfernen.
+        $Result['last_update'] = $this->MergeDeviceData(
+            $Definition['last_update'],
+            $IncomingLastUpdate
+        );
+
+        // Laufende Zustände werden nicht in HueData gespeichert.
         unset($Result['state']);
 
-        // Optionale Zonen-Einstellung erhalten.
-        // Sie ist Stammdatum und darf bei SSE-Zustandsupdates nicht verloren gehen.
-        if (array_key_exists('InhibitLimits', $Data)) {
-            if (!is_bool($Data['InhibitLimits'])) {
-                throw new InvalidArgumentException(
-                    'Gruppen-HueData: InhibitLimits muss true oder false sein.'
-                );
-            }
-            $Result['InhibitLimits'] = $Data['InhibitLimits'];
-        } elseif (array_key_exists('InhibitLimits', $Result)) {
-            unset($Result['InhibitLimits']);
-        }
-
-        // Referenzleuchte einer Zone als Stammdatum erhalten.
-        // Dieses Feld wird nicht von SSE-Zustandsereignissen geliefert,
-        // darf bei der Normalisierung der HueData aber nicht verloren gehen.
-        if (array_key_exists('reference', $Data)) {
-            if (!is_array($Data['reference'])) {
-                throw new InvalidArgumentException(
-                    'Gruppen-HueData: reference muss ein Array sein.'
-                );
-            }
-
-            $Reference = $Data['reference'];
-            $LightRID = trim((string)($Reference['light_rid'] ?? ''));
-
-            if ($LightRID === '') {
-                throw new InvalidArgumentException(
-                    'Gruppen-HueData: Referenz light_rid fehlt.'
-                );
-            }
-
-            $Result['reference'] = [
-                'light_rid' => $LightRID,
-                'device_object_id' => isset($Reference['device_object_id'])
-                    ? (int)$Reference['device_object_id']
-                    : null,
-                'name' => (string)($Reference['name'] ?? '')
-            ];
-        } elseif (array_key_exists('reference', $Result)) {
-            unset($Result['reference']);
-        }
-
-        // Pflichtfelder der Gruppe prüfen
         foreach (
             ['bridge', 'resource_type', 'resource_id', 'grouped_light_id']
             as $Field
@@ -1136,63 +1066,84 @@ class HW20_HueDeviceManager
                 || trim($Result[$Field]) === ''
             ) {
                 throw new InvalidArgumentException(
-                    'Gruppen-HueData: Pflichtfeld "' .
-                    $Field . '" fehlt oder ist ungültig.'
+                    'Gruppen-HueData: Pflichtfeld "' . $Field . '" fehlt oder ist ungültig.'
                 );
             }
         }
 
-        // Nur unterstützte Hue-Gruppentypen zulassen
-        if (
-            !in_array(
-                strtolower($Result['resource_type']),
-                ['room', 'zone'],
-                true
-            )
-        ) {
+        $Result['resource_type'] = strtolower(trim($Result['resource_type']));
+        if (!in_array($Result['resource_type'], ['room', 'zone'], true)) {
             throw new InvalidArgumentException(
                 'Gruppen-HueData: resource_type muss room oder zone sein.'
             );
         }
 
-        $Result['resource_type'] = strtolower(
-            $Result['resource_type']
-        );
+        // InhibitLimits und reference sind ausschließlich Zonen-Stammdaten.
+        if ($Result['resource_type'] !== 'zone') {
+            unset($Result['InhibitLimits'], $Result['reference']);
+            return $Result;
+        }
+
+        // null bedeutet: keine explizite Einstellung; das bisherige
+        // Standardverhalten (keine automatische Begrenzung) bleibt bestehen.
+        $InhibitLimits = array_key_exists('InhibitLimits', $Data)
+            ? $Data['InhibitLimits']
+            : $Definition['InhibitLimits'];
+        if ($InhibitLimits !== null && !is_bool($InhibitLimits)) {
+            throw new InvalidArgumentException(
+                'Gruppen-HueData: InhibitLimits muss null, true oder false sein.'
+            );
+        }
+        $Result['InhibitLimits'] = $InhibitLimits;
+
+        // Referenzdaten vervollständigen und unbekannte Unterfelder erhalten.
+        $Reference = array_key_exists('reference', $Data)
+            ? $Data['reference']
+            : $Definition['reference'];
+
+        if ($Reference === null) {
+            $Result['reference'] = $Definition['reference'];
+        } else {
+            if (!is_array($Reference)) {
+                throw new InvalidArgumentException(
+                    'Gruppen-HueData: reference muss null oder ein Array sein.'
+                );
+            }
+
+            $Reference = $this->MergeDeviceData($Definition['reference'], $Reference);
+            $LightRID = $Reference['light_rid'] ?? null;
+            if (!is_string($LightRID) || trim($LightRID) === '') {
+                throw new InvalidArgumentException(
+                    'Gruppen-HueData: Referenz light_rid fehlt.'
+                );
+            }
+            $Reference['light_rid'] = trim($LightRID);
+
+            if (
+                $Reference['device_object_id'] !== null
+                && !is_numeric($Reference['device_object_id'])
+            ) {
+                throw new InvalidArgumentException(
+                    'Gruppen-HueData: reference.device_object_id muss null oder numerisch sein.'
+                );
+            }
+            if ($Reference['device_object_id'] !== null) {
+                $Reference['device_object_id'] = (int)$Reference['device_object_id'];
+            }
+
+            if ($Reference['name'] !== null && !is_string($Reference['name'])) {
+                throw new InvalidArgumentException(
+                    'Gruppen-HueData: reference.name muss null oder eine Zeichenkette sein.'
+                );
+            }
+
+            $Result['reference'] = $Reference;
+        }
 
         return $Result;
     }
 
 
-    /**
-     * Führt verschachtelte Gerätedaten rekursiv zusammen.
-     *
-     * Assoziative Arrays werden weiter zusammengeführt.
-     * Listen werden vollständig durch die neuen Werte ersetzt.
-     *
-     * @param array $Default Standardwerte
-     * @param array $Incoming Neue Werte
-     * @return array Zusammengeführte Daten
-     * 
-     * Beispiel:
-     * Vorher:
-     * 'xy' => [
-     *   'x' => 0.35,
-     *   'y' => 0.40
-     * ]
-     * 
-     * Event liefert:
-     * 'xy' => [
-     * 'x' => 0.45
-     *  ]
-     * 
-     * 
-     * Ergebnis
-     * 'xy' => [
-     * 'x' => 0.45,
-     * 'y' => 0.40
-     * ]
-     * 
-     */
     private function MergeDeviceData(array $Default, array $Incoming): array
     {
         $Result = $Default;
