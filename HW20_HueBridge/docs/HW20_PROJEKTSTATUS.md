@@ -1693,4 +1693,88 @@ Die Legacy-Synchronisierung darf nicht unverändert übernommen werden.
 - Die Legacy-Dateien bleiben unangetastet.
 - Die in den Abschnitten 27 und 30 dokumentierten offenen Prüfungen und Connectivity-Arbeiten bleiben bestehen und werden durch diesen Abschnitt nicht stillschweigend als erledigt oder ersetzt.
 
-**Nächster konkreter Schritt:** Das normalisierte Inventory-Datenmodell anhand der aktiven Definitionen und der aktuellen Device-/Group-HueData-Felder abschließend festlegen. Danach wird der erste kleine Implementierungsschritt abgestimmt.
+**Nächster konkreter Schritt:** Die lesende Methode `FetchBridgeInventory()` in `HW20_HueBridge` konkret entwerfen. Vor einer PHP-Änderung werden ihre Eingaben, Rückgabestruktur, Fehlerbehandlung und die Wiederverwendung von `HW20_HueApi` abgestimmt.
+
+
+### 32.9 Abschließend festgelegtes normalisiertes Inventory-Datenmodell (13.12.2026)
+
+Das Datenmodell wurde nach Abgleich mit den aktiven HueData-Definitionen und den bisherigen Inventory-Anforderungen abschließend festgelegt. Es ist eine eigenständige Inventarbeschreibung und weder HueData noch ein Speicher für Live-Zustände.
+
+#### Top-Level-Struktur
+
+```json
+{
+  "version": 1,
+  "updated": "ISO-8601",
+  "definitions": {
+    "bridge_mapping_constant": "HW20_HUE_BRIDGES",
+    "bridges": []
+  },
+  "bridges": {
+    "BRIDGE_KEY": {
+      "name": "Bridge-Name",
+      "ip": "Bridge-IP",
+      "devices": [],
+      "rooms": [],
+      "zones": []
+    }
+  }
+}
+```
+
+- `version`: Schema-/Datenformatversion.
+- `updated`: Zeitpunkt der erfolgreichen Inventory-Aktualisierung im ISO-8601-Format.
+- `definitions.bridge_mapping_constant`: Name der verwendeten Bridge-Mapping-Konstante.
+- `definitions.bridges`: Liste der berücksichtigten Bridge-Keys.
+- `bridges`: Datensätze je Bridge-Key mit Name, IP und den drei Ressourcenbereichen.
+- Es wird genau eine gemeinsame Stringvariable `HueInventory` in der HW20_HueBridge-Instanz verwendet. Sie enthält das gesamte Multi-Bridge-Inventory.
+
+#### Device-Datensatz
+
+Pflichtfelder:
+- `id`: kanonische Hue-Resource-ID des Device.
+- `name`: Gerätename.
+- `services`: Array der Service-Referenzen; ein leeres Array ist zulässig.
+
+Optionale Felder:
+- `id_v1`
+- `archetype`
+- `manufacturer`
+- `product_name`
+- `model_id`
+- `product_archetype`
+- `software_version`
+
+Jeder Service-Eintrag hat die Felder `rid` und `rtype`. `light_rid` wird nicht zusätzlich gespeichert, sondern bei Bedarf aus dem Service mit `rtype = light` abgeleitet. Devices ohne Light-Service sind gültige Inventory-Einträge. Unbekannte, aber strukturell gültige Service-Typen werden erhalten und nicht vorschnell verworfen.
+
+#### Room- und Zone-Datensatz
+
+Pflichtfelder:
+- `id`: kanonische Hue-Resource-ID.
+- `name`: Ressourcenname.
+- `children`: Array der Child-Referenzen; ein leeres Array ist zulässig.
+
+Optional:
+- `id_v1`
+
+Jeder Child-Eintrag enthält `rid` und `rtype`. Unbekannte, aber strukturell gültige Child-Typen werden erhalten. Die spätere Zuordnung verwendet bei Rooms `children[].rtype = device` und bei Zones `children[].rtype = light`.
+
+#### Validierungs- und Aktualisierungsregeln
+
+1. Bei einem vollständigen Lauf müssen alle konfigurierten Bridges erfolgreich abgefragt werden. Bei einem gezielten Lauf gelten diese Regeln für alle ausgewählten Bridges.
+2. Für jede ausgewählte Bridge müssen `devices`, `rooms` und `zones` als Arrays vorliegen; leere Arrays sind gültig.
+3. Pflicht-IDs und Referenzen müssen nichtleere Zeichenketten sein. Doppelte Ressourcen-IDs innerhalb eines Ressourcenbereichs sowie ungültige Service-/Child-Strukturen führen zu einem Validierungsfehler.
+4. Optionale Produkt-/Gerätemetadaten dürfen fehlen oder null sein.
+5. Das vollständige Ergebnis muss erfolgreich als JSON kodierbar sein.
+6. Erst nach erfolgreicher Abfrage und Validierung aller ausgewählten Bridges wird gespeichert. Bei einem Fehler bleibt das bisherige gültige Inventory unverändert.
+7. Bei einer Teilaktualisierung bleiben die nicht ausgewählten Bridge-Datensätze erhalten; nur die ausgewählten Bridge-Datensätze werden ersetzt.
+
+#### Verbindliche Datentrennung
+
+- Inventory: Hue-Bridge-Ressourcen, Geräte-/Produktmetadaten, Services und Raum-/Zonenmitgliedschaften.
+- HueData: technische Beschreibung und Stammdaten der Symcon-Hue-Objekte.
+- Native Symcon-Variablen: aktuelle Live-Zustände und Connectivity.
+- Keine Zustandsfelder und kein `presence`-Block werden in das Inventory übernommen.
+- Die Connectivity-Entscheidung aus Abschnitt 30 bleibt bestehen; die noch vorhandenen Presence-Definitionen im aktiven Bestand werden separat im Rahmen dieser Migration behandelt und nicht als neue Inventory-Anforderung interpretiert.
+
+**Status:** Datenmodell fachlich festgelegt; noch nicht implementiert und noch nicht auf der Symbox getestet.
