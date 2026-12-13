@@ -568,6 +568,7 @@ $this->SendDebug(
                 'read_teach_states',
                 'teach_hue_scene',
                 'set_zone_safe',
+                'test_fetch_inventory',
                 'resources'
             ] as $Candidate
         ) {
@@ -734,6 +735,27 @@ $this->SendDebug(
 
                 $ControlManager = new HW20_HueControlManager($this->HueApi);
                 return $ControlManager->SetZoneSafe($ZoneObjectID, $Settings);
+
+
+            // Lesender Laufzeittest der Inventory-Ressourcen ohne Speicherung.
+            case 'test_fetch_inventory':
+                if (($Request['test_fetch_inventory'] ?? null) !== true) {
+                    return [
+                        'ok' => false,
+                        'bridge' => strtoupper(trim($BridgeKey)),
+                        'errors' => ['test_fetch_inventory muss true sein.']
+                    ];
+                }
+
+                if (trim($BridgeKey) === '') {
+                    return [
+                        'ok' => false,
+                        'bridge' => '',
+                        'errors' => ['bridge muss einen gültigen BridgeKey enthalten.']
+                    ];
+                }
+
+                return $this->FetchBridgeInventory($BridgeKey);
 
 
             // Sammelabfrage: mehrere GET-Ressourcen in einem Modulaufruf.
