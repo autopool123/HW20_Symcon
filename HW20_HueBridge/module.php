@@ -381,6 +381,95 @@ $this->SendDebug(
 
 
     /**
+     * Liest die drei Hue-Ressourcenbereiche einer Bridge für den
+     * späteren Inventory-Aufbau aus.
+     *
+     * Diese Methode speichert keine Daten und verändert weder HueData
+     * noch native Symcon-Variablen.
+     *
+     * @param string $BridgeKey
+     * @return array
+     */
+    private function FetchBridgeInventory(string $BridgeKey): array
+    {
+        $BridgeKey = strtoupper(trim($BridgeKey));
+
+        if ($BridgeKey === '') {
+            return [
+                'ok' => false,
+                'bridge' => '',
+                'devices' => [],
+                'rooms' => [],
+                'zones' => [],
+                'errors' => ['BridgeKey darf nicht leer sein.']
+            ];
+        }
+
+        if (!$this->EnsureHueApi()) {
+            return [
+                'ok' => false,
+                'bridge' => $BridgeKey,
+                'devices' => [],
+                'rooms' => [],
+                'zones' => [],
+                'errors' => ['HueApi konnte nicht initialisiert werden.']
+            ];
+        }
+
+        $Result = $this->HueRequestMultiple(
+            $BridgeKey,
+            ['device', 'room', 'zone']
+        );
+
+        if (empty($Result['ok'])) {
+            return [
+                'ok' => false,
+                'bridge' => $BridgeKey,
+                'devices' => [],
+                'rooms' => [],
+                'zones' => [],
+                'errors' => is_array($Result['errors'] ?? null)
+                    ? $Result['errors']
+                    : ['Hue-Ressourcen konnten nicht vollständig abgerufen werden.']
+            ];
+        }
+
+        $Resources = $Result['resources'] ?? [];
+
+        foreach (['device', 'room', 'zone'] as $ResourceType) {
+            if (
+                !isset($Resources[$ResourceType])
+                || !is_array($Resources[$ResourceType])
+                || empty($Resources[$ResourceType]['ok'])
+                || !isset($Resources[$ResourceType]['data'])
+                || !is_array($Resources[$ResourceType]['data'])
+            ) {
+                return [
+                    'ok' => false,
+                    'bridge' => $BridgeKey,
+                    'devices' => [],
+                    'rooms' => [],
+                    'zones' => [],
+                    'errors' => [
+                        'Ungültige oder fehlende Antwort für Ressource: '
+                        . $ResourceType
+                    ]
+                ];
+            }
+        }
+
+        return [
+            'ok' => true,
+            'bridge' => $BridgeKey,
+            'devices' => $Resources['device']['data'],
+            'rooms' => $Resources['room']['data'],
+            'zones' => $Resources['zone']['data'],
+            'errors' => []
+        ];
+    }
+
+
+    /**
      * Prüft die zentrale Hue-Konfiguration aller eingetragenen Bridges.
      */
     private function TestHueEnvironment(): void
