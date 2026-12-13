@@ -1778,3 +1778,110 @@ Jeder Child-Eintrag enthält `rid` und `rtype`. Unbekannte, aber strukturell gü
 - Die Connectivity-Entscheidung aus Abschnitt 30 bleibt bestehen; die noch vorhandenen Presence-Definitionen im aktiven Bestand werden separat im Rahmen dieser Migration behandelt und nicht als neue Inventory-Anforderung interpretiert.
 
 **Status:** Datenmodell fachlich festgelegt; noch nicht implementiert und noch nicht auf der Symbox getestet.
+
+
+---
+
+## 33. Arbeitssitzung – 13.12.2026: Testdaten-Repository und Inventory-Laufzeittest
+
+### 33.1 Verbindliche Repository-Trennung
+
+Für die weitere HW20-Entwicklung werden zwei getrennte private GitHub-Repositories verwendet:
+
+- **Produktiver Quellcode:** `autopool123/HW20_Symcon`
+  - Enthält Module, gemeinsame Bibliotheken und Projektdokumentation.
+  - Dieses Repository wird über die Symcon-Modulverwaltung auf die Symbox übertragen.
+  - Keine Entwicklungs-Fixtures oder großen API-Testdaten darin ablegen.
+- **Entwicklungs-Testdaten:** `autopool123/HW20_Symcon_Testdata`
+  - Enthält große JSON-Beispiele, API-Rohantworten, Inventory-Fixtures, HueData-Beispiele und SSE-Testdaten.
+  - Wird nicht als Symcon-Modul installiert und nicht auf die Symbox übertragen.
+  - Das Repository ist privat.
+
+Der ChatGPT Codex Connector wurde vom Nutzer für das neue private Repository freigegeben. Der Zugriff wurde anschließend über die GitHub-Anbindung erfolgreich bestätigt; Lesen und Schreiben sind möglich.
+
+### 33.2 Testdatenstruktur
+
+Im Repository `HW20_Symcon_Testdata` wurde folgende Struktur eingerichtet:
+
+- `README.md`: Zweck, Trennung und Regeln für Testdaten.
+- `api/`: Hue-API-Rohantworten sowie APIRequest-/APIResponse-Beispiele.
+- `inventory/`: normalisierte Inventory-Beispiele.
+- `huedata/`: HueData-Beispiele für Geräte und Gruppen.
+- `sse/`: SSE-Ereignisse und partielle Updates.
+
+Die Kategorien sind mit eigenen kurzen README-Dateien angelegt. Weitere Fixtures werden nur bei Bedarf ergänzt.
+
+### 33.3 Übertragene APIResponse-Fixture
+
+Die vom Nutzer erzeugte Datei `ApiResponse.json` wurde aus dem Feature-Branch des Quellcode-Repositories in das Testdaten-Repository übertragen:
+
+`HW20_Symcon_Testdata/api/ApiResponse.json`
+
+Die Datei wurde nach dem Transfer erneut aus dem privaten Testdaten-Repository gelesen und als gültiges JSON ausgewertet.
+
+Ergebnis der gespeicherten API-Antwort:
+
+- `ok = true`
+- Bridge-Key: `PENTHAUS`
+- 41 Devices
+- 8 Rooms
+- 20 Zones
+- keine API-Fehler
+- keine doppelten Ressourcen-IDs innerhalb der drei Ressourcenbereiche
+- ein Device ohne Light-Service; dies ist ein gültiger und ausdrücklich zu berücksichtigender Fall
+- 39 Room-Child-Referenzen und 76 Zone-Child-Referenzen
+
+Die Datei enthält die rohe Hue-API-v2-Struktur mit `product_data`, `metadata`, `services` und `children`. Sie ist noch kein normalisiertes Inventory.
+
+### 33.4 Aufräumarbeiten im Quellcode-Repository
+
+Nach erfolgreicher Übertragung wurden die Testdaten-Dateien aus `HW20_Symcon` entfernt:
+
+- `HW20_HueBridge/tests/fixtures/README.md` vom Feature-Branch
+- `tests/fixtures/README.md` vom Feature-Branch
+- `tests/fixtures/api/ApiResponse.json` vom Feature-Branch
+- `tests/fixtures/README.md` von `main`
+
+Damit enthält `main` keine der für diesen Testdatenbereich angelegten Fixture-Dateien mehr. Der Feature-Branch wurde ebenfalls von diesen Dateien bereinigt. Es wurden bei dieser Aufräumarbeit keine PHP-Dateien verändert.
+
+### 33.5 Inventory-Test auf dem Feature-Branch
+
+Der Feature-Branch `feature/hue-inventory-variable` enthält inzwischen:
+
+- die lesende Methode `FetchBridgeInventory()` für die Ressourcen Device, Room und Zone,
+- den temporären Dispatcher-Auftrag `test_fetch_inventory`,
+- die Erhöhung von `library.json` auf Build 2, damit der geänderte Modulstand über den Symcon-Modulmanager als neuer Stand erkannt werden kann.
+
+Der Nutzer hat den Feature-Branch lokal aktualisiert und den PHP-Syntaxcheck für `HW20_HueBridge/module.php` ohne gemeldeten Fehler durchgeführt. Der lesende Laufzeittest lieferte die oben beschriebene APIResponse.
+
+Der Test ist ausschließlich lesend: Er fragt die Hue-Ressourcen ab und gibt sie über `APIResponse` zurück. Er speichert noch kein normalisiertes Inventory in `HueInventory`, verändert keine HueData und synchronisiert keine Symcon-Geräteobjekte.
+
+### 33.6 Neue verbindliche Arbeitsweise für größere Datenmengen
+
+- Große JSON-Dateien und Testausgaben werden künftig im privaten Repository `HW20_Symcon_Testdata` abgelegt, nicht im Chat und nicht im produktiven Quellcode-Repository.
+- Im Chat wird nur noch der exakte Repository-Pfad und die gewünschte Prüfung genannt.
+- Bei jeder Analyse wird die konkrete Datei direkt aus dem Testdaten-Repository gelesen; Dateinamen oder frühere Zusammenfassungen ersetzen nicht die aktuelle Datei.
+- Vor der Ablage werden Zugangsdaten, Tokens, Passwörter und private Schlüssel entfernt. Reale IP-Adressen und persönliche Gerätenamen werden soweit möglich anonymisiert.
+- Testdaten werden nicht in den Modulordner eingecheckt und gelangen dadurch nicht über den Symcon-Modulupdateweg auf die Symbox.
+- Der aktuelle Testdatenstand wird nicht automatisch in `HW20_Symcon` gespiegelt.
+
+### 33.7 Verbindliche Arbeitsregeln für neue Chats
+
+1. Zu Beginn eines neuen HW20-Chats zuerst den aktuellen GitHub-Stand prüfen, insbesondere Branch, HEAD, Projektstatus und betroffene Quellcodedateien.
+2. Für produktiven Code ausschließlich `autopool123/HW20_Symcon` verwenden.
+3. Für größere Testdaten ausschließlich `autopool123/HW20_Symcon_Testdata` verwenden.
+4. Vor jeder PHP-Änderung den konkreten Änderungsvorschlag erläutern und die Zustimmung des Nutzers abwarten.
+5. Keine Änderungen auf `main`, solange sie nicht ausdrücklich vereinbart sind. Laufende Entwicklung bleibt auf dem dafür vorgesehenen Feature-Branch.
+6. Legacy-Dateien bleiben historische Referenz und werden nicht verändert.
+7. Änderungen und Tests erst dann als abgeschlossen dokumentieren, wenn sie im aktuellen Quellcode bzw. durch den jeweiligen Test bestätigt sind.
+8. Schrittweise vorgehen und jeweils nur den nächsten abgestimmten Arbeitsschritt bearbeiten.
+
+### 33.8 Nächster konkreter Einstieg
+
+Der erfolgreiche lesende Abruf liegt als Fixture im separaten Testdaten-Repository vor. Als nächstes ist die rohe Hue-API-Antwort systematisch gegen das in Abschnitt 32.9 festgelegte normalisierte Inventory-Datenmodell zu prüfen.
+
+Dabei sind insbesondere die Abbildung von `product_data` und `metadata`, die Erhaltung aller Service-Referenzen, Rooms-/Zones-Children und der gültige Fall eines Devices ohne Light-Service zu untersuchen.
+
+Danach wird der erste Schritt zur Normalisierung und Speicherung abgestimmt. Es erfolgt keine weitere PHP-Änderung ohne vorherige Zustimmung des Nutzers.
+
+**Status:** Repository-Trennung eingerichtet und geprüft; APIResponse-Fixture übertragen und ausgewertet; lesender Inventory-Abruf erfolgreich. Normalisierung, persistente Speicherung und DeviceManager-Synchronisierung sind noch nicht implementiert.
