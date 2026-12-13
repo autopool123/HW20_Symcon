@@ -1560,10 +1560,24 @@ Die bisherige boolesche Variable `Hue_Present` entfällt. `Connectivity Issue` b
 
 ### 30.4 Umsetzungs- und Testreihenfolge
 
-1. Vorhandenen Symbox-Stand zunächst sichern; noch keine Aktualisierung allein mit dem Ziel, diese Architekturänderung vorwegzunehmen.
-2. Die aktuelle Implementierung und alle betroffenen Aufrufstellen im GitHub-Stand prüfen.
-3. Die abgestimmte Änderung auf dem vorgesehenen Feature-Branch umsetzen – erst nach separater Freigabe der konkreten Codeänderung.
-4. PHP-Syntaxprüfung durchführen.
-5. Erst danach die Symbox mit dem geprüften Feature-Stand aktualisieren und die Connectivity-Ereignisse sowie die nativen Variablen gezielt testen.
+1. Der Nutzer hat den aktuellen GitHub-Stand mit den Änderungen aus Abschnitt 27 auf die Symbox übertragen. Das Modul scheint nach seiner Rückmeldung zu laufen. Dies ist zunächst eine Betriebsbeobachtung, noch kein Nachweis der einzelnen Normalisierungs- und SSE-Erhaltungsfälle.
+2. Die gezielten Symbox-Prüfungen aus Abschnitt 27.5 bleiben daher offen.
+3. Die aktuelle Implementierung und alle betroffenen Aufrufstellen im GitHub-Stand prüfen.
+4. Die abgestimmte Connectivity-Änderung auf dem vorgesehenen Feature-Branch umsetzen – erst nach separater Freigabe der konkreten Codeänderung.
+5. PHP-Syntaxprüfung durchführen.
+6. Erst danach die Symbox mit dem geprüften Feature-Stand aktualisieren und die Connectivity-Ereignisse sowie die nativen Variablen gezielt testen.
 
 **Status:** Architekturentscheidung verbindlich festgelegt. Die Codeänderung, Syntaxprüfung und Symbox-Laufzeittests sind noch offen. Abschnitt 30 präzisiert die frühere Aussage in Abschnitt 28.3/28.5, nach der Presence zunächst unverändert bleiben sollte.
+
+
+## 31. Symbox-Aktualisierung – Stand nach Abschnitt 27
+
+**Rückmeldung des Nutzers am 13.12.2026**
+
+- Der aktuelle GitHub-Stand wurde auf die Symbox übertragen.
+- Nach erster Einschätzung des Nutzers scheint das Modul zu laufen.
+- Es liegt damit eine positive erste Betriebsbeobachtung vor.
+- Die gezielten Tests aus Abschnitt 27.5 – insbesondere Erhalt zusätzlicher HueData-Felder bei partiellen SSE-Updates sowie Prüfung von `InhibitLimits` und `reference` – sind dadurch noch nicht ersetzt und bleiben offen.
+- Die Connectivity-Architektur aus Abschnitt 30 ist weiterhin nur beschlossen und dokumentiert; sie wurde noch nicht programmiert.
+
+**Nächster Schritt:** Die Normalisierungs- und SSE-Fälle aus Abschnitt 27.5 gezielt auf der Symbox prüfen. Danach folgt die abgestimmte Connectivity-Umsetzung auf dem Feature-Branch.
