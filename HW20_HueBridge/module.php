@@ -52,6 +52,13 @@ class HW20_HueBridge extends IPSModule
             '~TextBox',
             91
         );
+
+        $this->RegisterVariableString(
+            'HueInventory',
+            'Hue Inventory',
+            '~TextBox',
+            92
+        );
     }
 
     public function Destroy()
