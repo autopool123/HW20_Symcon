@@ -1960,3 +1960,58 @@ Der Nutzer hat den Feature-Branch auf die Symbox übernommen und den PHP-Syntaxc
 ### 34.4 Verbindlicher Wiedereinstieg
 
 Beim nächsten HW20-Termin zuerst den aktuellen GitHub-Stand auf `feature/hue-inventory-variable` prüfen und diese offenen Aufgaben in der oben genannten Reihenfolge bearbeiten. Keine PHP- oder Symcon-Objektänderungen ohne vorherige Abstimmung.
+
+
+### 34.5 Nachtrag – vollständige Bestandsprüfung bei Teilaktualisierung
+
+Nach dem ersten Inventory-Lauf wurde `UpdateHueInventory()` um eine vollständige Prüfung des bereits gespeicherten Inventory ergänzt.
+
+Die neue private Methode `ValidateHueInventory()` prüft insbesondere:
+- JSON-Objekt und unterstützte Version 1,
+- ISO-8601-Zeitstempel in `updated`,
+- Definition des Bridge-Mapping-Constants,
+- eindeutige Bridge-Key-Liste und Übereinstimmung mit den gespeicherten Bridge-Datensätzen,
+- Pflichtfelder der Bridge-Datensätze,
+- Devices, Rooms und Zones einschließlich eindeutiger Ressourcen-IDs,
+- Service- und Child-Referenzen mit nichtleeren `rid`- und `rtype`-Werten.
+
+Bei einer gezielten Teilaktualisierung wird das vollständige vorhandene Inventory geprüft, bevor nicht ausgewählte Bridge-Datensätze übernommen werden. Ein leeres Inventory bleibt für einen initialen gezielten Aufbau zulässig. Ein vollständiger Neuaufbau benötigt den bisherigen Inhalt nicht und kann ein beschädigtes Inventory ersetzen.
+
+Fehlerantworten der Aktualisierung enthalten einheitlich `ok = false` und `saved = false`. Der Erfolg wird nur gemeldet, wenn `SetValueString()` erfolgreich zurückkehrt.
+
+**Laufzeittest nach dieser Änderung – erfolgreicher gezielter PENTHAUS-Lauf**
+- Vorhandenes vollständiges Inventory mit SPA und PENTHAUS wurde als Ausgangspunkt verwendet.
+- PENTHAUS wurde gezielt aktualisiert.
+- Die Ausgabe enthält weiterhin beide Bridges: SPA mit 21 Devices, 6 Rooms und 15 Zones; PENTHAUS mit 41 Devices, 8 Rooms und 20 Zones.
+- Die gespeicherte Ausgabe wurde aus `HW20_Symcon_Testdata/api/ApiResponse.json` gelesen und strukturell geprüft. Es wurden keine doppelten Ressourcen-IDs, fehlenden Pflichtfelder oder ungültigen Referenzen festgestellt.
+- Damit ist bestätigt, dass die Bestandsprüfung ein gültiges vorhandenes Inventory akzeptiert und die nicht ausgewählte SPA-Bridge erhält.
+
+**Negativtest – fehlerhafter nicht ausgewählter Bridge-Datensatz**
+- Im vorhandenen Inventory wurde testweise der Pflichtwert `bridges.SPA.name` auf einen leeren String gesetzt.
+- Anschließend wurde ein gezieltes PENTHAUS-Update ausgeführt.
+- Ergebnis:
+  ```json
+  {
+    "ok": false,
+    "saved": false,
+    "errors": [
+      "Vorhandenes HueInventory ist ungültig. Es wurde nichts überschrieben.",
+      "Bridge SPA: ungültiges Feld name."
+    ]
+  }
+  ```
+- Der Nutzer bestätigte, dass die `HueInventory`-Variable nicht verändert wurde.
+- Danach wurde der ursprüngliche SPA-Name `Hue-SPA-002-66` wiederhergestellt.
+
+**Bewertung:** Die vollständige Bestandsprüfung bei Teilaktualisierungen ist auf der Symbox sowohl im Positiv- als auch im Negativfall erfolgreich geprüft. Der Schutz vor dem Überschreiben eines fehlerhaften, nicht ausgewählten Bridge-Datensatzes funktioniert wie vorgesehen.
+
+### 34.6 Merge- und Restprüfungsstatus
+
+PR #1 (`feature/hue-inventory-variable` → `main`) ist zum Zeitpunkt dieses Nachtrags offen und von GitHub als mergefähig gemeldet. Die Änderungen betreffen weiterhin die drei vorgesehenen Dateien: `module.php`, `library.json` und diese Projektdokumentation.
+
+Noch offen:
+1. Fehlerfall beim vollständigen Update mit einer nicht erreichbaren konfigurierten Bridge; erwartet wird `ok = false`, `saved = false` und eine unveränderte Inventory-Variable.
+2. Altes HueInventory-Script und seine Auslöser identifizieren, außer Betrieb nehmen und erst nach Abhängigkeitsprüfung löschen.
+3. Konzept und Umfang der späteren DeviceManager-Synchronisierung abstimmen.
+
+Der Merge nach `main` ist noch nicht erfolgt und benötigt die ausdrückliche Freigabe des Nutzers. Bis dahin bleibt die Entwicklung auf dem Feature-Branch.
