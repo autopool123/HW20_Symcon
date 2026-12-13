@@ -1,15 +1,19 @@
 # HW20_HueBridge – Gesamtdokumentation
 
-**Version:** 3.3  
-**Stand:** 11.12.2026 – ergänzt um Teach-Szenenaufbau, OtherObjects und Playback-Vorbereitung
+**Version:** 3.4  
+**Stand:** 13.12.2026 – aktueller Implementierungsstand und Architekturabgleich
 
-Diese Datei ist die gemeinsame Markdown-Masterdokumentation für das GitHub-Repository.
+Diese Datei ist die gemeinsame technische Masterdokumentation für das GitHub-Repository.
 Sie führt das technische Handbuch und die Moduldokumentation zusammen.
 Aus dieser Markdown-Datei kann bei Bedarf eine Word-Fassung für das HW20-Visu-Handbuch erzeugt werden.
 
+**Dokumentationsstruktur:** Diese Gesamtdokumentation beschreibt die technische Architektur und den tatsächlich vorhandenen Funktionsumfang. Der separate `HW20_PROJEKTSTATUS.md` dokumentiert Entscheidungen, Entwicklungsfortschritt, Tests und offene Arbeitsschritte. Die früheren Architektur- und Ergänzungsdokumente werden nicht parallel gepflegt.
+
+**Wichtige Einordnung:** Teile der nachfolgenden Abschnitte 18.1 bis 18.22 stammen aus der früheren skriptbasierten HueAPI-/DeviceManager-Architektur. Sie bleiben als technische und historische Funktionsreferenz erhalten, beschreiben aber nicht durchgehend den aktuellen Klassenquellcode. Für den aktuellen Implementierungsstand ist Abschnitt 18.25 maßgeblich. Beschlossene, aber noch nicht programmierte Architekturziele sind dort ausdrücklich als geplant gekennzeichnet.
+
 ---
 
-# Teil I – Technisches Handbuch HW20_HueAPI
+# Teil I – Technisches Handbuch HW20 Hue-Integration
 
 Arbeitsstand 3.0 \| Stand: 26.11.2026 \| System: IP-Symcon 9.0
 
@@ -1074,81 +1078,17 @@ Dokumentationshinweis: Arbeitsstand 3.0 ist die konsolidierte Gesamtfassung zum 
 
 Dieser Abschnitt ist der zentrale Synchronisationspunkt für die weitere HW20-Entwicklung. Er unterscheidet zwischen implementiertem Funktionsumfang, nachgewiesenen Tests und noch offenen Arbeiten. Ein Status „implementiert" bedeutet nicht automatisch, dass alle Geräte, Bridges und Fehlerfälle vollständig regressionsgetestet sind.
 
-## 18.23.1 Komponenten und Verantwortlichkeiten
+## 18.23 Dokumentationsabgrenzung und maßgebliche Statusquelle
 
--   HW20_Definitions: zentrale Konstanten, Objekt- und Variablen-Definitionen sowie Bridge-Konfiguration; HW20_Secrets wird über den absoluten Scriptpfad unter IPS_GetKernelDir() geladen.
+Die frühere Fassung dieses Abschnitts enthielt einen kombinierten Projektstatus mit Komponentenübersicht, Testmatrix und nächster Arbeitsschrittfolge. Diese Angaben wurden durch die fortlaufende Entwicklung überholt und werden nicht parallel zum zentralen Projektstatus gepflegt.
 
--   HW20_HueAPI: zentrale Kommunikation mit SPA und PENTHAUS, Hue-API-Requests, Lesen/Schreiben von Ressourcen, Payload-Aufbau, Capability-Ermittlung und Safe-Prüfungen.
+Es gilt folgende Trennung:
 
--   HW20_HueDeviceManager: Zuordnung der Hue-Ressourcen zu Symcon-Objekten, Anlage und Synchronisation von Geräteobjekten, HueData und nativen Variablen sowie Update-Funktionen.
+- Diese Gesamtdokumentation beschreibt die technische Architektur, die aktuellen Klassen und Schnittstellen sowie den nachgewiesenen Funktionsumfang.
+- `HW20_PROJEKTSTATUS.md` ist die maßgebliche Quelle für Beschlüsse, Entwicklungsstand, Testergebnisse, offene Prüfungen und die nächsten Arbeitsschritte.
+- Die ältere skriptbasierte Funktionsbeschreibung in den Abschnitten 18.1 bis 18.22 ist als historische Referenz zu lesen, soweit Abschnitt 18.25 keinen aktuellen Stand ausdrücklich beschreibt.
 
--   Anwendung/Visu/KNX: fordert Aktionen an; soll keine eigene Hue-HTTP- oder Authentifizierungslogik enthalten.
-
--   Szenenapplikation: künftig eigenständige Anwendung oberhalb der HW20-Gruppen und Geräteabstraktion; derzeit noch nicht wieder in Betrieb genommen.
-
-## 18.23.2 Aktueller Umsetzungs- und Teststatus
-
-  -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-  **Bereich**                          **Implementierung**   **Nachgewiesener Stand**                                                                                                                       **Nächster Schritt**
-  ------------------------------------ --------------------- ---------------------------------------------------------------------------------------------------------------------------------------------- -------------------------------------------------------------------------------------------
-  Definitions / Secrets                Vorhanden             Fehler reproduziert, absoluter Kernel-Pfad eingebaut; danach keine weiteren Fehlermeldungen gemeldet                                           Bei künftigen Änderungen Include-Pfad unverändert lassen und mit Ereignisaufruf mitprüfen
-
-  HueAPI -- Bridge-Kommunikation       Vorhanden             Mehrbridge-Struktur für SPA und PENTHAUS; gezielte Tests dokumentiert, aber kein vollständiger Regressionstest aller Fehlerfälle               Systematische Lese-/Schreibtests beider Bridges
-
-  HueAPI -- Lampen lesen/schreiben     Vorhanden             Funktionen und Payload-Aufbau dokumentiert; Einzelgeräte-Power praktisch funktionsfähig gemeldet                                               On/Off, Helligkeit, XY und Mirek je nach Fähigkeiten systematisch testen
-
-  HueAPI -- Rooms/Zones                Vorhanden             Room-/Zone-Read, State, Write und Safe-Funktionen vorhanden; Room-/Zone Create/Update am 23.11. getestet                                       Room-Power und weitere Gruppenfähigkeiten separat testen
-
-  Capability-Cache / Safe-Prüfung      Vorhanden             Logik implementiert; Zone mit vier direkten Light-Children erfolgreich geprüft                                                                 Fehlerfälle und unterschiedliche Lampenfähigkeiten testen
-
-  Inventory / Ressourcenauflösung      Vorhanden             SPA und PENTHAUS Inventory- und Service-Auflösung zuvor erfolgreich geprüft                                                                    Bei Bedarf Regressionstest nach weiteren Änderungen
-
-  DeviceManager -- Einzelgeräte        Vorhanden             Anlage aus Inventory, HueData, Variablen und Update-Funktionen dokumentiert; konkrete Geräteanlage getestet                                    Update-/Sync-Testfälle und optionale Variablen weiter abdecken
-
-  DeviceManager -- Room/Zone-Objekte   Vorhanden             Create und Update für Room Küche und Zone Z-WziDeckeQLights auf PENTHAUS bestanden                                                             Weitere Ressourcen und Bridges prüfen
-
-  Power -- Einzelgerät                 Vorhanden             HW20_HueSetDevicePower() nutzt Safe-Funktion und anschließendes Device-Update; praktischer Test als funktionsfähig bestätigt                   Weitere Ein-/Ausschaltfälle und Rücklesung protokollieren
-
-  Power -- Zone                        Vorhanden             HW20_HueSetZonePower() erfolgreich; Zone PENTHAUS, vier Lights, HTTP 200; Symcon-Status aktualisiert                                           Room-Power analog testen
-
-  TeachManager -- Gruppen/Teilnehmer   Teilimplementiert     `HW20_TeachManager::TeachGroups()` angelegt; Gruppen werden über GroupManager gelesen und Teilnehmer dedupliziert. Modul-Header-Include im Quellcode bestätigt; Laufzeittest offen   Syntaxcheck und lesender Symbox-Test
-
-  Teach -- Hue-Zustände/Szenen         Offen                 Im neuen TeachManager noch keine Hue-Zustandsabfrage und keine Aktualisierung des Szenen-JSON nachgewiesen                                   Schnittstellen festlegen und Hue-Abfrage integrieren
-
-  Teach -- Music / Not Teachables     Offen                 Für den aktuellen neuen TeachManager-Baustein nicht umgesetzt bzw. nicht geprüft                                                          Nach Klärung des Teach-Ablaufs separat spezifizieren
-
-  HW20-Groups                          Implementiert         Allgemeine Gruppenverwaltung liegt in `libs/HW20_GroupManager.php`; lesende Tests der Gruppen und im HueBridge-Modulkontext sind dokumentiert   Bestehende Gruppenfunktionen wiederverwenden
-
-  Szenenapplikation                    Zurückgestellt        Soll auf HW20-Groups aufbauen; derzeit nicht als abgeschlossene Integration dokumentiert                                                       Erst nach Group-Modell wieder aufnehmen
-
-  KNX-/Visu-Anbindung                  Noch offen            Power-Funktionen sind als Basis vorhanden; endgültige Einbindung ist noch nicht abgeschlossen                                                  Nach Abschluss der direkten Steuerungsbasis angehen
-  -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-
-## 18.23.3 Verbindliche Reihenfolge der nächsten Arbeiten
-
-1.  Lokalen Syntaxcheck und lesenden Symbox-Laufzeittest von
-    `HW20_TeachManager::TeachGroups()` durchführen; Implementierung und
-    Laufzeitnachweis getrennt dokumentieren.
-
-2.  Legacy-Dateien mit den aktuellen Klassen vergleichen und eine
-    Funktions-Migrationsmatrix erstellen.
-
-3.  Schnittstellen zwischen TeachManager, GroupManager, HueDeviceManager,
-    HueBridge und HueApi anhand des aktuellen Codes festlegen.
-
-4.  Danach die Hue-Zustandsabfrage der relevanten Gruppenmitglieder ergänzen.
-
-5.  Szenendatenmodell, Validierung und Backup-/Wiederherstellungsstrategie
-    festlegen; erst anschließend die Szenen-JSON-Aktualisierung implementieren.
-
-6.  Music, Not Teachables sowie die weitere Szenen-/Visu-Anbindung getrennt
-    spezifizieren und testen.
-
-## 18.23.4 Dokumentations- und Synchronisationsregel
-
-Nach jedem abgeschlossenen Entwicklungsschritt wird dieser Abschnitt aktualisiert. Jede Änderung erhält eine kurze Beschreibung, den tatsächlichen Testumfang mit Ergebnis und den nächsten konkreten Arbeitsschritt. Implementierung und erfolgreiche Laufzeitprüfung werden getrennt ausgewiesen. Nicht getestete Funktionen werden nicht als getestet bezeichnet.
-
-Die Dokumentation ist damit technisches Handbuch und gemeinsamer Projektstatus. Vor Beginn einer neuen Baustelle wird zuerst dieser Überblick herangezogen. Funktionierende Komponenten werden bei einer Dokumentationspflege nicht ohne konkreten technischen Grund verändert.
+Projektstatus und technische Dokumentation werden nach jedem relevanten Entwicklungsschritt gemeinsam abgeglichen. Der Projektstatus ersetzt dabei keine technische API- oder Klassenbeschreibung.
 
 # 18.24 Auslagerung der Hue-HTTP-Kommunikation in HW20_HueApi
 
@@ -1179,7 +1119,7 @@ ResolveBridgeConfig() lädt bei Bedarf HW20_Definitions, normalisiert den Bridge
 
   HueRequest()            Führt einen Hue-API-V2-HTTP-Aufruf aus; unterstützt GET, PUT, POST und DELETE; verarbeitet HTTP- und Hue-API-Antworten.   In HW20_HueApi implementiert und über den Modul-Wrapper erreichbar; GET / light erfolgreich getestet.
 
-  HueRequestMultiple()    Führt mehrere GET-Ressourcenabfragen derselben Bridge nacheinander aus und sammelt die Ergebnisse.                        In HW20_HueApi implementiert; Modul-Wrapper delegiert an die Klasse. Separater Laufzeittest steht noch aus.
+  HueRequestMultiple()    Führt mehrere GET-Ressourcenabfragen derselben Bridge nacheinander aus und sammelt die Ergebnisse.                        In HW20_HueApi implementiert; Sammelabfrage für device, room und zone wurde erfolgreich gegen die Bridge ausgeführt.
   ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 Der bisherige HTTP-Transport wurde aus module.php in HW20_HueApi verschoben. Die Methoden HueRequest() und HueRequestMultiple() in HW20_HueBridge dienen weiterhin als Modul-Schnittstelle. Aufrufende Skripte und RequestAction() müssen daher nicht auf die neue Klassenstruktur umgestellt werden.
@@ -1255,7 +1195,7 @@ Die vollständige Antwort enthielt Hue-Lichtressourcen. In dem übermittelten Au
 
   Rückgabe an APIResponse                     Bestanden                               Das strukturierte JSON-Ergebnis wurde in der Instanzvariable ausgegeben.
 
-  HueRequestMultiple()                        Noch nicht separat getestet             Die Implementierung und Delegation sind vorhanden; ein eigener Laufzeittest ist noch offen.
+  HueRequestMultiple()                        Erfolgreich getestet                     Sammelabfrage device, room und zone; für alle drei Ressourcen wurde HTTP 200 bestätigt.
 
   PUT / POST / DELETE                         Noch nicht in diesem Schritt getestet   Der erfolgreiche Test war bewusst ein reiner Lesezugriff.
 
@@ -1264,17 +1204,176 @@ Die vollständige Antwort enthielt Hue-Lichtressourcen. In dem übermittelten Au
 
 Der erfolgreiche GET-Test ist ein Integrationsnachweis für den neuen Klassenaufruf und den lesenden HTTP-Pfad. Er ist ausdrücklich kein vollständiger Regressionstest aller HTTP-Methoden, aller Hue-Ressourcen oder beider konfigurierten Bridges.
 
-## 18.24.6 Nächste Schritte
+## 18.24.6 Einordnung des damaligen Arbeitsplans
 
-12. HueRequestMultiple() über APIRequest mit mehreren GET-Ressourcen separat testen.
+Die in der ursprünglichen Fassung aufgeführten nächsten Schritte waren der Arbeitsplan unmittelbar nach der Auslagerung des HTTP-Transports am 08.12.2026. Sie sind inzwischen teilweise erledigt und dürfen nicht mehr als aktuelle Aufgabenliste gelesen werden.
 
-13. Danach die übrigen Hue-Fachfunktionen schrittweise aus dem bisherigen HW20_HueAPI-Skript in die neue Klassenstruktur überführen.
+- `HueRequestMultiple()` wurde anschließend implementiert und die Sammelabfrage der Ressourcen `device`, `room` und `zone` erfolgreich ausgeführt; für alle drei Ressourcen wurde HTTP 200 bestätigt.
+- Die Übernahme weiterer fachlicher Funktionen in die neue Klassenarchitektur ist nicht pauschal erfolgt. Die aktuelle Aufteilung ist in Abschnitt 18.25 beschrieben.
+- Der aktuelle nächste Arbeitsschritt und die noch offenen Prüfungen stehen ausschließlich im `HW20_PROJEKTSTATUS.md`.
 
-14. Bei jeder weiteren Migration die bestehende öffentliche Schnittstelle und die bisherigen Rückgabeformate erhalten, sofern keine ausdrücklich beschlossene Änderung erfolgt.
+---
 
-15. Nach den Migrationen gezielte Laufzeittests für die betroffenen Ressourcen und HTTP-Methoden durchführen.
 
-Dokumentationsregel: Der erfolgreiche Test vom 08.12.2026 wird als bestätigter Einzeltest geführt. Noch nicht ausgeführte Tests werden weiterhin als offen gekennzeichnet. Der bestehende DeviceManager, GroupManager und die SSE-Verarbeitung wurden in diesem Arbeitsschritt nicht verändert.
+# 18.25 Aktuelle Klassenarchitektur und Implementierungsstand
+
+**Geprüfter Repository-Stand:** `main`, Commit `d4280d1ce4711b9ac7238b1253476ee154cbcdb4` (13.12.2026).
+
+Dieser Abschnitt beschreibt den tatsächlich vorhandenen aktiven PHP-Code. Er hat Vorrang vor älteren Funktionsbeschreibungen, soweit diese noch die frühere skriptbasierte HueAPI-Architektur darstellen.
+
+## 18.25.1 Aktive Komponenten und Zuständigkeiten
+
+| Komponente | Aktuelle Zuständigkeit |
+|---|---|
+| `HW20_HueBridge/module.php` | IP-Symcon-Modul, Bridge-Konfigurationsauflösung, API-Auftragsschnittstelle, Orchestrierung der REST-Aufrufe und Eingangspunkt für SSE |
+| `HW20_HueApi.php` | Generischer HTTP-Transport zur Hue API V2; stellt Bridge-Auflösung, Einzelabfrage und GET-Sammelabfrage bereit |
+| `HW20_HueEventProcessor.php` | Normalisiert eingehende Hue-Events in ein HW20-internes Ereignisformat |
+| `HW20_HueDeviceManager.php` | Übernimmt normalisierte Licht-, Gruppen- und Connectivity-Ereignisse in vorhandene Symcon-Objekte und native Variablen; normalisiert HueData |
+| `HW20_HueControlManager.php` | Führt die abgesicherte Zonensteuerung einschließlich Capability-Prüfung und `InhibitLimits` aus |
+| `HW20_TeachManager.php` | Koordiniert Gruppenauflösung, Teach-Teilnehmeraufbereitung, frische Hue-Zustandsabfragen und Teach-Szenenverarbeitung |
+| `libs/HW20_Definitions.php` | Gemeinsame Definitionen, Hue-Identifikatoren und Standardstrukturen für HueData |
+| `libs/HW20_GroupManager.php` | Herstellerneutrale Verwaltung der HW20-Funktionsgruppen |
+
+Die frühere monolithische Funktionssammlung `HW20_HueAPI` ist nicht mehr die aktive HTTP-Implementierung. Die aktuelle Klasse `HW20_HueApi` enthält bewusst nur die generische Kommunikation; fachliche Funktionen liegen in den jeweils zuständigen Managern oder sind noch geplant.
+
+## 18.25.2 REST-Kommunikation
+
+`HW20_HueApi` stellt aktuell folgende öffentliche Methoden bereit:
+
+- `ResolveBridgeConfig(string $BridgeKey): ?array`
+- `HueRequest(string $BridgeKey, string $Method, string $ResourcePath, ?array $Payload = null): array`
+- `HueRequestMultiple(string $BridgeKey, array $ResourcePaths): array`
+
+`HueRequest()` unterstützt GET, PUT, POST und DELETE. Das Ergebnis enthält `ok`, `http_code`, `data`, `errors`, `error` und `raw`.
+
+`HueRequestMultiple()` führt mehrere GET-Abfragen derselben Bridge nacheinander aus. Die Einzelergebnisse bleiben unter dem jeweiligen Resource-Pfad erhalten. Fehler einzelner Ressourcen werden gesammelt; die übrigen Abfragen werden dennoch ausgeführt. `ok` ist nur dann `true`, wenn alle angeforderten Abfragen erfolgreich waren.
+
+Die Modulaktion `APIRequest` wird über `RequestAction()` verarbeitet. Das JSON-Auftragsformat unterstützt:
+
+- Einzelabfrage mit `bridge`, `method`, `resource` und optionalem `payload`.
+- Sammelabfrage mit `bridge` und `resources`; Sammelabfragen sind auf GET beschränkt.
+- Den in `ProcessAPIRequest()` vorhandenen Sonderauftrag `set_zone_safe` für die abgesicherte Zonensteuerung.
+
+Das Ergebnis wird als JSON in `APIResponse` abgelegt. Die Sammelabfrage für `device`, `room` und `zone` wurde gegen die konfigurierte Bridge erfolgreich ausgeführt; für alle drei Ressourcen wurde HTTP 200 bestätigt. Dieser Test bestätigt den lesenden Abruf, nicht die Vollständigkeit sämtlicher Schreib- und Fehlerfalltests.
+
+## 18.25.3 SSE-Ereignisweg
+
+Der aktive Ereignisweg verläuft über `ReceiveData()`:
+
+1. Die äußere Symcon-Nachricht und der enthaltene EventStream-Inhalt werden dekodiert.
+2. Die einzelnen Hue-Ressourcenereignisse werden an `HW20_HueEventProcessor::NormalizeEvent()` übergeben.
+3. Der normalisierte Ereignistyp bestimmt die weitere Zuordnung.
+4. `zigbee_connectivity` wird anhand der Hue Device-ID einem bestehenden Symcon-Gerät zugeordnet und an `HW20_HueDeviceManager::ApplyPresence()` übergeben.
+5. `light` wird anhand der Light-Resource-ID einem bestehenden Symcon-Gerät zugeordnet und an `ApplyDeviceState()` übergeben.
+6. `room` und `zone` werden anhand der Gruppenressource bzw. der zugehörigen `grouped_light`-ID einem vorhandenen Symcon-Gruppenobjekt zugeordnet und an `ApplyGroupState()` übergeben.
+7. Nicht unterstützte oder nicht zuordenbare Ressourcen werden protokolliert und nicht als Gerätezustand übernommen.
+
+Der SSE-Weg aktualisiert vorhandene Symcon-Objekte. Er erstellt nicht automatisch neue Geräte-, Raum- oder Zonenobjekte und aktualisiert nicht automatisch die Mitgliedschaften von Räumen und Zonen.
+
+## 18.25.4 Aktuelle HueData-Strukturen
+
+HueData ist die technische Objektbeschreibung und Stammdatenhaltung. Laufende Licht- und Gruppenzustände werden nicht als `state`-Bereich in HueData gespeichert, sondern in den nativen Symcon-Variablen geführt.
+
+Die aktuelle Standardstruktur für Geräte enthält unter anderem:
+
+- `name`, `symcon_id`, `bridge`, `device_id`
+- optionales `light_rid` sowie `legacy_id` und `legacy_id_v1`
+- `groups.rooms` und `groups.zones`
+- `power_supply`
+- den derzeit noch vorhandenen Bereich `presence`
+- `last_update` und `last_source`
+
+Ein Hue-Gerät ohne Light-Service ist in der Datenstruktur zulässig; `light_rid` darf `null` sein. Die für die Lichtsteuerung erforderliche Light-RID ist daher nicht mit der Identität des Hue-Device-Objekts gleichzusetzen.
+
+Die Standardstruktur für Raum- und Zonenobjekte enthält:
+
+- `symcon_id`, `name`, `bridge`
+- `resource_type`, `resource_id`, `grouped_light_id`
+- `last_update` und `last_source`
+- `InhibitLimits` und `reference) als optionale Zonen-Stammdaten
+
+`InhibitLimits` und `reference` werden nur für Zonen angewendet. Räume erhalten diese Zoneneinstellungen nicht.
+
+### Normalisierungsregel
+
+Die in Abschnitt 27 des Projektstatus beschlossene und im aktuellen DeviceManager umgesetzte Normalisierung gilt für Geräte- und Gruppen-HueData:
+
+- Die Normalisierung beginnt mit den übergebenen vollständigen Daten.
+- Fehlende Standardfelder werden ergänzt.
+- Zusätzliche Top-Level-Felder bleiben erhalten.
+- Zusätzliche Felder in den zusammengeführten verschachtelten Bereichen bleiben erhalten.
+- Bekannte Felder werden gezielt validiert.
+- Ein vorhandener `state`-Bereich wird entfernt.
+- Listen werden bei der rekursiven Zusammenführung als Ganzes ersetzt; assoziative Arrays werden rekursiv zusammengeführt.
+
+Für Geräte werden die Bereiche `groups`, `presence`, `last_update` und `power_supply` anhand der Defaults vervollständigt. Gruppen-HueData führt `last_update` zusammen und behandelt `InhibitLimits` sowie `reference` als zonenspezifische Daten. Zusätzliche Felder werden nicht pauschal als ungültig verworfen.
+
+## 18.25.5 Native Variablen und Connectivity – aktueller Code gegenüber Zielentscheidung
+
+Im aktuellen Code werden laufende Licht- und Gruppenzustände in nativen Symcon-Variablen geführt. Dazu gehören – abhängig von der vorhandenen Variablenausstattung – Ein/Aus, Helligkeit, XY-Koordinaten und Mirek sowie Aktualisierungszeitpunkt und Datenquelle.
+
+**Wichtige Abgrenzung:** Die Umstellung von Presence auf Connectivity aus Abschnitt 30 des Projektstatus ist beschlossen, aber im geprüften PHP-Code noch nicht umgesetzt.
+
+Der aktuelle Code verwendet weiterhin:
+
+- den HueData-Bereich `presence`,
+- die native Boolean-Variable `Hue_Present`,
+- die native Zeitstempelvariable `Hue_LastSeen`,
+- `ApplyPresence()` als Übernahmefunktion für die normalisierten Statuswerte `connected`, `disconnected` und `connectivity_issue`.
+
+Bei `connectivity_issue` bleibt die Boolean-Variable `Hue_Present` unverändert, weil sie keinen eigenen unbekannten Zustand abbilden kann. Die bisherige Verarbeitung schreibt Connectivity-Informationen weiterhin in den Presence-Bereich der HueData.
+
+Das beschlossene Zielmodell ist davon zu unterscheiden: `Hue_Connectivity` soll als Integer mit den Werten 0 = Unknown, 1 = Connected, 2 = Disconnected und 3 = Connectivity Issue geführt werden; `Hue_LastSeen` bleibt als Zeitstempel der letzten bestätigten Verbindung erhalten. Der Presence-Bereich und `Hue_Present` sollen entfallen. Diese Umstellung darf erst nach Implementierung und Tests als aktueller Codezustand beschrieben werden.
+
+## 18.25.6 Manager für Steuerung und Teach
+
+### HueControlManager
+
+`HW20_HueControlManager` stellt aktuell `SetZoneSafe(int $ZoneObjectID, array $Settings): array` bereit. Die Funktion liest die Zonen-HueData, wertet `InhibitLimits` aus, fragt die erforderlichen Hue-Ressourcen über `HW20_HueApi` ab und prüft die Fähigkeiten der betroffenen Lampen, bevor die Zonenänderung ausgeführt wird. Der dokumentierte aktuelle Funktionsumfang dieser Klasse umfasst die abgesicherte Zonensteuerung; eine allgemeine Safe-Steuerung für beliebige Einzellichter oder Räume ist damit nicht belegt.
+
+### TeachManager
+
+`HW20_TeachManager` ist eine eigenständige Klasse und verwendet den vorhandenen `HW20_GroupManager` sowie bei Bedarf `HW20_HueApi`. Der aktuelle Quellcode enthält unter anderem:
+
+- `TeachGroups()` zur Validierung und Auflösung ausgewählter HW20-Funktionsgruppen,
+- `PrepareTeachParticipants()` zur Aufbereitung der aufgelösten Teilnehmer,
+- `ReadTeachStates()` für frische Zustandsabfragen der relevanten Hue-Ressourcen,
+- `PrepareTeachScene()` zur Vorbereitung der Teach-Szenendaten,
+- `TeachHueScene()` als Teach-Einstieg für die Szenenverarbeitung.
+
+Die HW20-Funktionsgruppen sind die Teilnehmerquelle. Sie sind von nativen Hue-Räumen und Hue-Zonen zu unterscheiden. Die allgemeine Gruppenverwaltung bleibt herstellerneutral in `libs/HW20_GroupManager.php`; Hue-spezifische Adress- und Zustandsdaten werden im TeachManager verarbeitet.
+
+Die genaue Persistenz- und Backup-Regel für Szenendaten sowie die dazu dokumentierten Symbox-Tests sind im Projektstatus festgehalten. Dieser Abschnitt beschreibt die Klassenverantwortung und ersetzt nicht den dort geführten Entwicklungs- und Testnachweis.
+
+## 18.25.7 Inventory und DeviceManager-Synchronisierung
+
+Die aktuelle `HW20_HueApi` stellt den generischen REST-Abruf bereit. Die Modul-Sammelabfrage kann insbesondere die Ressourcen `device`, `room` und `zone` abrufen.
+
+Im aktuellen aktiven `HW20_HueApi`- und `HW20_HueDeviceManager`-Code ist jedoch noch kein vollständiger normalisierter Inventory-Aufbau mit dauerhafter Speicherung und anschließender Inventory-Synchronisierung der bestehenden Symcon-Geräte enthalten. Die früheren Inventory- und Sync-Funktionen gehören zur Legacy-Referenz und dürfen nicht als aktive Klassenmethoden ausgegeben werden.
+
+Das geplante Zielmodell ist in Abschnitt 32 des Projektstatus festgehalten:
+
+- normalisiertes Inventory je Bridge aus `device`, `room` und `zone`,
+- vollständige Validierung aller konfigurierten Bridges vor dem Speichern,
+- Erhalt des letzten gültigen Inventars bei Fehlern,
+- anschließender Abgleich vorhandener Symcon-Geräte und Ermittlung der Raum-/Zonenmitgliedschaften,
+- keine automatische Löschung von Symcon-Objekten.
+
+Die vollständige Rohantwort der Hue API soll nach der abgestimmten Richtung nicht zusätzlich dauerhaft im Inventory gespeichert werden. Die endgültigen Felder und die konkrete Ablage werden vor der Implementierung anhand der aktiven Definitionen festgelegt.
+
+## 18.25.8 Abgrenzung zum Projektstatus und Testnachweis
+
+Diese Dokumentation beschreibt die Architektur und den Quellcode zum oben genannten Repository-Stand. Sie ist kein Ersatz für die detaillierte Testhistorie.
+
+Für die folgenden Punkte ist der Projektstatus maßgeblich:
+
+- Symbox-Tests des GroupManagers und TeachManagers,
+- Teach-Szenenaufbau und Szenenpersistenz,
+- offene Normalisierungs- und SSE-Erhaltungsprüfungen aus Abschnitt 27,
+- Connectivity-Migration aus Abschnitt 30,
+- Inventory-Zielbild und nächster Implementierungsschritt aus Abschnitt 32.
+
+Ein im Quellcode vorhandener Funktionsbaustein gilt nicht allein deshalb als auf der Symbox erfolgreich getestet. Implementierung, Syntaxprüfung und Laufzeittest werden getrennt dokumentiert.
 
 ---
 
