@@ -2015,3 +2015,52 @@ Noch offen:
 3. Konzept und Umfang der späteren DeviceManager-Synchronisierung abstimmen.
 
 Der Merge nach `main` ist noch nicht erfolgt und benötigt die ausdrückliche Freigabe des Nutzers. Bis dahin bleibt die Entwicklung auf dem Feature-Branch.
+
+### 34.7 Merge nach main und lokaler/Symbox-Stand (13.12.2026)
+
+**Pull Request #1 wurde vom Nutzer erfolgreich gemergt.**
+
+- Pull Request: `Implement validated multi-bridge HueInventory` (#1)
+- Quelle: `feature/hue-inventory-variable`
+- Ziel: `main`
+- Merge-Zeitpunkt laut GitHub: 13.12.2026, 20:39:39 UTC
+- Merge-Commit: `54c96d804259c53de84fa5c6a7a14abfac6e4d36`
+- Merge-Verfahren: Create a merge commit
+- GitHub bestätigt: Pull Request erfolgreich gemergt und geschlossen; 22 Commits wurden in `main` übernommen.
+
+Damit ist der in Abschnitt 34.6 noch als offen beschriebene PR-/Merge-Status überholt. Die dort aufgeführten offenen technischen Aufgaben bleiben bestehen, soweit sie nachfolgend nicht ausdrücklich als erledigt markiert sind.
+
+**Lokales Repository**
+
+Der Nutzer hat das lokale Repository erfolgreich auf den Merge-Stand gebracht:
+
+1. `git fetch origin` hat den neuen Stand von `origin/main` abgerufen.
+2. Wechsel von `feature/hue-inventory-variable` auf `main` mit `git switch main`.
+3. `git pull --ff-only origin main` wurde erfolgreich als Fast-Forward ausgeführt.
+4. Lokaler Stand: `main` auf Merge-Commit `54c96d8`, synchron mit `origin/main`.
+5. `git status` bestätigt, dass der Branch aktuell ist. Zwei nicht versionierte lokale Legacy-JSON-Dateien blieben unverändert und wurden weder hinzugefügt noch gelöscht:
+   - `HW20_HueBridge/docs/legacy/hue_Capabilities (JSON).json`
+   - `HW20_HueBridge/docs/legacy/hue_bridges_contents (JSON).json`
+
+**Symbox / Modulverwaltung**
+
+- In der Symcon-Modulverwaltung wurde der Branch des Repositories `HW20_Symcon` von `feature/...` auf `main` umgestellt.
+- Angezeigt werden Version 1.0 und Build 3.
+- Eine Aktualisierungsprüfung bot kein Update an.
+- Die Variable `HueInventory` ist vorhanden; sie war allerdings bereits vor dem Merge vorhanden und ist daher kein Nachweis dafür, dass der neue PHP-Code auf der Symbox geladen wurde.
+- **Der tatsächlich installierte Stand von `HW20_HueBridge/module.php` ist noch nicht mit GitHub-`main` verglichen.** Ob die Symbox bereits exakt den Merge-Commit ausführt, bleibt daher offen. Aus der Branch-Einstellung und der Build-Anzeige allein wird dies nicht abgeleitet.
+
+**Nächster konkreter Schritt**
+
+Den installierten PHP-Code auf der Symbox mit `HW20_HueBridge/module.php` aus GitHub-Branch `main` vergleichen. Als gezieltes Merkmal dient unter anderem die Methode `ValidateHueInventory()`. Erst nach diesem Vergleich entscheiden, ob ein Modulupdate oder ein erneutes Laden erforderlich ist. Keine unnötige Aktualisierung auslösen, solange der installierte Stand nicht geprüft ist.
+
+**Weiterhin offene technische Aufgaben**
+
+1. Vollständigen Update-Fehlerfall testen: Bei einer nicht erreichbaren konfigurierten Bridge muss `ok = false`, `saved = false` zurückkommen und die bestehende Inventory-Variable unverändert bleiben. Dieser Test ist weiterhin nicht durchgeführt.
+2. Altes HueInventory-Script und seine Auslöser in Symcon eindeutig identifizieren; zunächst deaktivieren und Abhängigkeiten prüfen. Erst danach über eine Löschung entscheiden.
+3. Konzept und Umfang der späteren DeviceManager-Synchronisierung separat abstimmen. Die DeviceManager-Synchronisierung ist nicht Bestandteil des gemergten Inventory-Schritts.
+
+**Wiedereinstieg nach einer Unterbrechung**
+
+Zuerst den aktuellen GitHub-Stand auf `main` prüfen. Der letzte bestätigte Merge-Commit ist `54c96d804259c53de84fa5c6a7a14abfac6e4d36`. Danach den installierten `module.php`-Stand auf der Symbox mit GitHub-`main` vergleichen. Anschließend die offenen Aufgaben aus Abschnitt 34.3/34.7 in Abstimmung mit dem Nutzer fortsetzen. Keine PHP- oder Symcon-Objektänderungen ohne vorherige Zustimmung.
+
