@@ -1885,3 +1885,78 @@ Dabei sind insbesondere die Abbildung von `product_data` und `metadata`, die Erh
 Danach wird der erste Schritt zur Normalisierung und Speicherung abgestimmt. Es erfolgt keine weitere PHP-Änderung ohne vorherige Zustimmung des Nutzers.
 
 **Status:** Repository-Trennung eingerichtet und geprüft; APIResponse-Fixture übertragen und ausgewertet; lesender Inventory-Abruf erfolgreich. Normalisierung, persistente Speicherung und DeviceManager-Synchronisierung sind noch nicht implementiert.
+
+
+---
+
+## 34. Arbeitssitzung – 13.12.2026: HueInventory-Implementierung und Multi-Bridge-Tests
+
+### 34.1 Implementierungsstand
+
+Auf dem Feature-Branch `feature/hue-inventory-variable` wurde die Normalisierung, Validierung und persistente Speicherung des gemeinsamen Multi-Bridge-Inventories implementiert.
+
+Betroffene Dateien:
+- `HW20_HueBridge/module.php`
+- `library.json` (Build 3)
+- diese Projektdokumentation
+
+Die Implementierung umfasst:
+- `NormalizeBridgeInventory()`: Überführung der Hue-API-v2-Ressourcen in das festgelegte Inventory-Schema sowie Struktur- und Duplikatprüfung.
+- `UpdateHueInventory()`: Abruf, Normalisierung und Validierung aller ausgewählten Bridges; Speicherung erst nach erfolgreichem Abschluss aller ausgewählten Abrufe.
+- Dispatcher-Auftrag `update_inventory`:
+  - ohne `bridge`: vollständiger Lauf über alle in `HW20_HUE_BRIDGES` konfigurierten Bridges,
+  - mit `bridge`: gezieltes Teil-Update dieser Bridge; nicht ausgewählte Bridge-Datensätze bleiben erhalten.
+
+Die Speicherung erfolgt in der Stringvariable `HueInventory`. HueData und Symcon-Geräteobjekte werden durch diesen Schritt nicht synchronisiert oder verändert.
+
+### 34.2 Laufzeittests und bestätigte Ergebnisse
+
+Der Nutzer hat den Feature-Branch auf die Symbox übernommen und den PHP-Syntaxcheck für `HW20_HueBridge/module.php` erfolgreich ausgeführt.
+
+**Test 1 – gezieltes Update PENTHAUS**
+- Auftrag mit `bridge = PENTHAUS` und `update_inventory = true`.
+- Die Variable `HueInventory` wurde erfolgreich geschrieben.
+- Ergebnis: 41 Devices, 8 Rooms, 20 Zones.
+- Die gespeicherte Ausgabe wurde in `HW20_Symcon_Testdata/api/ApiResponse.json` abgelegt und strukturell geprüft.
+
+**Test 2 – erstmaliger vollständiger Aufbau beider Bridges**
+- Vor dem Lauf wurde die bestehende `HueInventory`-Variable für den Erstaufbau geleert.
+- Auftrag ohne Bridge-Angabe:
+  ```json
+  {
+    "update_inventory": true
+  }
+  ```
+- Die aktuelle Datei `HW20_Symcon_Testdata/api/ApiResponse.json` enthält anschließend:
+  - `definitions.bridges`: `SPA`, `PENTHAUS`
+  - SPA: 21 Devices, 6 Rooms, 15 Zones
+  - PENTHAUS: 41 Devices, 8 Rooms, 20 Zones
+- Beide Bridge-Datensätze sind vorhanden; die deklarierten Bridge-Keys stimmen mit den tatsächlichen Schlüsseln unter `bridges` überein.
+- Keine doppelten Ressourcen-IDs innerhalb der jeweiligen Ressourcenbereiche.
+- Keine fehlenden Pflicht-IDs oder Namen und keine strukturell ungültigen Service-/Child-Referenzen.
+- Devices ohne Light-Service wurden erhalten (SPA: 2; PENTHAUS: 1), wie im Datenmodell vorgesehen.
+
+**Bewertung:** Der gezielte PENTHAUS-Lauf und der erstmalige vollständige Multi-Bridge-Aufbau sind auf der Symbox erfolgreich durchgeführt und anhand der gespeicherten Inventory-Ausgabe geprüft. Die DeviceManager-Synchronisierung ist damit ausdrücklich noch nicht getestet.
+
+### 34.3 Offene Aufgaben – nächste Arbeitssitzung
+
+1. **Fehlerfall beim vollständigen Update testen (zurückgestellt):**
+   - Test erst in einer späteren Arbeitssitzung durchführen; heute Abend ist dafür vorgesehen.
+   - Eine der konfigurierten Bridges (vorgesehen: SPA) während des vollständigen Updates vorübergehend unerreichbar machen, während die andere Bridge erreichbar bleibt.
+   - Auftrag: `{"update_inventory": true}`.
+   - Erwartung: `ok = false`, `saved = false`; die bestehende `HueInventory`-Variable muss vollständig unverändert bleiben.
+   - Vor dem Test den aktuellen Inhalt sichern. Nach dem Test die Bridge wieder verbinden und die Variable erneut auslesen.
+   - Keine PHP-Änderung für diesen Test vornehmen.
+
+2. **Bisheriges HueInventory-Script außer Betrieb nehmen und später löschen:**
+   - Das bisherige/alte HueInventory-Script darf nach Umstellung auf die neue Inventory-Erzeugung nicht mehr ausgeführt werden.
+   - In einer späteren Arbeitssitzung zunächst das konkrete alte Script bzw. dessen Aufruf-/Ereignisverknüpfungen in Symcon eindeutig identifizieren.
+   - Ausführung und automatische Auslöser deaktivieren bzw. entfernen, sodass es das neue `HueInventory` nicht mehr überschreiben oder anderweitig beeinflussen kann.
+   - Erst nach Prüfung, dass die neue `UpdateHueInventory()`-Funktion den benötigten Ersatz bereitstellt und keine Abhängigkeiten mehr bestehen, das alte Script löschen.
+   - Vorher keine Löschung und keine Änderungen an produktiven Symcon-Objekten ohne Abstimmung.
+
+3. **Danach:** Konzept und Umfang der späteren DeviceManager-Synchronisierung aus dem Inventory separat abstimmen. Bis dahin bleiben HueData und Symcon-Objekte von der Inventory-Aktualisierung unberührt.
+
+### 34.4 Verbindlicher Wiedereinstieg
+
+Beim nächsten HW20-Termin zuerst den aktuellen GitHub-Stand auf `feature/hue-inventory-variable` prüfen und diese offenen Aufgaben in der oben genannten Reihenfolge bearbeiten. Keine PHP- oder Symcon-Objektänderungen ohne vorherige Abstimmung.
