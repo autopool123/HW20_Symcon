@@ -1581,3 +1581,116 @@ Die bisherige boolesche Variable `Hue_Present` entfällt. `Connectivity Issue` b
 - Die Connectivity-Architektur aus Abschnitt 30 ist weiterhin nur beschlossen und dokumentiert; sie wurde noch nicht programmiert.
 
 **Nächster Schritt:** Die Normalisierungs- und SSE-Fälle aus Abschnitt 27.5 gezielt auf der Symbox prüfen. Danach folgt die abgestimmte Connectivity-Umsetzung auf dem Feature-Branch.
+
+
+## 32. Nächster Entwicklungsabschnitt – Hue Inventory und DeviceManager-Synchronisierung
+
+**Stand: 13.12.2026 – Projektierung abgestimmt; Implementierung noch nicht begonnen**
+
+### 32.1 Ausgangspunkt und geprüfter Repository-Stand
+
+Der aktuelle Branch `main` wurde vor dieser Projektierung geprüft. HEAD:
+`e1ee3546cc8050407b54faa3c1a10619dccd19a8`.
+
+Geprüfte aktive Dateien:
+
+- `HW20_HueBridge/HW20_HueApi.php`
+- `HW20_HueBridge/module.php`
+- `HW20_HueBridge/HW20_HueDeviceManager.php`
+- `HW20_HueBridge/HW20_HueControlManager.php`
+
+Als fachliche Vorlage wurden außerdem die Legacy-Dateien geprüft:
+
+- `HW20_HueBridge/docs/legacy/HW20_HueInventorySave.php`
+- `HW20_HueBridge/docs/legacy/HW20_HueDeviceManager.php`
+
+Die Legacy-Dateien bleiben unverändert und werden ausschließlich als historische Vorlage verwendet.
+
+### 32.2 Aktuell vorhandene technische Grundlage
+
+Die zentrale Hue-Kommunikation ist bereits in `HW20_HueApi` gekapselt:
+
+- `HueRequest()` unterstützt GET, PUT, POST und DELETE für beliebige Hue-API-v2-Resource-Pfade.
+- `HueRequestMultiple()` führt mehrere GET-Abfragen nacheinander aus und hält die Einzelergebnisse unter dem jeweiligen Resource-Pfad.
+- `HW20_HueBridge` stellt diese Funktionen über `APIRequest` / `APIResponse` bereit.
+- Der Dispatcher unterstützt den Sammelauftrag `resources`; Sammelabfragen sind auf GET beschränkt.
+- Die Ressourcen `device`, `room` und `zone` wurden bereits über die Sammelabfrage abgerufen. Für alle drei wurde HTTP 200 bestätigt.
+
+Damit ist die technische API-Grundlage für den späteren Inventory-Aufbau vorhanden. Die fachliche Inventory-Erstellung und die Übernahme der bisherigen Synchronisierungslogik sind ein geplanter nächster Entwicklungsschritt und keine versehentlich vergessenen Funktionen.
+
+### 32.3 Beschlossene fachliche Richtung
+
+Das Inventory bleibt ein normalisiertes, auf HW20-Anforderungen zugeschnittenes Datenmodell. Die vollständigen unveränderten Hue-API-Rohantworten werden nicht zusätzlich dauerhaft gespeichert.
+
+Je konfigurierter Bridge werden die drei Ressourcenbereiche erfasst:
+
+- `devices`
+- `rooms`
+- `zones`
+
+Für Devices werden insbesondere Ressourcen-ID, Name, Produkt-/Archetype-Informationen und Services berücksichtigt. Aus den Services wird die RID des Dienstes mit `rtype = light` als `light_rid` ermittelt.
+
+Für Rooms und Zones werden Ressourcen-ID, Name und Children-Referenzen normalisiert übernommen.
+
+Die bisherige Inventory-Grundstruktur mit Versionsangabe, Aktualisierungszeitpunkt und einem Bridge-Bereich je Bridge dient als Vorlage. Das endgültige Feldschema wird vor der Implementierung anhand der aktiven HW20-Definitionen und der tatsächlich benötigten Daten abschließend geprüft.
+
+### 32.4 Vollständigkeits- und Speicherregeln
+
+Die Sicherheitsregeln aus dem bisherigen Inventory-Skript werden beibehalten:
+
+1. Alle konfigurierten Bridges müssen erfolgreich abgefragt werden.
+2. Für jede Bridge müssen `devices`, `rooms` und `zones` als gültige Arrays vorliegen.
+3. Ressourcen-IDs und Referenzen werden strukturell geprüft; leere bzw. doppelte Identitäten sind als Validierungsfehler zu behandeln.
+4. Das vollständige Inventory muss erfolgreich als JSON kodierbar sein.
+5. Das bisherige gespeicherte Inventory wird erst ersetzt, wenn die gesamte Abfrage und Validierung erfolgreich abgeschlossen ist.
+6. Bei einem Fehler bleibt das zuletzt erfolgreich gespeicherte Inventory unverändert.
+
+### 32.5 Übergabe an den DeviceManager
+
+Die fachliche Synchronisierung orientiert sich an der Legacy-Funktion `HW20_HueDeviceManagerSync()`, wird aber an die aktuelle HW20-Architektur angepasst.
+
+Vorgesehene Verarbeitung:
+
+1. Inventory auf Vollständigkeit prüfen.
+2. Geräte je Bridge nach ihrer kanonischen `device_id` indizieren.
+3. Pro Gerät den Namen und die zugehörige `light_rid` ermitteln.
+4. Bestehende Symcon-Geräteobjekte je Bridge erfassen und deren HueData-Identität prüfen.
+5. Vorhandene Geräte mit dem Inventory abgleichen.
+6. Room-Zuordnungen anhand von `children[].rtype = device` und Vergleich mit `device_id` ermitteln.
+7. Zone-Zuordnungen anhand von `children[].rtype = light` und Vergleich mit `light_rid` ermitteln.
+8. HueData-Stammdaten sowie die native Stringvariable `HueGroupRefs` gezielt aktualisieren.
+9. Nicht im Inventory gefundene Geräte als fehlend behandeln, ohne Symcon-Objekte automatisch zu löschen.
+10. Eine nachvollziehbare Synchronisierungsstatistik zurückgeben.
+
+Hue-Mitgliedschaften werden unabhängig davon ermittelt, ob für den jeweiligen Hue-Raum bzw. die Hue-Zone ein eigenes Symcon-Gruppenobjekt existiert.
+
+### 32.6 Verbindliche Abgrenzung zur aktuellen HueData-/Connectivity-Architektur
+
+Die Legacy-Synchronisierung darf nicht unverändert übernommen werden.
+
+- `HueData` enthält technische Objektbeschreibung und Stammdaten, keine laufenden Zustände.
+- Der frühere `presence`-Block wird nicht wieder eingeführt.
+- Die Connectivity-Entscheidung aus Abschnitt 30 bleibt maßgeblich: `Hue_Connectivity` und `Hue_LastSeen` sind native Symcon-Variablen; die alte Boolean-Variable `Hue_Present` entfällt.
+- Bei einem nicht im Inventory gefundenen Gerät dürfen letzte bestätigte Connectivity- und LastSeen-Informationen nicht überschrieben werden.
+- `HueData.groups` und `HueGroupRefs` bleiben die vorgesehenen Ablagen der ermittelten Raum- und Zonenzuordnungen.
+- Laufende Licht- und Gruppenzustände werden nicht aus dem Inventory in HueData übernommen.
+- Die Behandlung von `last_update` und `last_source` bleibt entsprechend den bereits dokumentierten Architekturentscheidungen gesondert zu prüfen; der Inventory-Lauf darf keine widersprüchlichen SSE-Zustandsinformationen erzeugen.
+
+### 32.7 Vorgesehene Umsetzungsschritte
+
+1. **Datenmodell abschließend prüfen:** normalisierte Inventory-Felder gegen aktive Definitionen und aktuelle HueData-Strukturen abgleichen.
+2. **Inventory-Aufbau umsetzen:** vorhandene `HW20_HueApi`-Schnittstelle verwenden; keine zweite Hue-Kommunikationsschicht schaffen.
+3. **Validierung und Speicherung umsetzen:** vollständige Prüfung und Schutz des letzten gültigen Inventars sicherstellen.
+4. **DeviceManager-Abgleich übertragen:** fachliche Legacy-Logik schrittweise in die aktuelle Klassenarchitektur überführen und die Connectivity-/HueData-Entscheidungen beachten.
+5. **Gezielt testen:** zunächst Inventory-Abfragen und Fehlerfälle, danach Gruppenreferenzen und zuletzt den Abgleich bestehender Symcon-Geräte auf der Symbox.
+
+### 32.8 Arbeitsregeln und aktueller Status
+
+- Dieser Abschnitt dokumentiert die abgestimmte Zielrichtung; er ist kein Nachweis einer Implementierung.
+- Es wurden für diesen Arbeitsschritt keine PHP-Dateien geändert.
+- Vor jeder Codeänderung werden der aktuelle GitHub-Stand und die betroffenen Dateien erneut geprüft.
+- Codeänderungen erfolgen erst nach vorheriger Abstimmung des jeweiligen konkreten Umsetzungsschritts.
+- Die Legacy-Dateien bleiben unangetastet.
+- Die in den Abschnitten 27 und 30 dokumentierten offenen Prüfungen und Connectivity-Arbeiten bleiben bestehen und werden durch diesen Abschnitt nicht stillschweigend als erledigt oder ersetzt.
+
+**Nächster konkreter Schritt:** Das normalisierte Inventory-Datenmodell anhand der aktiven Definitionen und der aktuellen Device-/Group-HueData-Felder abschließend festlegen. Danach wird der erste kleine Implementierungsschritt abgestimmt.
