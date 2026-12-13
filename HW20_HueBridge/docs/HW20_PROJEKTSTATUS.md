@@ -1693,4 +1693,325 @@ Die Legacy-Synchronisierung darf nicht unverändert übernommen werden.
 - Die Legacy-Dateien bleiben unangetastet.
 - Die in den Abschnitten 27 und 30 dokumentierten offenen Prüfungen und Connectivity-Arbeiten bleiben bestehen und werden durch diesen Abschnitt nicht stillschweigend als erledigt oder ersetzt.
 
-**Nächster konkreter Schritt:** Das normalisierte Inventory-Datenmodell anhand der aktiven Definitionen und der aktuellen Device-/Group-HueData-Felder abschließend festlegen. Danach wird der erste kleine Implementierungsschritt abgestimmt.
+**Nächster konkreter Schritt:** Die lesende Methode `FetchBridgeInventory()` in `HW20_HueBridge` konkret entwerfen. Vor einer PHP-Änderung werden ihre Eingaben, Rückgabestruktur, Fehlerbehandlung und die Wiederverwendung von `HW20_HueApi` abgestimmt.
+
+
+### 32.9 Abschließend festgelegtes normalisiertes Inventory-Datenmodell (13.12.2026)
+
+Das Datenmodell wurde nach Abgleich mit den aktiven HueData-Definitionen und den bisherigen Inventory-Anforderungen abschließend festgelegt. Es ist eine eigenständige Inventarbeschreibung und weder HueData noch ein Speicher für Live-Zustände.
+
+#### Top-Level-Struktur
+
+```json
+{
+  "version": 1,
+  "updated": "ISO-8601",
+  "definitions": {
+    "bridge_mapping_constant": "HW20_HUE_BRIDGES",
+    "bridges": []
+  },
+  "bridges": {
+    "BRIDGE_KEY": {
+      "name": "Bridge-Name",
+      "ip": "Bridge-IP",
+      "devices": [],
+      "rooms": [],
+      "zones": []
+    }
+  }
+}
+```
+
+- `version`: Schema-/Datenformatversion.
+- `updated`: Zeitpunkt der erfolgreichen Inventory-Aktualisierung im ISO-8601-Format.
+- `definitions.bridge_mapping_constant`: Name der verwendeten Bridge-Mapping-Konstante.
+- `definitions.bridges`: Liste der berücksichtigten Bridge-Keys.
+- `bridges`: Datensätze je Bridge-Key mit Name, IP und den drei Ressourcenbereichen.
+- Es wird genau eine gemeinsame Stringvariable `HueInventory` in der HW20_HueBridge-Instanz verwendet. Sie enthält das gesamte Multi-Bridge-Inventory.
+
+#### Device-Datensatz
+
+Pflichtfelder:
+- `id`: kanonische Hue-Resource-ID des Device.
+- `name`: Gerätename.
+- `services`: Array der Service-Referenzen; ein leeres Array ist zulässig.
+
+Optionale Felder:
+- `id_v1`
+- `archetype`
+- `manufacturer`
+- `product_name`
+- `model_id`
+- `product_archetype`
+- `software_version`
+
+Jeder Service-Eintrag hat die Felder `rid` und `rtype`. `light_rid` wird nicht zusätzlich gespeichert, sondern bei Bedarf aus dem Service mit `rtype = light` abgeleitet. Devices ohne Light-Service sind gültige Inventory-Einträge. Unbekannte, aber strukturell gültige Service-Typen werden erhalten und nicht vorschnell verworfen.
+
+#### Room- und Zone-Datensatz
+
+Pflichtfelder:
+- `id`: kanonische Hue-Resource-ID.
+- `name`: Ressourcenname.
+- `children`: Array der Child-Referenzen; ein leeres Array ist zulässig.
+
+Optional:
+- `id_v1`
+
+Jeder Child-Eintrag enthält `rid` und `rtype`. Unbekannte, aber strukturell gültige Child-Typen werden erhalten. Die spätere Zuordnung verwendet bei Rooms `children[].rtype = device` und bei Zones `children[].rtype = light`.
+
+#### Validierungs- und Aktualisierungsregeln
+
+1. Bei einem vollständigen Lauf müssen alle konfigurierten Bridges erfolgreich abgefragt werden. Bei einem gezielten Lauf gelten diese Regeln für alle ausgewählten Bridges.
+2. Für jede ausgewählte Bridge müssen `devices`, `rooms` und `zones` als Arrays vorliegen; leere Arrays sind gültig.
+3. Pflicht-IDs und Referenzen müssen nichtleere Zeichenketten sein. Doppelte Ressourcen-IDs innerhalb eines Ressourcenbereichs sowie ungültige Service-/Child-Strukturen führen zu einem Validierungsfehler.
+4. Optionale Produkt-/Gerätemetadaten dürfen fehlen oder null sein.
+5. Das vollständige Ergebnis muss erfolgreich als JSON kodierbar sein.
+6. Erst nach erfolgreicher Abfrage und Validierung aller ausgewählten Bridges wird gespeichert. Bei einem Fehler bleibt das bisherige gültige Inventory unverändert.
+7. Bei einer Teilaktualisierung bleiben die nicht ausgewählten Bridge-Datensätze erhalten; nur die ausgewählten Bridge-Datensätze werden ersetzt.
+
+#### Verbindliche Datentrennung
+
+- Inventory: Hue-Bridge-Ressourcen, Geräte-/Produktmetadaten, Services und Raum-/Zonenmitgliedschaften.
+- HueData: technische Beschreibung und Stammdaten der Symcon-Hue-Objekte.
+- Native Symcon-Variablen: aktuelle Live-Zustände und Connectivity.
+- Keine Zustandsfelder und kein `presence`-Block werden in das Inventory übernommen.
+- Die Connectivity-Entscheidung aus Abschnitt 30 bleibt bestehen; die noch vorhandenen Presence-Definitionen im aktiven Bestand werden separat im Rahmen dieser Migration behandelt und nicht als neue Inventory-Anforderung interpretiert.
+
+**Status:** Datenmodell fachlich festgelegt; noch nicht implementiert und noch nicht auf der Symbox getestet.
+
+
+---
+
+## 33. Arbeitssitzung – 13.12.2026: Testdaten-Repository und Inventory-Laufzeittest
+
+### 33.1 Verbindliche Repository-Trennung
+
+Für die weitere HW20-Entwicklung werden zwei getrennte private GitHub-Repositories verwendet:
+
+- **Produktiver Quellcode:** `autopool123/HW20_Symcon`
+  - Enthält Module, gemeinsame Bibliotheken und Projektdokumentation.
+  - Dieses Repository wird über die Symcon-Modulverwaltung auf die Symbox übertragen.
+  - Keine Entwicklungs-Fixtures oder großen API-Testdaten darin ablegen.
+- **Entwicklungs-Testdaten:** `autopool123/HW20_Symcon_Testdata`
+  - Enthält große JSON-Beispiele, API-Rohantworten, Inventory-Fixtures, HueData-Beispiele und SSE-Testdaten.
+  - Wird nicht als Symcon-Modul installiert und nicht auf die Symbox übertragen.
+  - Das Repository ist privat.
+
+Der ChatGPT Codex Connector wurde vom Nutzer für das neue private Repository freigegeben. Der Zugriff wurde anschließend über die GitHub-Anbindung erfolgreich bestätigt; Lesen und Schreiben sind möglich.
+
+### 33.2 Testdatenstruktur
+
+Im Repository `HW20_Symcon_Testdata` wurde folgende Struktur eingerichtet:
+
+- `README.md`: Zweck, Trennung und Regeln für Testdaten.
+- `api/`: Hue-API-Rohantworten sowie APIRequest-/APIResponse-Beispiele.
+- `inventory/`: normalisierte Inventory-Beispiele.
+- `huedata/`: HueData-Beispiele für Geräte und Gruppen.
+- `sse/`: SSE-Ereignisse und partielle Updates.
+
+Die Kategorien sind mit eigenen kurzen README-Dateien angelegt. Weitere Fixtures werden nur bei Bedarf ergänzt.
+
+### 33.3 Übertragene APIResponse-Fixture
+
+Die vom Nutzer erzeugte Datei `ApiResponse.json` wurde aus dem Feature-Branch des Quellcode-Repositories in das Testdaten-Repository übertragen:
+
+`HW20_Symcon_Testdata/api/ApiResponse.json`
+
+Die Datei wurde nach dem Transfer erneut aus dem privaten Testdaten-Repository gelesen und als gültiges JSON ausgewertet.
+
+Ergebnis der gespeicherten API-Antwort:
+
+- `ok = true`
+- Bridge-Key: `PENTHAUS`
+- 41 Devices
+- 8 Rooms
+- 20 Zones
+- keine API-Fehler
+- keine doppelten Ressourcen-IDs innerhalb der drei Ressourcenbereiche
+- ein Device ohne Light-Service; dies ist ein gültiger und ausdrücklich zu berücksichtigender Fall
+- 39 Room-Child-Referenzen und 76 Zone-Child-Referenzen
+
+Die Datei enthält die rohe Hue-API-v2-Struktur mit `product_data`, `metadata`, `services` und `children`. Sie ist noch kein normalisiertes Inventory.
+
+### 33.4 Aufräumarbeiten im Quellcode-Repository
+
+Nach erfolgreicher Übertragung wurden die Testdaten-Dateien aus `HW20_Symcon` entfernt:
+
+- `HW20_HueBridge/tests/fixtures/README.md` vom Feature-Branch
+- `tests/fixtures/README.md` vom Feature-Branch
+- `tests/fixtures/api/ApiResponse.json` vom Feature-Branch
+- `tests/fixtures/README.md` von `main`
+
+Damit enthält `main` keine der für diesen Testdatenbereich angelegten Fixture-Dateien mehr. Der Feature-Branch wurde ebenfalls von diesen Dateien bereinigt. Es wurden bei dieser Aufräumarbeit keine PHP-Dateien verändert.
+
+### 33.5 Inventory-Test auf dem Feature-Branch
+
+Der Feature-Branch `feature/hue-inventory-variable` enthält inzwischen:
+
+- die lesende Methode `FetchBridgeInventory()` für die Ressourcen Device, Room und Zone,
+- den temporären Dispatcher-Auftrag `test_fetch_inventory`,
+- die Erhöhung von `library.json` auf Build 2, damit der geänderte Modulstand über den Symcon-Modulmanager als neuer Stand erkannt werden kann.
+
+Der Nutzer hat den Feature-Branch lokal aktualisiert und den PHP-Syntaxcheck für `HW20_HueBridge/module.php` ohne gemeldeten Fehler durchgeführt. Der lesende Laufzeittest lieferte die oben beschriebene APIResponse.
+
+Der Test ist ausschließlich lesend: Er fragt die Hue-Ressourcen ab und gibt sie über `APIResponse` zurück. Er speichert noch kein normalisiertes Inventory in `HueInventory`, verändert keine HueData und synchronisiert keine Symcon-Geräteobjekte.
+
+### 33.6 Neue verbindliche Arbeitsweise für größere Datenmengen
+
+- Große JSON-Dateien und Testausgaben werden künftig im privaten Repository `HW20_Symcon_Testdata` abgelegt, nicht im Chat und nicht im produktiven Quellcode-Repository.
+- Im Chat wird nur noch der exakte Repository-Pfad und die gewünschte Prüfung genannt.
+- Bei jeder Analyse wird die konkrete Datei direkt aus dem Testdaten-Repository gelesen; Dateinamen oder frühere Zusammenfassungen ersetzen nicht die aktuelle Datei.
+- Vor der Ablage werden Zugangsdaten, Tokens, Passwörter und private Schlüssel entfernt. Reale IP-Adressen und persönliche Gerätenamen werden soweit möglich anonymisiert.
+- Testdaten werden nicht in den Modulordner eingecheckt und gelangen dadurch nicht über den Symcon-Modulupdateweg auf die Symbox.
+- Der aktuelle Testdatenstand wird nicht automatisch in `HW20_Symcon` gespiegelt.
+
+### 33.7 Verbindliche Arbeitsregeln für neue Chats
+
+1. Zu Beginn eines neuen HW20-Chats zuerst den aktuellen GitHub-Stand prüfen, insbesondere Branch, HEAD, Projektstatus und betroffene Quellcodedateien.
+2. Für produktiven Code ausschließlich `autopool123/HW20_Symcon` verwenden.
+3. Für größere Testdaten ausschließlich `autopool123/HW20_Symcon_Testdata` verwenden.
+4. Vor jeder PHP-Änderung den konkreten Änderungsvorschlag erläutern und die Zustimmung des Nutzers abwarten.
+5. Keine Änderungen auf `main`, solange sie nicht ausdrücklich vereinbart sind. Laufende Entwicklung bleibt auf dem dafür vorgesehenen Feature-Branch.
+6. Legacy-Dateien bleiben historische Referenz und werden nicht verändert.
+7. Änderungen und Tests erst dann als abgeschlossen dokumentieren, wenn sie im aktuellen Quellcode bzw. durch den jeweiligen Test bestätigt sind.
+8. Schrittweise vorgehen und jeweils nur den nächsten abgestimmten Arbeitsschritt bearbeiten.
+
+### 33.8 Nächster konkreter Einstieg
+
+Der erfolgreiche lesende Abruf liegt als Fixture im separaten Testdaten-Repository vor. Als nächstes ist die rohe Hue-API-Antwort systematisch gegen das in Abschnitt 32.9 festgelegte normalisierte Inventory-Datenmodell zu prüfen.
+
+Dabei sind insbesondere die Abbildung von `product_data` und `metadata`, die Erhaltung aller Service-Referenzen, Rooms-/Zones-Children und der gültige Fall eines Devices ohne Light-Service zu untersuchen.
+
+Danach wird der erste Schritt zur Normalisierung und Speicherung abgestimmt. Es erfolgt keine weitere PHP-Änderung ohne vorherige Zustimmung des Nutzers.
+
+**Status:** Repository-Trennung eingerichtet und geprüft; APIResponse-Fixture übertragen und ausgewertet; lesender Inventory-Abruf erfolgreich. Normalisierung, persistente Speicherung und DeviceManager-Synchronisierung sind noch nicht implementiert.
+
+
+---
+
+## 34. Arbeitssitzung – 13.12.2026: HueInventory-Implementierung und Multi-Bridge-Tests
+
+### 34.1 Implementierungsstand
+
+Auf dem Feature-Branch `feature/hue-inventory-variable` wurde die Normalisierung, Validierung und persistente Speicherung des gemeinsamen Multi-Bridge-Inventories implementiert.
+
+Betroffene Dateien:
+- `HW20_HueBridge/module.php`
+- `library.json` (Build 3)
+- diese Projektdokumentation
+
+Die Implementierung umfasst:
+- `NormalizeBridgeInventory()`: Überführung der Hue-API-v2-Ressourcen in das festgelegte Inventory-Schema sowie Struktur- und Duplikatprüfung.
+- `UpdateHueInventory()`: Abruf, Normalisierung und Validierung aller ausgewählten Bridges; Speicherung erst nach erfolgreichem Abschluss aller ausgewählten Abrufe.
+- Dispatcher-Auftrag `update_inventory`:
+  - ohne `bridge`: vollständiger Lauf über alle in `HW20_HUE_BRIDGES` konfigurierten Bridges,
+  - mit `bridge`: gezieltes Teil-Update dieser Bridge; nicht ausgewählte Bridge-Datensätze bleiben erhalten.
+
+Die Speicherung erfolgt in der Stringvariable `HueInventory`. HueData und Symcon-Geräteobjekte werden durch diesen Schritt nicht synchronisiert oder verändert.
+
+### 34.2 Laufzeittests und bestätigte Ergebnisse
+
+Der Nutzer hat den Feature-Branch auf die Symbox übernommen und den PHP-Syntaxcheck für `HW20_HueBridge/module.php` erfolgreich ausgeführt.
+
+**Test 1 – gezieltes Update PENTHAUS**
+- Auftrag mit `bridge = PENTHAUS` und `update_inventory = true`.
+- Die Variable `HueInventory` wurde erfolgreich geschrieben.
+- Ergebnis: 41 Devices, 8 Rooms, 20 Zones.
+- Die gespeicherte Ausgabe wurde in `HW20_Symcon_Testdata/api/ApiResponse.json` abgelegt und strukturell geprüft.
+
+**Test 2 – erstmaliger vollständiger Aufbau beider Bridges**
+- Vor dem Lauf wurde die bestehende `HueInventory`-Variable für den Erstaufbau geleert.
+- Auftrag ohne Bridge-Angabe:
+  ```json
+  {
+    "update_inventory": true
+  }
+  ```
+- Die aktuelle Datei `HW20_Symcon_Testdata/api/ApiResponse.json` enthält anschließend:
+  - `definitions.bridges`: `SPA`, `PENTHAUS`
+  - SPA: 21 Devices, 6 Rooms, 15 Zones
+  - PENTHAUS: 41 Devices, 8 Rooms, 20 Zones
+- Beide Bridge-Datensätze sind vorhanden; die deklarierten Bridge-Keys stimmen mit den tatsächlichen Schlüsseln unter `bridges` überein.
+- Keine doppelten Ressourcen-IDs innerhalb der jeweiligen Ressourcenbereiche.
+- Keine fehlenden Pflicht-IDs oder Namen und keine strukturell ungültigen Service-/Child-Referenzen.
+- Devices ohne Light-Service wurden erhalten (SPA: 2; PENTHAUS: 1), wie im Datenmodell vorgesehen.
+
+**Bewertung:** Der gezielte PENTHAUS-Lauf und der erstmalige vollständige Multi-Bridge-Aufbau sind auf der Symbox erfolgreich durchgeführt und anhand der gespeicherten Inventory-Ausgabe geprüft. Die DeviceManager-Synchronisierung ist damit ausdrücklich noch nicht getestet.
+
+### 34.3 Offene Aufgaben – nächste Arbeitssitzung
+
+1. **Fehlerfall beim vollständigen Update testen (zurückgestellt):**
+   - Test erst in einer späteren Arbeitssitzung durchführen; heute Abend ist dafür vorgesehen.
+   - Eine der konfigurierten Bridges (vorgesehen: SPA) während des vollständigen Updates vorübergehend unerreichbar machen, während die andere Bridge erreichbar bleibt.
+   - Auftrag: `{"update_inventory": true}`.
+   - Erwartung: `ok = false`, `saved = false`; die bestehende `HueInventory`-Variable muss vollständig unverändert bleiben.
+   - Vor dem Test den aktuellen Inhalt sichern. Nach dem Test die Bridge wieder verbinden und die Variable erneut auslesen.
+   - Keine PHP-Änderung für diesen Test vornehmen.
+
+2. **Bisheriges HueInventory-Script außer Betrieb nehmen und später löschen:**
+   - Das bisherige/alte HueInventory-Script darf nach Umstellung auf die neue Inventory-Erzeugung nicht mehr ausgeführt werden.
+   - In einer späteren Arbeitssitzung zunächst das konkrete alte Script bzw. dessen Aufruf-/Ereignisverknüpfungen in Symcon eindeutig identifizieren.
+   - Ausführung und automatische Auslöser deaktivieren bzw. entfernen, sodass es das neue `HueInventory` nicht mehr überschreiben oder anderweitig beeinflussen kann.
+   - Erst nach Prüfung, dass die neue `UpdateHueInventory()`-Funktion den benötigten Ersatz bereitstellt und keine Abhängigkeiten mehr bestehen, das alte Script löschen.
+   - Vorher keine Löschung und keine Änderungen an produktiven Symcon-Objekten ohne Abstimmung.
+
+3. **Danach:** Konzept und Umfang der späteren DeviceManager-Synchronisierung aus dem Inventory separat abstimmen. Bis dahin bleiben HueData und Symcon-Objekte von der Inventory-Aktualisierung unberührt.
+
+### 34.4 Verbindlicher Wiedereinstieg
+
+Beim nächsten HW20-Termin zuerst den aktuellen GitHub-Stand auf `feature/hue-inventory-variable` prüfen und diese offenen Aufgaben in der oben genannten Reihenfolge bearbeiten. Keine PHP- oder Symcon-Objektänderungen ohne vorherige Abstimmung.
+
+
+### 34.5 Nachtrag – vollständige Bestandsprüfung bei Teilaktualisierung
+
+Nach dem ersten Inventory-Lauf wurde `UpdateHueInventory()` um eine vollständige Prüfung des bereits gespeicherten Inventory ergänzt.
+
+Die neue private Methode `ValidateHueInventory()` prüft insbesondere:
+- JSON-Objekt und unterstützte Version 1,
+- ISO-8601-Zeitstempel in `updated`,
+- Definition des Bridge-Mapping-Constants,
+- eindeutige Bridge-Key-Liste und Übereinstimmung mit den gespeicherten Bridge-Datensätzen,
+- Pflichtfelder der Bridge-Datensätze,
+- Devices, Rooms und Zones einschließlich eindeutiger Ressourcen-IDs,
+- Service- und Child-Referenzen mit nichtleeren `rid`- und `rtype`-Werten.
+
+Bei einer gezielten Teilaktualisierung wird das vollständige vorhandene Inventory geprüft, bevor nicht ausgewählte Bridge-Datensätze übernommen werden. Ein leeres Inventory bleibt für einen initialen gezielten Aufbau zulässig. Ein vollständiger Neuaufbau benötigt den bisherigen Inhalt nicht und kann ein beschädigtes Inventory ersetzen.
+
+Fehlerantworten der Aktualisierung enthalten einheitlich `ok = false` und `saved = false`. Der Erfolg wird nur gemeldet, wenn `SetValueString()` erfolgreich zurückkehrt.
+
+**Laufzeittest nach dieser Änderung – erfolgreicher gezielter PENTHAUS-Lauf**
+- Vorhandenes vollständiges Inventory mit SPA und PENTHAUS wurde als Ausgangspunkt verwendet.
+- PENTHAUS wurde gezielt aktualisiert.
+- Die Ausgabe enthält weiterhin beide Bridges: SPA mit 21 Devices, 6 Rooms und 15 Zones; PENTHAUS mit 41 Devices, 8 Rooms und 20 Zones.
+- Die gespeicherte Ausgabe wurde aus `HW20_Symcon_Testdata/api/ApiResponse.json` gelesen und strukturell geprüft. Es wurden keine doppelten Ressourcen-IDs, fehlenden Pflichtfelder oder ungültigen Referenzen festgestellt.
+- Damit ist bestätigt, dass die Bestandsprüfung ein gültiges vorhandenes Inventory akzeptiert und die nicht ausgewählte SPA-Bridge erhält.
+
+**Negativtest – fehlerhafter nicht ausgewählter Bridge-Datensatz**
+- Im vorhandenen Inventory wurde testweise der Pflichtwert `bridges.SPA.name` auf einen leeren String gesetzt.
+- Anschließend wurde ein gezieltes PENTHAUS-Update ausgeführt.
+- Ergebnis:
+  ```json
+  {
+    "ok": false,
+    "saved": false,
+    "errors": [
+      "Vorhandenes HueInventory ist ungültig. Es wurde nichts überschrieben.",
+      "Bridge SPA: ungültiges Feld name."
+    ]
+  }
+  ```
+- Der Nutzer bestätigte, dass die `HueInventory`-Variable nicht verändert wurde.
+- Danach wurde der ursprüngliche SPA-Name `Hue-SPA-002-66` wiederhergestellt.
+
+**Bewertung:** Die vollständige Bestandsprüfung bei Teilaktualisierungen ist auf der Symbox sowohl im Positiv- als auch im Negativfall erfolgreich geprüft. Der Schutz vor dem Überschreiben eines fehlerhaften, nicht ausgewählten Bridge-Datensatzes funktioniert wie vorgesehen.
+
+### 34.6 Merge- und Restprüfungsstatus
+
+PR #1 (`feature/hue-inventory-variable` → `main`) ist zum Zeitpunkt dieses Nachtrags offen und von GitHub als mergefähig gemeldet. Die Änderungen betreffen weiterhin die drei vorgesehenen Dateien: `module.php`, `library.json` und diese Projektdokumentation.
+
+Noch offen:
+1. Fehlerfall beim vollständigen Update mit einer nicht erreichbaren konfigurierten Bridge; erwartet wird `ok = false`, `saved = false` und eine unveränderte Inventory-Variable.
+2. Altes HueInventory-Script und seine Auslöser identifizieren, außer Betrieb nehmen und erst nach Abhängigkeitsprüfung löschen.
+3. Konzept und Umfang der späteren DeviceManager-Synchronisierung abstimmen.
+
+Der Merge nach `main` ist noch nicht erfolgt und benötigt die ausdrückliche Freigabe des Nutzers. Bis dahin bleibt die Entwicklung auf dem Feature-Branch.

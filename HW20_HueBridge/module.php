@@ -52,6 +52,13 @@ class HW20_HueBridge extends IPSModule
             '~TextBox',
             91
         );
+
+        $this->RegisterVariableString(
+            'HueInventory',
+            'Hue Inventory',
+            '~TextBox',
+            92
+        );
     }
 
     public function Destroy()
@@ -374,6 +381,544 @@ $this->SendDebug(
 
 
     /**
+     * Liest die drei Hue-Ressourcenbereiche einer Bridge für den
+     * späteren Inventory-Aufbau aus.
+     *
+     * Diese Methode speichert keine Daten und verändert weder HueData
+     * noch native Symcon-Variablen.
+     *
+     * @param string $BridgeKey
+     * @return array
+     */
+    private function FetchBridgeInventory(string $BridgeKey): array
+    {
+        $BridgeKey = strtoupper(trim($BridgeKey));
+
+        if ($BridgeKey === '') {
+            return [
+                'ok' => false,
+                'bridge' => '',
+                'devices' => [],
+                'rooms' => [],
+                'zones' => [],
+                'errors' => ['BridgeKey darf nicht leer sein.']
+            ];
+        }
+
+        if (!$this->EnsureHueApi()) {
+            return [
+                'ok' => false,
+                'bridge' => $BridgeKey,
+                'devices' => [],
+                'rooms' => [],
+                'zones' => [],
+                'errors' => ['HueApi konnte nicht initialisiert werden.']
+            ];
+        }
+
+        $Result = $this->HueRequestMultiple(
+            $BridgeKey,
+            ['device', 'room', 'zone']
+        );
+
+        if (empty($Result['ok'])) {
+            return [
+                'ok' => false,
+                'bridge' => $BridgeKey,
+                'devices' => [],
+                'rooms' => [],
+                'zones' => [],
+                'errors' => is_array($Result['errors'] ?? null)
+                    ? $Result['errors']
+                    : ['Hue-Ressourcen konnten nicht vollständig abgerufen werden.']
+            ];
+        }
+
+        $Resources = $Result['resources'] ?? [];
+
+        foreach (['device', 'room', 'zone'] as $ResourceType) {
+            if (
+                !isset($Resources[$ResourceType])
+                || !is_array($Resources[$ResourceType])
+                || empty($Resources[$ResourceType]['ok'])
+                || !isset($Resources[$ResourceType]['data'])
+                || !is_array($Resources[$ResourceType]['data'])
+            ) {
+                return [
+                    'ok' => false,
+                    'bridge' => $BridgeKey,
+                    'devices' => [],
+                    'rooms' => [],
+                    'zones' => [],
+                    'errors' => [
+                        'Ungültige oder fehlende Antwort für Ressource: '
+                        . $ResourceType
+                    ]
+                ];
+            }
+        }
+
+        return [
+            'ok' => true,
+            'bridge' => $BridgeKey,
+            'devices' => $Resources['device']['data'],
+            'rooms' => $Resources['room']['data'],
+            'zones' => $Resources['zone']['data'],
+            'errors' => []
+        ];
+    }
+
+
+
+
+
+    /**
+     * Normalisiert und validiert die drei Hue-Ressourcenbereiche einer Bridge.
+     *
+     * @param array $Raw
+     * @param array $BridgeConfig
+     * @return array
+     */
+    private function NormalizeBridgeInventory(array $Raw, array $BridgeConfig): array
+    {
+        $BridgeKey = strtoupper(trim((string)($BridgeConfig['key'] ?? '')));
+
+        if (
+            empty($Raw['ok'])
+            || !isset($Raw['devices'], $Raw['rooms'], $Raw['zones'])
+            || !is_array($Raw['devices'])
+            || !is_array($Raw['rooms'])
+            || !is_array($Raw['zones'])
+            || $BridgeKey === ''
+        ) {
+            return [
+                'ok' => false,
+                'errors' => ['Unvollständige Rohdaten oder Bridge-Konfiguration.']
+            ];
+        }
+
+        $NormalizeReferences = static function (
+            $References,
+            string $FieldName
+        ): array {
+            if (!is_array($References)) {
+                throw new InvalidArgumentException($FieldName . ' muss ein Array sein.');
+            }
+
+            $Normalized = [];
+
+            foreach ($References as $Index => $Reference) {
+                if (
+                    !is_array($Reference)
+                    || !is_string($Reference['rid'] ?? null)
+                    || trim($Reference['rid']) === ''
+                    || !is_string($Reference['rtype'] ?? null)
+                    || trim($Reference['rtype']) === ''
+                ) {
+                    throw new InvalidArgumentException(
+                        $FieldName . '[' . $Index . '] benötigt nichtleere rid- und rtype-Werte.'
+                    );
+                }
+
+                $Normalized[] = [
+                    'rid' => trim($Reference['rid']),
+                    'rtype' => trim($Reference['rtype'])
+                ];
+            }
+
+            return $Normalized;
+        };
+
+        try {
+            $Devices = [];
+            $DeviceIDs = [];
+
+            foreach ($Raw['devices'] as $Index => $Device) {
+                if (
+                    !is_array($Device)
+                    || !is_string($Device['id'] ?? null)
+                    || trim($Device['id']) === ''
+                ) {
+                    throw new InvalidArgumentException(
+                        'devices[' . $Index . '] besitzt keine gültige id.'
+                    );
+                }
+
+                $ID = trim($Device['id']);
+                if (isset($DeviceIDs[$ID])) {
+                    throw new InvalidArgumentException('Doppelte Device-ID: ' . $ID);
+                }
+                $DeviceIDs[$ID] = true;
+
+                $Metadata = $Device['metadata'] ?? [];
+                $ProductData = $Device['product_data'] ?? [];
+
+                if (!is_array($Metadata) || !is_array($ProductData)) {
+                    throw new InvalidArgumentException(
+                        'Ungültige metadata/product_data-Struktur bei Device ' . $ID
+                    );
+                }
+
+                $Name = $Metadata['name'] ?? null;
+                if (!is_string($Name) || trim($Name) === '') {
+                    throw new InvalidArgumentException(
+                        'Device ' . $ID . ' besitzt keinen gültigen Namen.'
+                    );
+                }
+
+                $Entry = [
+                    'id' => $ID,
+                    'name' => trim($Name),
+                    'services' => $NormalizeReferences(
+                        $Device['services'] ?? null,
+                        'Device ' . $ID . ' services'
+                    )
+                ];
+
+                if (isset($Device['id_v1']) && is_string($Device['id_v1']) && trim($Device['id_v1']) !== '') {
+                    $Entry['id_v1'] = trim($Device['id_v1']);
+                }
+                if (isset($Metadata['archetype']) && is_string($Metadata['archetype']) && trim($Metadata['archetype']) !== '') {
+                    $Entry['archetype'] = trim($Metadata['archetype']);
+                }
+
+                $OptionalProductFields = [
+                    'manufacturer_name' => 'manufacturer',
+                    'product_name' => 'product_name',
+                    'model_id' => 'model_id',
+                    'product_archetype' => 'product_archetype',
+                    'software_version' => 'software_version'
+                ];
+
+                foreach ($OptionalProductFields as $SourceField => $TargetField) {
+                    if (
+                        isset($ProductData[$SourceField])
+                        && is_string($ProductData[$SourceField])
+                        && trim($ProductData[$SourceField]) !== ''
+                    ) {
+                        $Entry[$TargetField] = trim($ProductData[$SourceField]);
+                    }
+                }
+
+                $Devices[] = $Entry;
+            }
+
+            $NormalizeGroups = static function (
+                array $Resources,
+                string $ResourceName
+            ) use ($NormalizeReferences): array {
+                $Entries = [];
+                $IDs = [];
+
+                foreach ($Resources as $Index => $Resource) {
+                    if (
+                        !is_array($Resource)
+                        || !is_string($Resource['id'] ?? null)
+                        || trim($Resource['id']) === ''
+                    ) {
+                        throw new InvalidArgumentException(
+                            $ResourceName . '[' . $Index . '] besitzt keine gültige id.'
+                        );
+                    }
+
+                    $ID = trim($Resource['id']);
+                    if (isset($IDs[$ID])) {
+                        throw new InvalidArgumentException(
+                            'Doppelte ' . $ResourceName . '-ID: ' . $ID
+                        );
+                    }
+                    $IDs[$ID] = true;
+
+                    $Metadata = $Resource['metadata'] ?? [];
+                    if (!is_array($Metadata)) {
+                        throw new InvalidArgumentException(
+                            'Ungültige metadata-Struktur bei ' . $ResourceName . ' ' . $ID
+                        );
+                    }
+
+                    $Name = $Metadata['name'] ?? null;
+                    if (!is_string($Name) || trim($Name) === '') {
+                        throw new InvalidArgumentException(
+                            $ResourceName . ' ' . $ID . ' besitzt keinen gültigen Namen.'
+                        );
+                    }
+
+                    $Entry = [
+                        'id' => $ID,
+                        'name' => trim($Name),
+                        'children' => $NormalizeReferences(
+                            $Resource['children'] ?? null,
+                            $ResourceName . ' ' . $ID . ' children'
+                        )
+                    ];
+
+                    if (isset($Resource['id_v1']) && is_string($Resource['id_v1']) && trim($Resource['id_v1']) !== '') {
+                        $Entry['id_v1'] = trim($Resource['id_v1']);
+                    }
+
+                    $Entries[] = $Entry;
+                }
+
+                return $Entries;
+            };
+
+            return [
+                'ok' => true,
+                'data' => [
+                    'name' => trim((string)($BridgeConfig['name'] ?? $BridgeKey)),
+                    'ip' => trim((string)($BridgeConfig['ip'] ?? '')),
+                    'devices' => $Devices,
+                    'rooms' => $NormalizeGroups($Raw['rooms'], 'Room'),
+                    'zones' => $NormalizeGroups($Raw['zones'], 'Zone')
+                ],
+                'errors' => []
+            ];
+        } catch (Throwable $Exception) {
+            return [
+                'ok' => false,
+                'errors' => [$Exception->getMessage()]
+            ];
+        }
+    }
+
+
+    /**
+     * Prüft die vollständige Struktur eines vorhandenen HueInventory.
+     * Zusätzliche Felder bleiben erlaubt; Objekte und Listen werden anhand
+     * des JSON-Typs unterschieden.
+     */
+    private function ValidateHueInventory($Inventory): array
+    {
+        try {
+            if (!is_object($Inventory) || ($Inventory->version ?? null) !== 1) {
+                throw new InvalidArgumentException('Inventory muss ein JSON-Objekt der Version 1 sein.');
+            }
+
+            if (!isset($Inventory->updated) || !is_string($Inventory->updated)) {
+                throw new InvalidArgumentException('updated fehlt oder ist kein Zeitstempel.');
+            }
+            $Timestamp = DateTimeImmutable::createFromFormat(DateTimeInterface::ATOM, $Inventory->updated);
+            $DateErrors = DateTimeImmutable::getLastErrors();
+            if ($Timestamp === false || ($DateErrors !== false && (
+                $DateErrors['warning_count'] > 0 || $DateErrors['error_count'] > 0
+            ))) {
+                throw new InvalidArgumentException('updated muss ein ISO-8601-Zeitstempel mit Zeitzone sein.');
+            }
+
+            if (
+                !isset($Inventory->definitions)
+                || !is_object($Inventory->definitions)
+                || ($Inventory->definitions->bridge_mapping_constant ?? null) !== 'HW20_HUE_BRIDGES'
+                || !isset($Inventory->definitions->bridges)
+                || !is_array($Inventory->definitions->bridges)
+            ) {
+                throw new InvalidArgumentException('definitions ist unvollständig oder ungültig.');
+            }
+
+            $DefinedKeys = [];
+            foreach ($Inventory->definitions->bridges as $Index => $Key) {
+                if (!is_int($Index) || $Index !== count($DefinedKeys)
+                    || !is_string($Key) || trim($Key) === ''
+                    || in_array($Key, $DefinedKeys, true)) {
+                    throw new InvalidArgumentException('definitions.bridges muss eine Liste eindeutiger Bridge-Keys sein.');
+                }
+                $DefinedKeys[] = $Key;
+            }
+
+            if (!isset($Inventory->bridges) || !is_object($Inventory->bridges)) {
+                throw new InvalidArgumentException('bridges muss ein JSON-Objekt sein.');
+            }
+            $BridgeRecords = get_object_vars($Inventory->bridges);
+            $ActualKeys = array_keys($BridgeRecords);
+            $ExpectedKeys = $DefinedKeys;
+            sort($ActualKeys);
+            sort($ExpectedKeys);
+            if ($ActualKeys !== $ExpectedKeys) {
+                throw new InvalidArgumentException('definitions.bridges stimmt nicht mit den Bridge-Datensätzen überein.');
+            }
+
+            $ValidateRefs = static function ($Refs, string $Field): void {
+                if (!is_array($Refs)) {
+                    throw new InvalidArgumentException($Field . ' muss eine Liste sein.');
+                }
+                foreach ($Refs as $Index => $Ref) {
+                    if (!is_object($Ref) || !isset($Ref->rid, $Ref->rtype)
+                        || !is_string($Ref->rid) || trim($Ref->rid) === ''
+                        || !is_string($Ref->rtype) || trim($Ref->rtype) === '') {
+                        throw new InvalidArgumentException($Field . '[' . $Index . '] benötigt nichtleere rid- und rtype-Werte.');
+                    }
+                }
+            };
+
+            foreach ($BridgeRecords as $BridgeKey => $Bridge) {
+                if (!is_object($Bridge)) {
+                    throw new InvalidArgumentException('Bridge ' . $BridgeKey . ' muss ein JSON-Objekt sein.');
+                }
+                foreach (['name', 'ip'] as $Field) {
+                    if (!isset($Bridge->$Field) || !is_string($Bridge->$Field) || trim($Bridge->$Field) === '') {
+                        throw new InvalidArgumentException('Bridge ' . $BridgeKey . ': ungültiges Feld ' . $Field . '.');
+                    }
+                }
+
+                foreach (['devices', 'rooms', 'zones'] as $Type) {
+                    if (!isset($Bridge->$Type) || !is_array($Bridge->$Type)) {
+                        throw new InvalidArgumentException('Bridge ' . $BridgeKey . ': ' . $Type . ' muss eine Liste sein.');
+                    }
+                    $IDs = [];
+                    foreach ($Bridge->$Type as $Index => $Resource) {
+                        if (!is_object($Resource) || !isset($Resource->id, $Resource->name)
+                            || !is_string($Resource->id) || trim($Resource->id) === ''
+                            || !is_string($Resource->name) || trim($Resource->name) === '') {
+                            throw new InvalidArgumentException('Bridge ' . $BridgeKey . ': ' . $Type . '[' . $Index . '] benötigt id und name.');
+                        }
+                        if (in_array($Resource->id, $IDs, true)) {
+                            throw new InvalidArgumentException('Bridge ' . $BridgeKey . ': doppelte ID in ' . $Type . ': ' . $Resource->id);
+                        }
+                        $IDs[] = $Resource->id;
+
+                        $RefField = $Type === 'devices' ? 'services' : 'children';
+                        if (!property_exists($Resource, $RefField)) {
+                            throw new InvalidArgumentException('Bridge ' . $BridgeKey . ': ' . $Type . '[' . $Index . '] benötigt ' . $RefField . '.');
+                        }
+                        $ValidateRefs($Resource->$RefField, 'Bridge ' . $BridgeKey . ' ' . $Type . '[' . $Index . '] ' . $RefField);
+
+                        foreach (['id_v1', 'archetype', 'manufacturer', 'product_name', 'model_id', 'product_archetype', 'software_version'] as $Optional) {
+                            if (property_exists($Resource, $Optional) && $Resource->$Optional !== null
+                                && (!is_string($Resource->$Optional) || trim($Resource->$Optional) === '')) {
+                                throw new InvalidArgumentException('Bridge ' . $BridgeKey . ': ungültiges optionales Feld ' . $Optional . '.');
+                            }
+                        }
+                    }
+                }
+            }
+
+            return ['ok' => true, 'errors' => []];
+        } catch (Throwable $Exception) {
+            return ['ok' => false, 'errors' => [$Exception->getMessage()]];
+        }
+    }
+
+
+    /**
+     * Aktualisiert alle konfigurierten Bridges oder gezielt eine Bridge.
+     * Bei einer Teilaktualisierung wird das vollständige vorhandene Inventory
+     * geprüft, bevor unveränderte Bridge-Datensätze übernommen werden.
+     * Ein vollständiger Neuaufbau benötigt den alten Inhalt nicht.
+     */
+    private function UpdateHueInventory(?string $SelectedBridge = null): array
+    {
+        $Failure = static function (array $Errors, ?string $Bridge = null): array {
+            $Result = ['ok' => false, 'saved' => false, 'errors' => $Errors];
+            if ($Bridge !== null) {
+                $Result['bridge'] = $Bridge;
+            }
+            return $Result;
+        };
+
+        if (!$this->LoadSecrets()) {
+            return $Failure(['Hue-Bridge-Konfiguration konnte nicht geladen werden.']);
+        }
+        if (!defined('HW20_HUE_BRIDGES') || !is_array(HW20_HUE_BRIDGES) || count(HW20_HUE_BRIDGES) === 0) {
+            return $Failure(['Es sind keine Hue-Bridges konfiguriert.']);
+        }
+
+        $SelectedBridge = $SelectedBridge !== null ? strtoupper(trim($SelectedBridge)) : null;
+        if ($SelectedBridge !== null && $SelectedBridge === '') {
+            return $Failure(['Der angegebene Bridge-Key ist leer.']);
+        }
+
+        $BridgeKeys = $SelectedBridge !== null
+            ? [$SelectedBridge]
+            : array_map('strval', array_keys(HW20_HUE_BRIDGES));
+
+        foreach ($BridgeKeys as $BridgeKey) {
+            if (!isset(HW20_HUE_BRIDGES[$BridgeKey])) {
+                return $Failure(['Unbekannter Bridge-Key.'], $BridgeKey);
+            }
+        }
+
+        $InventoryID = $this->GetIDForIdent('HueInventory');
+        $ExistingJSON = GetValueString($InventoryID);
+        $Existing = [];
+
+        // Bei gezielten Updates werden bestehende Bridge-Datensätze erhalten.
+        // Ein leeres Inventory ist für den initialen gezielten Aufbau zulässig.
+        if ($SelectedBridge !== null && trim($ExistingJSON) !== '') {
+            $ExistingObject = json_decode($ExistingJSON);
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                return $Failure(['Vorhandenes HueInventory enthält ungültiges JSON. Es wurde nichts überschrieben.']);
+            }
+
+            $Validation = $this->ValidateHueInventory($ExistingObject);
+            if (empty($Validation['ok'])) {
+                return $Failure(array_merge(
+                    ['Vorhandenes HueInventory ist ungültig. Es wurde nichts überschrieben.'],
+                    $Validation['errors'] ?? []
+                ));
+            }
+
+            $Existing = json_decode($ExistingJSON, true);
+            if (!is_array($Existing)) {
+                return $Failure(['Vorhandenes HueInventory konnte nicht übernommen werden.']);
+            }
+        }
+
+        $NewBridges = $SelectedBridge === null ? [] : ($Existing['bridges'] ?? []);
+        $Counts = [];
+
+        foreach ($BridgeKeys as $BridgeKey) {
+            $Config = $this->ResolveBridgeConfig($BridgeKey);
+            if ($Config === null) {
+                return $Failure(['Bridge-Konfiguration konnte nicht aufgelöst werden.'], $BridgeKey);
+            }
+
+            $Raw = $this->FetchBridgeInventory($BridgeKey);
+            if (empty($Raw['ok'])) {
+                return $Failure($Raw['errors'] ?? ['Hue-Ressourcen konnten nicht abgerufen werden.'], $BridgeKey);
+            }
+
+            $Normalized = $this->NormalizeBridgeInventory($Raw, $Config);
+            if (empty($Normalized['ok'])) {
+                return $Failure($Normalized['errors'] ?? ['Inventory-Validierung fehlgeschlagen.'], $BridgeKey);
+            }
+
+            $NewBridges[$BridgeKey] = $Normalized['data'];
+            $Counts[$BridgeKey] = [
+                'devices' => count($Normalized['data']['devices']),
+                'rooms' => count($Normalized['data']['rooms']),
+                'zones' => count($Normalized['data']['zones'])
+            ];
+        }
+
+        $Inventory = [
+            'version' => 1,
+            'updated' => date('c'),
+            'definitions' => [
+                'bridge_mapping_constant' => 'HW20_HUE_BRIDGES',
+                'bridges' => array_values(array_keys($NewBridges))
+            ],
+            'bridges' => $NewBridges
+        ];
+
+        $JSON = json_encode($Inventory, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+        if ($JSON === false) {
+            return $Failure(['HueInventory konnte nicht als JSON kodiert werden: ' . json_last_error_msg()]);
+        }
+        if (!SetValueString($InventoryID, $JSON)) {
+            return $Failure(['HueInventory konnte nicht in die Symcon-Variable geschrieben werden.']);
+        }
+
+        return [
+            'ok' => true,
+            'saved' => true,
+            'updated' => $Inventory['updated'],
+            'bridges' => $Counts,
+            'bridge_count' => count($NewBridges)
+        ];
+    }
+
+
+    /**
      * Prüft die zentrale Hue-Konfiguration aller eingetragenen Bridges.
      */
     private function TestHueEnvironment(): void
@@ -472,6 +1017,8 @@ $this->SendDebug(
                 'read_teach_states',
                 'teach_hue_scene',
                 'set_zone_safe',
+                'test_fetch_inventory',
+                'update_inventory',
                 'resources'
             ] as $Candidate
         ) {
@@ -638,6 +1185,44 @@ $this->SendDebug(
 
                 $ControlManager = new HW20_HueControlManager($this->HueApi);
                 return $ControlManager->SetZoneSafe($ZoneObjectID, $Settings);
+
+
+            // Lesender Laufzeittest der Inventory-Ressourcen ohne Speicherung.
+            case 'test_fetch_inventory':
+                if (($Request['test_fetch_inventory'] ?? null) !== true) {
+                    return [
+                        'ok' => false,
+                        'bridge' => strtoupper(trim($BridgeKey)),
+                        'errors' => ['test_fetch_inventory muss true sein.']
+                    ];
+                }
+
+                if (trim($BridgeKey) === '') {
+                    return [
+                        'ok' => false,
+                        'bridge' => '',
+                        'errors' => ['bridge muss einen gültigen BridgeKey enthalten.']
+                    ];
+                }
+
+                return $this->FetchBridgeInventory($BridgeKey);
+
+
+            // Normalisiert, validiert und speichert das Multi-Bridge-Inventory.
+            case 'update_inventory':
+                if (($Request['update_inventory'] ?? null) !== true) {
+                    return [
+                        'ok' => false,
+                        'errors' => ['update_inventory muss true sein.'],
+                        'saved' => false
+                    ];
+                }
+
+                return $this->UpdateHueInventory(
+                    array_key_exists('bridge', $Request)
+                        ? (string)$Request['bridge']
+                        : null
+                );
 
 
             // Sammelabfrage: mehrere GET-Ressourcen in einem Modulaufruf.
