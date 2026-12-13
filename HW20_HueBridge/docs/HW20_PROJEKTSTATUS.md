@@ -2064,3 +2064,35 @@ Den installierten PHP-Code auf der Symbox mit `HW20_HueBridge/module.php` aus Gi
 
 Zuerst den aktuellen GitHub-Stand auf `main` prüfen. Der letzte bestätigte Merge-Commit ist `54c96d804259c53de84fa5c6a7a14abfac6e4d36`. Danach den installierten `module.php`-Stand auf der Symbox mit GitHub-`main` vergleichen. Anschließend die offenen Aufgaben aus Abschnitt 34.3/34.7 in Abstimmung mit dem Nutzer fortsetzen. Keine PHP- oder Symcon-Objektänderungen ohne vorherige Zustimmung.
 
+### 34.8 Symbox-Codekontrolle nach dem Merge (13.12.2026)
+
+Der Nutzer hat die installierte Datei `HW20_HueBridge/module.php` über WinSCP auf der Symbox im Editor geöffnet und folgende gezielte Suchen durchgeführt:
+
+- `ValidateHueInventory()`: gefunden.
+- `UpdateHueInventory()`: gefunden.
+- `update_inventory`: im Dispatcher gefunden.
+
+Zusätzlich wurde die installierte `library.json` ausgelesen. Sie enthält:
+- Repository-ID: `{C4127120-21D8-CDD0-0B8F-B3A4CE15C8B3}`
+- Name: `HW20_Symcon`
+- URL: `https://github.com/autopool123/HW20_Symcon`
+- Version: `1.0`
+- Build: `3`
+- Kompatibilität: Symcon `7.1`
+
+**Bewertung und Grenze der Prüfung**
+
+Die gezielten Funktions- und Dispatcher-Merkmale sowie Build 3 sind auf der Symbox vorhanden. Das ist eine positive inhaltliche Plausibilitätskontrolle und stützt die Annahme, dass der neue Inventory-Code installiert ist. Es wurde jedoch kein vollständiger bytegenauer Vergleich bzw. Prüfsummenvergleich der installierten Dateien mit GitHub-`main` durchgeführt. Der exakte Dateistand ist daher nicht kryptografisch verifiziert. Es wurde bei dieser Kontrolle nichts auf der Symbox verändert.
+
+**Nächster Arbeitsschritt – für den nächsten Termin zurückgestellt**
+
+Der Nutzer hat entschieden, den Fehlerfalltest auf den nächsten Tag zu verschieben. Geplant ist der vollständige Inventory-Update-Aufruf bei vorübergehend nicht erreichbarer konfigurierter Bridge. Erwartung: `ok = false`, `saved = false` und die bestehende `HueInventory`-Variable bleibt vollständig unverändert. Vorher den aktuellen Inhalt sichern; nach dem Test die Bridge wieder erreichbar machen und den Variableninhalt erneut kontrollieren. Keine PHP-Änderung für diesen Test.
+
+**Wiedereinstieg für einen neuen Chat**
+
+1. Zuerst aktuellen GitHub-Stand auf `main` prüfen; letzter bekannter Merge-Commit: `54c96d804259c53de84fa5c6a7a14abfac6e4d36`. Die jüngste Dokumentationsänderung liegt zusätzlich auf `main`.
+2. Den dokumentierten Symbox-Prüfstand aus Abschnitt 34.8 berücksichtigen; keine erneute Modulaktualisierung ohne neuen Befund.
+3. Mit dem abgestimmten Fehlerfalltest für `UpdateHueInventory()` fortfahren.
+4. Danach erst das alte HueInventory-Script und seine Auslöser untersuchen. DeviceManager-Synchronisierung bleibt ein separater späterer Planungspunkt.
+5. Schrittweise vorgehen; keine PHP- oder Symcon-Objektänderungen ohne vorherige Zustimmung.
+
