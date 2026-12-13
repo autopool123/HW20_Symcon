@@ -1527,3 +1527,43 @@ Die Zuordnung erfolgt anhand der tatsächlichen Verwendung und Verantwortung, ni
 Vor dem Anlegen einer neuen Definitionsdatei oder dem Verschieben von Definitionen ist diese Architekturentscheidung zu beachten. Es dürfen keine zusätzlichen Definitionsbereiche vorgeschlagen oder angelegt werden, ohne die Grundentscheidung zuvor ausdrücklich gemeinsam neu abzustimmen.
 
 Diese Festlegung betrifft die Zielstruktur und die schrittweise Migration von Definitionen. Für die HueBridge werden benötigte Definitionen ab sofort in `libs/HW20_Definitions.php` aufgenommen und von `HW20_HueBridge/module.php` direkt eingebunden. Ein zusätzlicher Definitionsbereich oder eine HueBridge-eigene Definitionsdatei wird nicht angelegt. Die bisherige externe Definitionsquelle wird nicht pauschal eingebunden; benötigte Definitionen werden bei konkretem Bedarf in `libs` übernommen. Jede Änderung erfolgt nach Prüfung des aktuellen Repository-Stands und nach vorheriger Abstimmung.
+
+
+## 30. Architekturentscheidung – Connectivity statt Presence in HueData
+
+**Beschlossen am 13.12.2026 – Dokumentation aktualisiert; PHP-Umsetzung noch nicht begonnen**
+
+### 30.1 Grundentscheidung
+
+Der bisherige `presence`-Bereich wird vollständig aus HueData entfernt. Wie der bereits entfernte `state`-Bereich beschreibt auch `presence` keinen dauerhaften technischen Objektstamm, sondern den aktuellen Verbindungszustand eines Hue-Geräts.
+
+Die Connectivity-Informationen werden ausschließlich in nativen Symcon-Variablen geführt. Es wird keine zusätzliche Variable nur für `Connectivity Issue` angelegt.
+
+### 30.2 Native Variablen
+
+- `Hue_Connectivity` – Integer mit diesen Werten:
+  - `0`: Unbekannt
+  - `1`: Connected
+  - `2`: Disconnected
+  - `3`: Connectivity Issue
+- `Hue_LastSeen` – Integer-Zeitstempel der letzten bestätigten Verbindung.
+
+Die bisherige boolesche Variable `Hue_Present` entfällt. `Connectivity Issue` bleibt als eigener Wert in `Hue_Connectivity` erhalten und wird nicht in einen zusätzlichen Variablenwert oder eine separate Variable ausgelagert.
+
+### 30.3 Auswirkungen auf die Verarbeitung
+
+- Die Hue-Zigbee-Connectivity-Ereignisse werden weiterhin verarbeitet.
+- Die drei vom EventProcessor gelieferten Statuswerte `connected`, `disconnected` und `connectivity_issue` werden auf die vier Integer-Werte einschließlich `unknown` abgebildet.
+- `Hue_LastSeen` wird bei einer bestätigten Verbindung aktualisiert; bei `disconnected` oder `connectivity_issue` bleibt der letzte bestätigte Zeitpunkt erhalten.
+- Connectivity-Änderungen schreiben keine Presence-Daten mehr in HueData.
+- Die bisherige Trennung zwischen Connectivity-Ereignissen und Licht-/Gruppenzustandsereignissen bleibt bestehen.
+
+### 30.4 Umsetzungs- und Testreihenfolge
+
+1. Vorhandenen Symbox-Stand zunächst sichern; noch keine Aktualisierung allein mit dem Ziel, diese Architekturänderung vorwegzunehmen.
+2. Die aktuelle Implementierung und alle betroffenen Aufrufstellen im GitHub-Stand prüfen.
+3. Die abgestimmte Änderung auf dem vorgesehenen Feature-Branch umsetzen – erst nach separater Freigabe der konkreten Codeänderung.
+4. PHP-Syntaxprüfung durchführen.
+5. Erst danach die Symbox mit dem geprüften Feature-Stand aktualisieren und die Connectivity-Ereignisse sowie die nativen Variablen gezielt testen.
+
+**Status:** Architekturentscheidung verbindlich festgelegt. Die Codeänderung, Syntaxprüfung und Symbox-Laufzeittests sind noch offen. Abschnitt 30 präzisiert die frühere Aussage in Abschnitt 28.3/28.5, nach der Presence zunächst unverändert bleiben sollte.
