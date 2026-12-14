@@ -1,0 +1,11 @@
+
+{
+    "name": "autopool123/hw20-symcon",
+    "description": "Development tools for the HW20 IP-Symcon project",
+    "license": "proprietary",
+    "require-dev": {
+        "phpunit/phpunit": "^13.5",
+        "phpstan/phpstan": "^2.4"
+    }
+}
+
