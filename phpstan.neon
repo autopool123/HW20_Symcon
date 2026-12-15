@@ -1,0 +1,16 @@
+parameters:
+    level: 5
+
+    paths:
+        - HW20_HueBridge/HW20_HueApi.php
+        - HW20_HueBridge/HW20_HueDeviceManager.php
+
+    bootstrapFiles:
+        - tools/SymconStubs/autoload.php
+        - libs/HW20_Definitions.php
+
+    ignoreErrors:
+        -
+            identifier: booleanNot.alwaysFalse
+            path: HW20_HueBridge/HW20_HueDeviceManager.php
+            count: 3

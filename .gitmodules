@@ -1,0 +1,3 @@
+[submodule "tools/SymconStubs"]
+	path = tools/SymconStubs
+	url = https://github.com/symcon/SymconStubs.git

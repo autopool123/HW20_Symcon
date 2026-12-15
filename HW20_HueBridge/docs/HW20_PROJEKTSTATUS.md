@@ -2096,3 +2096,46 @@ Der Nutzer hat entschieden, den Fehlerfalltest auf den nächsten Tag zu verschie
 4. Danach erst das alte HueInventory-Script und seine Auslöser untersuchen. DeviceManager-Synchronisierung bleibt ein separater späterer Planungspunkt.
 5. Schrittweise vorgehen; keine PHP- oder Symcon-Objektänderungen ohne vorherige Zustimmung.
 
+### 35. Lokale PHP-Entwicklungsumgebung eingerichtet (14.12.2026)
+
+Für die weitere HW20-Entwicklung wurde eine lokale PHP-Entwicklungsumgebung unter Windows eingerichtet. Die zugehörigen Repository-Änderungen liegen auf dem separaten Feature-Branch `feature/dev-environment`. Der Branch wurde auf den aktuellen Stand von `origin/main` rebased und anschließend erfolgreich nach GitHub gepusht. Es wurde kein Pull Request erstellt und nichts nach `main` übernommen.
+
+**Werkzeuge und Konfiguration**
+
+- PHP 8.5.12 (NTS, VS17 x64) unter `C:\PHP`.
+- PHP-Konfiguration: Erweiterungen `curl`, `fileinfo`, `gd`, `mbstring`, `openssl` und `zip`; Zeitzone `Europe/Berlin`; `memory_limit = 512M`.
+- Composer 2.11.4.
+- PHPUnit 13.5.2 und PHPStan 2.4.0 als Entwicklungsabhängigkeiten in `require-dev`.
+- VS Code mit PHP- und Composer-Unterstützung; der PHP-Interpreter ist auf `C:\PHP\php.exe` eingestellt.
+- `.gitignore` schließt `/vendor/` und `/.phpunit.cache/` aus.
+- `phpstan.neon` führt PHPStan zunächst auf Level 5 für `HW20_HueBridge/HW20_HueApi.php` und `HW20_HueBridge/HW20_HueDeviceManager.php` aus.
+
+**Prüfstand**
+
+- `composer diagnose` und `composer validate` wurden erfolgreich ausgeführt.
+- Die PHPStan-Analyse von `HW20_HueApi.php` verlief ohne Fehler.
+- Bei `HW20_HueDeviceManager.php` verbleiben PHPStan-Meldungen, überwiegend zu nicht aufgelösten IP-Symcon-Laufzeitfunktionen und -Konstanten. Die Ergänzung entsprechender Symcon-Stubs wurde vorerst zurückgestellt.
+- PHPUnit 13.5.2 ist installiert. Der erste HW20-spezifische Unit-Test für `HW20_HueApi.php` wurde erfolgreich ausgeführt: 9 Tests, 32 Assertions, keine Fehler.
+- Im Rahmen der Einrichtung wurde nach ausdrücklicher Abstimmung eine redundante Nullprüfung in `HW20_HueDeviceManager.php` entfernt: `$ExistingValue !== null` war nach der vorherigen Verwendung von `?? ''` überflüssig. Darüber hinaus war dies keine funktionale Erweiterung des Moduls.
+
+**Git-Stand**
+
+- Lokaler Arbeitsbranch: `feature/dev-environment`.
+- Entwicklungs-Commit nach dem Rebase: `96abf43` – `Add local PHP development environment`.
+- Der Branch wurde erfolgreich nach `origin/feature/dev-environment` gepusht; das lokale Tracking ist eingerichtet.
+- Der Feature-Branch enthält den damaligen aktuellen Stand von `origin/main` sowie den Entwicklungs-Commit. Der lokale Branch `main` wurde nicht aktualisiert oder verändert.
+- Es besteht noch kein Pull Request; ein Merge nach `main` erfolgt erst nach Prüfung und ausdrücklicher Abstimmung.
+- Zwei lokale Legacy-JSON-Dateien unter `HW20_HueBridge/docs/legacy/` blieben untracked und wurden nicht übertragen:
+  - `hue_Capabilities (JSON).json`
+  - `hue_bridges_contents (JSON).json`
+
+**Noch offen / Grenzen**
+
+1. PHPUnit-Tests schrittweise auf weitere geeignete HW20-Komponenten ausweiten.
+2. PHPStan-Unterstützung für IP-Symcon-Laufzeitfunktionen bei Bedarf später gezielt ergänzen.
+3. Die lokale Installation von PHP, Composer und VS-Code-Erweiterungen ist nicht vollständig durch die Repository-Dateien reproduzierbar; auf einem weiteren Rechner müssen die Werkzeuge separat eingerichtet werden.
+
+**Wiedereinstieg**
+
+Vor weiteren HW20-Änderungen zuerst den aktuellen GitHub-Stand prüfen. Für die lokale Entwicklungsumgebung auf `feature/dev-environment` weiterarbeiten. Änderungen zunächst lokal committen und nach GitHub pushen. Einen Pull Request nach `main` erst nach gemeinsamer Prüfung und ausdrücklicher Zustimmung erstellen bzw. mergen. Die nächste fachliche HW20-Aufgabe bleibt der in Abschnitt 34.8 beschriebene Fehlerfalltest für das vollständige HueInventory-Update bei vorübergehend nicht erreichbarer konfigurierter Bridge. Keine PHP- oder Symcon-Objektänderungen ohne vorherige Zustimmung.
+

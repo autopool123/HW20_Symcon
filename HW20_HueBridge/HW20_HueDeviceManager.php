@@ -664,7 +664,6 @@ class HW20_HueDeviceManager
             // Leere Bestandswerte dürfen initialisiert werden.
             if (
                 $ExistingValue !== ''
-                && $ExistingValue !== null
                 && $ExistingValue !== $Value
             ) {
                 throw new RuntimeException(
