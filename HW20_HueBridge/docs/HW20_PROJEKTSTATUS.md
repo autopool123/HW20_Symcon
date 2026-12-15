@@ -2243,3 +2243,54 @@ Für die weitere HW20-Arbeit gelten unverändert folgende Regeln:
 - Schrittweise arbeiten und bereits abgeschlossene Prüfungen nicht ohne sachlichen Grund wiederholen.
 
 **Wiedereinstieg nach einer Unterbrechung:** Aktuellen GitHub-Stand prüfen, die lokale Entwicklungsumgebung auf `feature/dev-environment` verwenden und mit der reinen Quellcodeprüfung von `TeachHueScene()` gemäß Abschnitt 36.5 beginnen. Noch keine Codeänderung vornehmen.
+
+### 37. TeachHueScene – erfolgreicher Symbox-Persistenztest (15.12.2026)
+
+Die geänderte Implementierung von `HW20_TeachManager::TeachHueScene()` wurde nach dem lokalen Test auf der Symbox über den Modul-Branch `feature/dev-environment` installiert. Die installierte Datei wurde anschließend anhand der neuen Ergebnisfelder `variable_saved`, `backup_saved`, `file_saved`, `persistence` und `warnings` kontrolliert.
+
+**Verwendete Testobjekte**
+
+- Hue-Bridge: `PENTHAUS`, Bridge-ID `51040`
+- Szenenvariable: `HW20_Szenen_Test`, Variablen-ID `25905`
+- Gruppe: `HW20_Testgruppe2`, Gruppen-ID `58879`
+- Szene: `WohnzimmerEin`, Slot `1`
+
+Produktive Szenenvariablen wurden bei diesem Test nicht verwendet.
+
+**Ausgangslage**
+
+- Die Symcon-Stringvariable enthielt die Szene mit `otherObjects[0].status = false` und `last_save = 2026-12-11 17:08:34`.
+- Die bestehende Szenendatei `/var/lib/symcon/user/MyScenes/HW20_Szenen_Test_25905.json` war vorhanden.
+- Für die Testszene waren bereits fünf Backups im Backup-Verzeichnis vorhanden.
+
+**Durchführung und Ergebnis**
+
+Der Teach-Aufruf wurde am 15.12.2026 ausgeführt. Die Rückmeldung lautete:
+
+- Status: `OK`
+- Meldung: `Hue-Teach erfolgreich abgeschlossen: 2 Teilnehmer aktualisiert.`
+- Aktualisiert: 2
+- Übersprungen: 0
+
+Anschließend wurden die Speicherstände kontrolliert:
+
+1. **Symcon-Variable:** `last_save` wurde auf `2026-12-15 21:45:15` aktualisiert. Der Zustand von `otherObjects[0].status` wechselte von `false` auf `true`.
+2. **Szenendatei:** Die JSON-Datei wurde aktualisiert. `meta.created` blieb auf `2026-12-11 17:02:13` erhalten; `meta.last_modified` wurde auf `2026-12-15 21:45:15` gesetzt. Die Datei enthält den neuen Szenenzustand.
+3. **Backup:** Das vorherige Dateiformat und der alte Szenenzustand wurden im Backup erhalten. Das geprüfte Backup enthielt weiterhin `otherObjects[0].status = false` sowie den vorherigen Zeitstempel `2026-12-11 17:08:34`.
+4. **Backup-Rotation:** Der Nutzer bestätigte, dass die Backup-Prüfung vollständig passte; die Begrenzung auf maximal fünf Backups blieb eingehalten.
+
+**Bewertung**
+
+Der normale Erfolgsweg der neuen Persistenzreihenfolge ist auf der Symbox erfolgreich geprüft: Die Symcon-Variable wurde aktualisiert, die bestehende Szenendatei wurde gesichert und anschließend die neue Dateispiegelung geschrieben. Die Metadaten `created` blieben erhalten und `last_modified` wurde erneuert.
+
+Dieser Test belegt den regulären Erfolgsfall. Die gezielten Fehlerfälle – insbesondere Backup-Schreibfehler und Szenendatei-Schreibfehler nach erfolgreicher Variablenaktualisierung sowie ein Fehler beim Aktualisieren der Symcon-Variable – sind damit noch nicht getestet.
+
+**Nächster Schritt**
+
+Vor einem Fehlerfalltest zunächst die Testdatei und den aktuellen Stand der Testvariable sichern. Danach kontrolliert den Backup-Schreibfehler simulieren und prüfen, dass:
+- der Teach wegen des erfolgreichen Variablenupdates erfolgreich bleibt;
+- `variable_saved = true` und `backup_saved = false` gemeldet werden;
+- die bisherige Szenendatei unverändert bleibt;
+- die Persistenzwarnung ausgegeben wird.
+
+Die Simulation darf ausschließlich die oben genannten Testobjekte und deren Testdateien betreffen. Keine produktiven Szenen oder produktiven Verzeichnisse verändern.
