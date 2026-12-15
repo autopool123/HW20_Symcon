@@ -2115,7 +2115,7 @@ Für die weitere HW20-Entwicklung wurde eine lokale PHP-Entwicklungsumgebung unt
 - `composer diagnose` und `composer validate` wurden erfolgreich ausgeführt.
 - Die PHPStan-Analyse von `HW20_HueApi.php` verlief ohne Fehler.
 - Bei `HW20_HueDeviceManager.php` verbleiben PHPStan-Meldungen, überwiegend zu nicht aufgelösten IP-Symcon-Laufzeitfunktionen und -Konstanten. Die Ergänzung entsprechender Symcon-Stubs wurde vorerst zurückgestellt.
-- PHPUnit ist installiert. HW20-spezifische PHPUnit-Tests wurden bislang noch nicht erstellt oder ausgeführt.
+- PHPUnit 13.5.2 ist installiert. Der erste HW20-spezifische Unit-Test für `HW20_HueApi.php` wurde erfolgreich ausgeführt: 9 Tests, 32 Assertions, keine Fehler.
 - Im Rahmen der Einrichtung wurde nach ausdrücklicher Abstimmung eine redundante Nullprüfung in `HW20_HueDeviceManager.php` entfernt: `$ExistingValue !== null` war nach der vorherigen Verwendung von `?? ''` überflüssig. Darüber hinaus war dies keine funktionale Erweiterung des Moduls.
 
 **Git-Stand**
@@ -2131,7 +2131,7 @@ Für die weitere HW20-Entwicklung wurde eine lokale PHP-Entwicklungsumgebung unt
 
 **Noch offen / Grenzen**
 
-1. HW20-spezifische PHPUnit-Tests entwickeln und ausführen.
+1. PHPUnit-Tests schrittweise auf weitere geeignete HW20-Komponenten ausweiten.
 2. PHPStan-Unterstützung für IP-Symcon-Laufzeitfunktionen bei Bedarf später gezielt ergänzen.
 3. Die lokale Installation von PHP, Composer und VS-Code-Erweiterungen ist nicht vollständig durch die Repository-Dateien reproduzierbar; auf einem weiteren Rechner müssen die Werkzeuge separat eingerichtet werden.
 
