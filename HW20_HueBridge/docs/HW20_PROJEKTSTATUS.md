@@ -2139,3 +2139,107 @@ Für die weitere HW20-Entwicklung wurde eine lokale PHP-Entwicklungsumgebung unt
 
 Vor weiteren HW20-Änderungen zuerst den aktuellen GitHub-Stand prüfen. Für die lokale Entwicklungsumgebung auf `feature/dev-environment` weiterarbeiten. Änderungen zunächst lokal committen und nach GitHub pushen. Einen Pull Request nach `main` erst nach gemeinsamer Prüfung und ausdrücklicher Zustimmung erstellen bzw. mergen. Die nächste fachliche HW20-Aufgabe bleibt der in Abschnitt 34.8 beschriebene Fehlerfalltest für das vollständige HueInventory-Update bei vorübergehend nicht erreichbarer konfigurierter Bridge. Keine PHP- oder Symcon-Objektänderungen ohne vorherige Zustimmung.
 
+### 36. Projektstand nach Merge der Entwicklungsumgebung und Fortsetzung der Teach-Funktionen (15.12.2026)
+
+Dieser Abschnitt aktualisiert den Wiedereinstieg aus Abschnitt 35. Die dort genannten früheren Branch- und Aufgabenstände sind insoweit historisch; für den aktuellen Stand gelten die folgenden Angaben.
+
+#### 36.1 Merge der Entwicklungsumgebung nach main
+
+Der Pull Request für die lokale PHP-Entwicklungsumgebung und die Hue-API-Tests wurde erfolgreich nach `main` übernommen.
+
+- Merge-Commit auf `main`: `54c22c0eb190e8c16b273dee3bf0cf5a03a074f1`
+- Feature-Commit: `1296109806764097cd6f78e7d5c62b40fc4f0636`
+- Der Feature-Commit ist Bestandteil des Merge-Commits.
+- Der Feature-Branch `feature/dev-environment` bleibt für die weitere abgestimmte Entwicklung bestehen.
+- Der lokale Branch `main` wurde anschließend mit `origin/main` synchronisiert.
+- Die beiden lokalen, nicht versionierten Legacy-JSON-Dateien unter `HW20_HueBridge/docs/legacy/` bleiben unangetastet und dürfen nicht versehentlich eingecheckt oder gelöscht werden.
+
+Damit ist die in Abschnitt 35 beschriebene Aussage, es gebe noch keinen Pull Request und keinen Merge nach `main`, überholt.
+
+#### 36.2 Entwicklungsumgebung und bisherige Prüfungen
+
+Die in Abschnitt 35 dokumentierte Umgebung bleibt die Grundlage der weiteren Arbeit:
+
+- PHP CLI 8.5.12 unter `C:\PHP\php.exe`
+- Composer 2.11.4
+- PHPUnit 13.5.2
+- PHPStan 2.4.0
+- VS Code mit dem Workspace des vollständigen HW20-Projekts
+- Symcon-Stubs als Git-Submodul unter `tools/SymconStubs`
+
+Der bisherige PHPUnit-Lauf war erfolgreich: **9 Tests, 32 Assertions**. PHPStan lief für `HW20_HueApi.php` ohne Fehler; bei `HW20_HueDeviceManager.php` bestehen weiterhin Meldungen, überwiegend wegen nicht aufgelöster IP-Symcon-Laufzeitfunktionen und -Konstanten. Die Ergänzung passender Stubs bleibt eine mögliche spätere Verbesserung und ist keine Voraussetzung für den nächsten Teach-Schritt.
+
+Die Entwicklungsumgebung soll bei der weiteren Arbeit aktiv genutzt werden:
+- Quellcode lokal in VS Code untersuchen und bearbeiten.
+- PHP-Syntaxprüfung sowie PHPStan für die jeweils betroffenen Dateien ausführen.
+- Vorhandene PHPUnit-Tests vor und nach einer Änderung ausführen und gezielt erweitern.
+- Änderungen nachvollziehbar und schrittweise auf dem Feature-Branch halten.
+
+Die tatsächliche Installation und Aktivierung einzelner VS-Code-Erweiterungen ist bei Bedarf lokal zu prüfen; aus der bloßen Repository-Konfiguration wird keine vollständige Einrichtung abgeleitet.
+
+#### 36.3 Symbox-Kurzprüfung nach der Synchronisierung
+
+Nach der Aktualisierung des Moduls über IP-Symcon Module Control wurde ein gezielter, lesender API-Aufruf ausgeführt:
+
+```json
+{
+  "bridge": "PENTHAUS",
+  "method": "GET",
+  "resource": "/clip/v2/resource/bridge"
+}
+```
+
+Ergebnis:
+- `ok = true`
+- `http_code = 200`
+- Die Bridge-Ressource wurde erfolgreich zurückgegeben.
+
+**Bewertung:** Der Test bestätigt, dass das Modul nach der Synchronisierung grundsätzlich noch mit der Hue Bridge kommuniziert. Es war ausdrücklich nur eine kurze Funktionskontrolle und keine erneute vollständige Testreihe oder ein bytegenauer Vergleich aller installierten Dateien.
+
+#### 36.4 Aktuelle Entwicklungsrichtung: Teach-Funktionen
+
+Der Nutzer hat entschieden, die weitere Arbeit zunächst bei den Teach-Funktionen fortzusetzen und den vollständigen HueInventory-Fehlerfalltest zurückzustellen.
+
+Während der Teach-Entwicklung sollen noch fehlende Funktionen aus den früheren Skripten sukzessive in das Modul übernommen werden. Grundlage bleibt die vorhandene Legacy-Gegenüberstellung in Abschnitt 24. Eine neue vollständige Migrationsmatrix wird nicht erstellt. Es wird jeweils geprüft, welche noch fehlende Legacy-Funktion fachlich zum gerade bearbeiteten Teach-Schritt gehört und in welche bestehende Klasse sie gemäß Architektur gehört.
+
+Die Architekturgrenzen aus Abschnitt 24.4 bleiben verbindlich:
+
+- `HW20_HueApi`: Kommunikation mit der Hue Bridge.
+- `HW20_HueDeviceManager`: HueData sowie Geräte- und Gruppenzustände, Normalisierung und Übertragung.
+- `HW20_HueEventProcessor`: Normalisierung eingehender SSE-Ereignisse.
+- `HW20_TeachManager`: Teach-Orchestrierung, frisches Auslesen der Teilnehmerzustände und Szenenspeicherung.
+
+Funktionen werden in fachlich passende bestehende Klassen integriert. Es werden nicht allein wegen der Legacy-Migration zusätzliche Manager-Klassen angelegt.
+
+#### 36.5 Nächster konkreter Prüfschritt
+
+Als nächstes wird der vollständige Ablauf von `HW20_TeachManager::TeachHueScene()` auf dem aktuellen GitHub-Stand untersucht.
+
+Dabei sind insbesondere zu prüfen:
+
+1. vollständiger Ablauf der Methode und ihrer aufgerufenen Funktionen;
+2. Verarbeitung und Übernahme der Hue-Teilnehmerzustände;
+3. Verarbeitung der KNX-Teilnehmer und der Struktur `otherObjects`;
+4. Fehlerbehandlung und Verhalten bei nur teilweise lesbaren Teilnehmerzuständen;
+5. Reihenfolge und Absicherung der Szenenspeicherung einschließlich Datei und Symcon-Stringvariable;
+6. Abgleich mit den bereits dokumentierten Entscheidungen in den Abschnitten 12–16 sowie den Architekturvorgaben in Abschnitt 24.4.
+
+Die aktuelle Implementierung ist vor der Bewertung erneut direkt aus GitHub zu lesen. Die bisherige Chat-Zusammenfassung ersetzt keine Prüfung des aktuellen Quellcodes.
+
+**Für diesen ersten Schritt sind ausdrücklich noch keine Codeänderungen vorgesehen.** Nach der Untersuchung wird der Befund dargestellt und ein kleiner, konkreter nächster Entwicklungsschritt vorgeschlagen. Eine Umsetzung erfolgt erst nach ausdrücklicher Zustimmung des Nutzers.
+
+#### 36.6 Zurückgestellte Aufgaben und verbindliche Arbeitsweise
+
+Der vollständige HueInventory-Update-Fehlerfall bei vorübergehend nicht erreichbarer konfigurierter Bridge bleibt offen und wird zu einem späteren Zeitpunkt wieder aufgenommen. Erwartetes Verhalten bleibt: `ok = false`, `saved = false` und die bestehende `HueInventory`-Variable bleibt vollständig unverändert.
+
+Für die weitere HW20-Arbeit gelten unverändert folgende Regeln:
+
+- Vor jeder Codearbeit zuerst den aktuellen GitHub-Stand und die betroffenen Dokumentationsabschnitte prüfen.
+- Auf dem abgestimmten Feature-Branch arbeiten; `main` bleibt ohne gesonderte ausdrückliche Freigabe unangetastet.
+- Vor jeder Codeänderung zunächst Befund, Ziel und konkreten Änderungsvorschlag erläutern.
+- Erst nach ausdrücklicher Zustimmung des Nutzers Änderungen durchführen.
+- Keine produktiven Symcon-Objekte, Dateien oder Einstellungen ohne vorherige Abstimmung verändern.
+- Bestehende lokale Legacy-Dateien nicht versehentlich hinzufügen, überschreiben oder löschen.
+- Schrittweise arbeiten und bereits abgeschlossene Prüfungen nicht ohne sachlichen Grund wiederholen.
+
+**Wiedereinstieg nach einer Unterbrechung:** Aktuellen GitHub-Stand prüfen, die lokale Entwicklungsumgebung auf `feature/dev-environment` verwenden und mit der reinen Quellcodeprüfung von `TeachHueScene()` gemäß Abschnitt 36.5 beginnen. Noch keine Codeänderung vornehmen.
