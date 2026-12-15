@@ -2686,3 +2686,275 @@ Die Gegenüberstellung umfasst jede Legacy-Methode und weist aus, ob sie in eine
 Bereits funktional verlagert sind insbesondere die Event-Normalisierung in `HW20_HueEventProcessor::NormalizeEvent()`, die Zustandsnormalisierung/-übernahme in `HW20_HueDeviceManager` und die XY-zu-RGB-Umrechnung in `HW20_TeachManager::XYToRGB()`. Teach-spezifische Leseoperationen verwenden `ReadResource()` und die Extraktionsmethoden, sind aber kein vollständiger Ersatz der allgemeinen Legacy-Read-Wrapper.
 
 Der Vergleich ist eine Prüfung des aktuellen Quellcodes und kein Symbox-Laufzeittest. Es wurde kein PHP-Code verändert; die Legacy-Datei bleibt als Referenz unverändert. Für die vollständige Tabelle, die genaue Einstufung jeder der 30 Methoden und die Architekturfolgen siehe `HW20_PROJEKTSTATUS.md`, Abschnitt 24.
+
+
+---
+
+# 19. Lokale PHP-Entwicklungsumgebung für HW20
+
+**Stand: 15.12.2026**
+
+## 19.1 Ziel und Zweck
+
+Für die Weiterentwicklung des HW20-Projekts wurde eine lokale PHP-Entwicklungsumgebung eingerichtet. Ziel ist es, PHP-Code bereits auf dem Entwicklungsrechner systematisch prüfen zu können, bevor Änderungen auf eine IP-Symcon-Installation übertragen und dort getestet werden.
+
+Die Umgebung unterstützt insbesondere:
+
+- Syntaxprüfung des PHP-Codes.
+- Statische Codeanalyse.
+- Erkennung unbekannter Funktionen, Konstanten und fehlerhafter Typverwendungen.
+- Codevervollständigung und kontextbezogene Hilfe im Editor.
+- Vorbereitung und Durchführung automatisierter Unit-Tests.
+- Einheitliche und nachvollziehbare Abhängigkeiten über Composer.
+
+Die lokale Entwicklungsumgebung ergänzt die Tests auf der Symbox. Sie ersetzt diese ausdrücklich nicht.
+
+## 19.2 Bestandteile der Entwicklungsumgebung
+
+### 19.2.1 PHP 8.5.12
+
+PHP ist die Programmiersprache des HW20-Projekts. Installiert ist PHP 8.5.12 als lokale Kommandozeilen-Version unter:
+
+`C:\PHP`
+
+Die Konfigurationsdatei befindet sich unter `C:\PHP\php.ini`. Der Speicherbereich `memory_limit` wurde auf 512 MB eingestellt.
+
+PHP wird unter anderem für Syntaxprüfungen, PHPUnit und PHPStan verwendet.
+
+### 19.2.2 Visual Studio Code
+
+Visual Studio Code dient als zentrale Entwicklungsumgebung. Der vollständige HW20-Projektordner wird als Workspace geöffnet. Dadurch können alle Klassen, Bibliotheken, Konfigurationsdateien und Abhängigkeiten gemeinsam analysiert werden.
+
+### 19.2.3 DEVSENSE PHP Tools
+
+Als PHP-Erweiterung wird DEVSENSE PHP Tools verwendet. Die Erweiterung stellt unter anderem bereit:
+
+- PHP-Codevervollständigung.
+- Erkennung von Klassen, Methoden und Konstanten.
+- Parameterinformationen und Funktionssignaturen.
+- Navigation zwischen Definitionen und Verwendungen.
+- Statische Hinweise und Fehlererkennung während der Entwicklung.
+
+Die Erweiterung wurde so konfiguriert, dass sie die lokale PHP-Installation und die für HW20 benötigten Bibliothekspfade berücksichtigt.
+
+Relevante VS-Code-Einstellungen sind:
+
+- `php.validate.executablePath`
+- `php.executablePath`
+- `php.workspace.includePath`
+
+Der Include-Pfad enthält `tools/SymconStubs;libs`.
+
+### 19.2.4 IP-Symcon Stubs
+
+Für die Entwicklungsumgebung wurden die offiziellen IP-Symcon-Stubs eingebunden.
+
+Repository: `https://github.com/symcon/SymconStubs`
+
+Lokaler Pfad: `tools/SymconStubs`
+
+Die Stubs stellen PHP-Definitionen der IP-Symcon-Funktionen und -Klassen bereit. Damit können Editor und statische Analyse beispielsweise Funktionen wie `IPS_GetObjectIDByIdent()` erkennen, obwohl die lokale PHP-Umgebung nicht innerhalb einer laufenden IP-Symcon-Installation ausgeführt wird.
+
+Die Stubs sind als Git-Submodul eingebunden. Sie werden deshalb nicht unabhängig vom Projekt verwaltet, sondern über die Git-Submodul-Konfiguration referenziert.
+
+### 19.2.5 HW20-Definitionen
+
+Zusätzlich werden die projektspezifischen Definitionen aus `libs/HW20_Definitions.php` berücksichtigt. Dadurch stehen auch HW20-eigene Konstanten und Definitionen für die Codeanalyse und Vervollständigung zur Verfügung.
+
+Die Symcon-Stubs und die HW20-Definitions erfüllen unterschiedliche Aufgaben:
+
+- Symcon-Stubs: Definitionen der IP-Symcon-Umgebung.
+- HW20-Definitions: projektspezifische Konstanten und Definitionen.
+
+### 19.2.6 Composer
+
+Composer verwaltet die PHP-Abhängigkeiten des Projekts. Installierte Version: **2.11.4**.
+
+Die Projektabhängigkeiten werden über folgende Dateien festgelegt:
+
+- `composer.json`: Definition der benötigten Pakete.
+- `composer.lock`: konkrete, reproduzierbare Paketversionen.
+
+Die Entwicklungswerkzeuge PHPUnit und PHPStan sind als Entwicklungsabhängigkeiten eingebunden.
+
+### 19.2.7 PHPUnit
+
+Installierte Version: **PHPUnit 13.5.2**.
+
+PHPUnit dient der automatisierten Prüfung einzelner Klassen und Funktionen. Damit können insbesondere unabhängige Komponenten getestet werden, ohne jedes Mal eine vollständige IP-Symcon-Installation zu benötigen.
+
+Die Installation von PHPUnit ist erfolgt. Projektspezifische Tests müssen jedoch noch erstellt und anschließend ausgeführt werden. Die Installation allein ist noch kein Testnachweis.
+
+### 19.2.8 PHPStan
+
+Installierte Version: **PHPStan 2.4.0**.
+
+PHPStan untersucht PHP-Code statisch, ohne ihn tatsächlich auszuführen. Erkannt werden können beispielsweise mögliche Typfehler, nicht passende Parameter, unbekannte Methoden oder Funktionen, problematische Rückgabewerte und bestimmte logische Fehler.
+
+Die Konfiguration erfolgt über `phpstan.neon`. Der aktuelle Analyseumfang umfasst:
+
+- `HW20_HueBridge/HW20_HueApi.php`
+- `HW20_HueBridge/HW20_HueDeviceManager.php`
+
+Die Analyse verwendet die Symcon-Stubs und die HW20-Definitionen als Bootstrap-Dateien. Die Analyseebene ist derzeit auf Level 5 eingestellt.
+
+Ein gezielter Analyseaufruf wurde bereits erfolgreich abgeschlossen:
+
+`vendor\bin\phpstan analyse`
+
+Ergebnis: `[OK] No errors`
+
+Dieses Ergebnis gilt ausschließlich für die aktuell konfigurierten Dateien und Einstellungen. Es ist keine vollständige Prüfung des gesamten HW20-Projekts.
+
+## 19.3 Zusammenspiel der Komponenten
+
+| Komponente | Aufgabe |
+|---|---|
+| PHP | Lokale PHP-Ausführung und Syntaxprüfung |
+| VS Code | Zentrale Entwicklungsoberfläche |
+| DEVSENSE | Editorunterstützung und Codeerkennung |
+| Symcon-Stubs | Definitionen der IP-Symcon-Funktionen |
+| HW20-Definitions | Projektspezifische Konstanten |
+| Composer | Verwaltung der PHP-Abhängigkeiten |
+| PHPUnit | Automatisierte Funktionstests |
+| PHPStan | Statische Codeanalyse |
+| Git | Versionsverwaltung und Zusammenarbeit |
+
+Die Werkzeuge ergänzen sich. Insbesondere sind Editorprüfung, statische Analyse, automatisierte Tests und Laufzeittests unterschiedliche Prüfverfahren.
+
+## 19.4 Einrichtung auf einem neuen Entwicklungsrechner
+
+Die Einrichtung erfolgt grundsätzlich in folgenden Schritten.
+
+### Schritt 1 – PHP installieren
+
+PHP in einer zum Projekt passenden Version installieren. Die Kommandozeile muss auf die gewünschte PHP-Version zeigen.
+
+Prüfung: `php -v`
+
+### Schritt 2 – Composer installieren
+
+Composer installieren und die Erreichbarkeit prüfen:
+
+`composer --version`
+
+### Schritt 3 – Repository klonen
+
+Das Repository einschließlich seiner Submodule klonen:
+
+`git clone --recurse-submodules https://github.com/autopool123/HW20_Symcon.git`
+
+Bei einem bereits vorhandenen Repository können die Submodule nachträglich initialisiert werden:
+
+`git submodule update --init --recursive`
+
+### Schritt 4 – Projekt in VS Code öffnen
+
+Den vollständigen Repository-Ordner als Workspace öffnen. Nicht nur einzelne Unterordner oder PHP-Dateien öffnen, da sonst die projektweite Erkennung eingeschränkt sein kann.
+
+### Schritt 5 – DEVSENSE installieren und konfigurieren
+
+PHP Tools installieren und den PHP-Interpreter auf die lokale PHP-Installation einstellen. Die Workspace-Einstellungen müssen insbesondere den PHP-Interpreter und die Include-Pfade berücksichtigen.
+
+### Schritt 6 – Composer-Abhängigkeiten installieren
+
+Im Projektverzeichnis ausführen:
+
+`composer install`
+
+Composer installiert die in `composer.lock` festgelegten Abhängigkeiten.
+
+### Schritt 7 – Prüfwerkzeuge kontrollieren
+
+PHPStan und PHPUnit müssen über die lokalen Projektdateien verfügbar sein.
+
+PHPStan kann beispielsweise mit folgendem Befehl gestartet werden:
+
+`vendor\bin\phpstan analyse`
+
+PHP-Syntaxprüfung einer einzelnen Datei:
+
+`php -l Pfad\zur\Datei.php`
+
+## 19.5 Wichtige Konfigurationsdateien
+
+| Datei / Verzeichnis | Bedeutung |
+|---|---|
+| `composer.json` | Definition der PHP-Abhängigkeiten |
+| `composer.lock` | Festgelegte Paketversionen |
+| `phpstan.neon` | Konfiguration der statischen Analyse |
+| `.vscode/settings.json` | Workspace-Einstellungen für VS Code |
+| `.gitmodules` | Konfiguration der Git-Submodule |
+| `.gitignore` | Ausschluss lokaler und generierter Dateien |
+| `tools/SymconStubs` | IP-Symcon-Stubs |
+| `vendor/` | Lokal installierte Composer-Pakete |
+
+Die lokal erzeugten Composer-Pakete im Verzeichnis `vendor/` werden nicht als Bestandteil des Quellcodes versioniert. Sie können über `composer install` wiederhergestellt werden.
+
+## 19.6 Empfohlener Entwicklungsablauf
+
+Für die weitere HW20-Entwicklung wird folgender Ablauf empfohlen:
+
+1. Aktuellen Projekt- und Git-Stand prüfen.
+2. Änderungen zunächst lokal im vorgesehenen Feature-Branch durchführen.
+3. PHP-Syntaxprüfung der geänderten Dateien durchführen.
+4. PHPStan für den konfigurierten Analyseumfang ausführen.
+5. Geeignete PHPUnit-Tests erstellen und ausführen.
+6. Ergebnisse prüfen und Fehler korrigieren.
+7. Änderungen auf der IP-Symcon-Installation bzw. Symbox testen.
+8. Erst nach erfolgreicher Prüfung Änderungen committen und nach ausdrücklicher Freigabe pushen.
+
+Die lokalen Prüfungen reduzieren Fehler bereits vor dem Laufzeittest. Die abschließende Prüfung in der tatsächlichen IP-Symcon-Umgebung bleibt jedoch notwendig.
+
+## 19.7 Grenzen und wichtige Hinweise
+
+### Lokales PHP ist nicht IP-Symcon
+
+Die lokale PHP-Installation stellt keine vollständige IP-Symcon-Laufzeitumgebung bereit. Die Symcon-Stubs liefern lediglich Funktions- und Klassendefinitionen. Sie simulieren weder die Symcon-Objektverwaltung noch die tatsächliche Ausführung von Modulen.
+
+### Statische Analyse ist kein Laufzeittest
+
+Ein fehlerfreies PHPStan-Ergebnis bedeutet nicht automatisch, dass der Code auf der Symbox fehlerfrei funktioniert. Insbesondere Netzwerkkommunikation, API-Antworten, Variablenverwaltung, Ereignisverarbeitung und Symcon-spezifische Abläufe müssen weiterhin in der Zielumgebung geprüft werden.
+
+### Analyseumfang beachten
+
+PHPStan untersucht nur die in `phpstan.neon` konfigurierten Dateien und deren analysierbare Abhängigkeiten. Eine Erweiterung des Analyseumfangs muss bewusst und schrittweise erfolgen.
+
+### PHPUnit-Tests müssen noch aufgebaut werden
+
+PHPUnit ist installiert. Die konkreten HW20-Testfälle und deren Testumgebung sind noch zu entwickeln.
+
+Als erster Kandidat bietet sich `HW20_HueApi.php` an, da diese Klasse unabhängig von `IPSModule` aufgebaut ist.
+
+### Git-Submodule beachten
+
+Bei einem neuen Clone müssen die Submodule mit initialisiert werden. Andernfalls fehlen die Symcon-Stubs und damit wichtige Definitionen für Editor und Analyse.
+
+### Lokale Pfade sind nicht übertragbar
+
+Pfade wie `C:\PHP` sind an den jeweiligen Entwicklungsrechner gebunden. Bei einer anderen Installation müssen die entsprechenden VS-Code-Einstellungen angepasst werden.
+
+## 19.8 Aktueller Einrichtungs- und Entwicklungsstand
+
+| Bestandteil | Status |
+|---|---|
+| PHP 8.5.12 | Eingerichtet |
+| Composer 2.11.4 | Eingerichtet |
+| VS Code | Eingerichtet |
+| DEVSENSE PHP Tools | Eingerichtet und geprüft |
+| IP-Symcon-Stubs | Als Git-Submodul eingebunden |
+| HW20-Definitionen | Eingebunden |
+| PHPUnit 13.5.2 | Installiert; HW20-Tests noch offen |
+| PHPStan 2.4.0 | Installiert und erfolgreich im konfigurierten Umfang geprüft |
+| Composer-Abhängigkeiten | Eingerichtet |
+| Automatisierte HW20-Testfälle | Noch aufzubauen |
+
+## 19.9 Zusammenfassung
+
+Mit der lokalen Entwicklungsumgebung steht eine solide Grundlage für die strukturierte Weiterentwicklung von HW20 zur Verfügung.
+
+Besonders wichtig ist die Kombination aus DEVSENSE, den offiziellen Symcon-Stubs, den HW20-Definitionen und PHPStan. Sie ermöglicht eine wesentlich bessere Codeerkennung und Fehlerprüfung bereits während der Entwicklung.
+
+Composer sorgt für reproduzierbare Abhängigkeiten. PHPUnit bildet die Grundlage für künftig automatisierte Funktionstests.
+
+Die lokale Umgebung und die Tests auf der Symbox bilden gemeinsam den vorgesehenen Entwicklungs- und Prüfprozess.
