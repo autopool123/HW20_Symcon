@@ -14,12 +14,29 @@ class HW20_HueApi
     private $BridgeConfigResolver;
 
     /**
+     * Optionaler HTTP-Transport für isolierte Tests.
+     *
+     * Signatur:
+     * fn(string $URL, string $Method, array $Headers, ?string $Body): array
+     *
+     * Erwartete Rückgabe:
+     * ['raw' => string|false, 'http_code' => int, 'error' => string]
+     *
+     * @var callable|null
+     */
+    private $HttpTransport;
+
+    /**
      * @param callable $BridgeConfigResolver Liefert für einen BridgeKey
      *        die Bridge-Konfiguration oder null.
+     * @param callable|null $HttpTransport Optionaler HTTP-Transport für Tests.
      */
-    public function __construct(callable $BridgeConfigResolver)
-    {
+    public function __construct(
+        callable $BridgeConfigResolver,
+        ?callable $HttpTransport = null
+    ) {
         $this->BridgeConfigResolver = $BridgeConfigResolver;
+        $this->HttpTransport = $HttpTransport;
     }
 
     /**
@@ -50,8 +67,6 @@ class HW20_HueApi
         string $ResourcePath,
         ?array $Payload = null
     ): array {
-
-    
         $BridgeKey = strtoupper(trim($BridgeKey));
         $Method = strtoupper(trim($Method));
 
@@ -101,64 +116,42 @@ class HW20_HueApi
             return $Failure;
         }
 
-        // HTTPS-Verbindung aufbauen.
         $URL = 'https://' . $Bridge['ip'] . $ApiPath;
-        $Curl = curl_init($URL);
-
-        if ($Curl === false) {
-            $Failure['error'] = 'cURL konnte nicht initialisiert werden.';
-            return $Failure;
-        }
-
         $Headers = [
             'hue-application-key: ' . $Bridge['api_user'],
             'Accept: application/json'
         ];
-
-        $Options = [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CUSTOMREQUEST => $Method,
-            CURLOPT_HTTPHEADER => $Headers,
-            CURLOPT_CONNECTTIMEOUT => 3,
-            CURLOPT_TIMEOUT => 8,
-
-            // Lokale Hue Bridge mit selbstsigniertem Zertifikat.
-            CURLOPT_SSL_VERIFYPEER => false,
-            CURLOPT_SSL_VERIFYHOST => 0
-        ];
+        $Body = null;
 
         // JSON-Payload für Schreibzugriffe.
         if (
             $Payload !== null
             && in_array($Method, ['PUT', 'POST'], true)
         ) {
-            $JSON = json_encode(
+            $Body = json_encode(
                 $Payload,
                 JSON_UNESCAPED_SLASHES
             );
 
-            if ($JSON === false) {
-                unset($Curl);
+            if ($Body === false) {
                 $Failure['error'] =
                     'Payload konnte nicht als JSON kodiert werden.';
                 return $Failure;
             }
 
             $Headers[] = 'Content-Type: application/json';
-            $Options[CURLOPT_HTTPHEADER] = $Headers;
-            $Options[CURLOPT_POSTFIELDS] = $JSON;
         }
 
-        curl_setopt_array($Curl, $Options);
-
-        $Raw = curl_exec($Curl);
-        $CurlError = curl_error($Curl);
-        $HttpCode = (int)curl_getinfo(
-            $Curl,
-            CURLINFO_HTTP_CODE
+        $Response = $this->ExecuteHttpRequest(
+            $URL,
+            $Method,
+            $Headers,
+            $Body
         );
 
-        unset($Curl);
+        $Raw = $Response['raw'] ?? false;
+        $CurlError = (string)($Response['error'] ?? '');
+        $HttpCode = (int)($Response['http_code'] ?? 0);
 
         // Transportfehler.
         if ($Raw === false) {
@@ -168,7 +161,7 @@ class HW20_HueApi
         }
 
         // JSON-Antwort dekodieren.
-        $Decoded = json_decode($Raw, true);
+        $Decoded = json_decode((string)$Raw, true);
 
         if (!is_array($Decoded)) {
             $Failure['http_code'] = $HttpCode;
@@ -224,6 +217,80 @@ class HW20_HueApi
             'errors' => $Errors,
             'error' => $ErrorText,
             'raw' => (string)$Raw
+        ];
+    }
+
+    /**
+     * Führt den HTTP-Aufruf aus.
+     *
+     * Im Symcon-Betrieb wird weiterhin cURL verwendet. Ein injizierter
+     * Transport wird ausschließlich für isolierte Tests benötigt.
+     *
+     * @return array{raw: string|false, http_code: int, error: string}
+     */
+    private function ExecuteHttpRequest(
+        string $URL,
+        string $Method,
+        array $Headers,
+        ?string $Body
+    ): array {
+        if ($this->HttpTransport !== null) {
+            $Response = ($this->HttpTransport)(
+                $URL,
+                $Method,
+                $Headers,
+                $Body
+            );
+
+            return [
+                'raw' => $Response['raw'] ?? false,
+                'http_code' => (int)($Response['http_code'] ?? 0),
+                'error' => (string)($Response['error'] ?? '')
+            ];
+        }
+
+        // Regulärer Transport im produktiven Symcon-Betrieb.
+        $Curl = curl_init($URL);
+
+        if ($Curl === false) {
+            return [
+                'raw' => false,
+                'http_code' => 0,
+                'error' => 'cURL konnte nicht initialisiert werden.'
+            ];
+        }
+
+        $Options = [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CUSTOMREQUEST => $Method,
+            CURLOPT_HTTPHEADER => $Headers,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT => 8,
+
+            // Lokale Hue Bridge mit selbstsigniertem Zertifikat.
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => 0
+        ];
+
+        if ($Body !== null) {
+            $Options[CURLOPT_POSTFIELDS] = $Body;
+        }
+
+        curl_setopt_array($Curl, $Options);
+
+        $Raw = curl_exec($Curl);
+        $CurlError = curl_error($Curl);
+        $HttpCode = (int)curl_getinfo(
+            $Curl,
+            CURLINFO_HTTP_CODE
+        );
+
+        unset($Curl);
+
+        return [
+            'raw' => $Raw,
+            'http_code' => $HttpCode,
+            'error' => $CurlError
         ];
     }
 
