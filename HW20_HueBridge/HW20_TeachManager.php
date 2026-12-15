@@ -424,7 +424,8 @@ class HW20_TeachManager
      * Die Szene wird lokal vorbereitet. Hue-Zustände werden über die
      * vorhandenen ReadTeachStates()- und PrepareTeachScene()-Methoden
      * gelesen und anschließend anhand der Symcon-Objekt-ID zugeordnet.
-     * Es erfolgt keinerlei Dateizugriff oder Persistenz.
+     * Die Symcon-Variable wird zuerst aktualisiert; die Szenendatei wird anschließend
+     * als nachgelagerte Spiegelung mit Backup und begrenzter Backup-Rotation gespeichert.
      *
      * @param int $SceneVariableID ID der vorhandenen Symcon-Stringvariable
      * @param string|null $SceneName Optionaler Szenenname
@@ -659,7 +660,7 @@ class HW20_TeachManager
             return $Result;
         }
 
-        // 5. JSON ausschließlich als Testergebnis erzeugen.
+        // 5. Szenen-JSON erzeugen und validieren.
         $WorkData[$SceneIndex]['participants'] = array_values($WorkData[$SceneIndex]['participants']);
         $WorkData[$SceneIndex]['last_save'] = date('Y-m-d H:i:s');
 
@@ -674,146 +675,167 @@ class HW20_TeachManager
             return $Result;
         }
 
-        // 6. Szenendatei vorbereiten und vorhandenen Stand vor Änderungen sichern.
-        $SceneDirectory = '/var/lib/symcon/user/MyScenes/';
-        $BackupDirectory = '/var/lib/symcon/user/backups/';
-        $VariableName = IPS_GetName($SceneVariableID);
-        $SafeVariableName = preg_replace('/[^A-Za-z0-9._-]+/u', '_', $VariableName);
-
-        if (!is_string($SafeVariableName) || trim($SafeVariableName, '._-') === '') {
-            $Result['message'] = 'Der Variablenname ergibt keinen gültigen Dateinamen.';
-            return $Result;
-        }
-
-        $FileName = $SafeVariableName . '_' . $SceneVariableID . '.json';
-        $FilePath = $SceneDirectory . $FileName;
-
-        if (
-            !is_dir($SceneDirectory) || !is_writable($SceneDirectory)
-            || !is_dir($BackupDirectory) || !is_writable($BackupDirectory)
-        ) {
-            $Result['message'] = 'Szenen- oder Backup-Verzeichnis fehlt oder ist nicht beschreibbar.';
-            return $Result;
-        }
-
-        $Now = date('Y-m-d H:i:s');
-        $Created = $Now;
-        $HadPreviousFile = file_exists($FilePath);
-        $BackupPath = null;
-
-        if ($HadPreviousFile) {
-            $PreviousFileJSON = @file_get_contents($FilePath);
-            $PreviousFileData = is_string($PreviousFileJSON)
-                ? json_decode($PreviousFileJSON, true)
-                : null;
-
-            if (
-                !is_array($PreviousFileData)
-                || json_last_error() !== JSON_ERROR_NONE
-                || !is_array($PreviousFileData['meta'] ?? null)
-                || !is_array($PreviousFileData['meta']['symconScene_variable'] ?? null)
-                || (int)($PreviousFileData['meta']['symconScene_variable']['symcon_variable_id'] ?? 0) !== $SceneVariableID
-                || !is_array($PreviousFileData['scene'] ?? null)
-            ) {
-                $Result['message'] = 'Die vorhandene Szenendatei ist ungültig oder gehört nicht zu dieser Symcon-Variable. Sie wurde nicht verändert.';
-                return $Result;
-            }
-
-            $Created = (string)($PreviousFileData['meta']['created'] ?? $Now);
-
-            $BackupBase = pathinfo($FileName, PATHINFO_FILENAME) . '_' . date('Ymd_His');
-            $BackupPath = $BackupDirectory . $BackupBase . '.bak';
-            $Suffix = 1;
-            while (file_exists($BackupPath)) {
-                $BackupPath = $BackupDirectory . $BackupBase . '_' . $Suffix . '.bak';
-                $Suffix++;
-            }
-
-            if (!@copy($FilePath, $BackupPath)) {
-                $Result['message'] = 'Die vorhandene Szenendatei konnte nicht gesichert werden. Teach wurde abgebrochen.';
-                return $Result;
-            }
-        }
-
-        $FileData = [
-            'meta' => [
-                'format_version' => 1,
-                'symconScene_variable' => [
-                    'symcon_variable_id' => $SceneVariableID,
-                    'symcon_variable_name' => $VariableName
-                ],
-                'created' => $Created,
-                'last_modified' => $Now
-            ],
-            'scene' => $WorkData
-        ];
-
-        $FileJSON = json_encode(
-            $FileData,
-            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
-        );
-
-        if ($FileJSON === false) {
-            if ($BackupPath !== null) {
-                @unlink($BackupPath);
-            }
-            $Result['message'] = 'Die Szenendatei konnte nicht kodiert werden: ' . json_last_error_msg();
-            return $Result;
-        }
-
-        $TempPath = $FilePath . '.tmp';
-        $Written = @file_put_contents($TempPath, $FileJSON, LOCK_EX);
-
-        if ($Written === false || $Written !== strlen($FileJSON) || !@rename($TempPath, $FilePath)) {
-            @unlink($TempPath);
-            if ($BackupPath !== null) {
-                @unlink($BackupPath);
-            }
-            $Result['message'] = 'Die Szenendatei konnte nicht sicher geschrieben werden. Die Symcon-Variable blieb unverändert.';
-            return $Result;
-        }
-
-        // 7. Erst nach erfolgreicher Dateispeicherung die Symcon-Variable aktualisieren.
+        // 6. Die Symcon-Variable ist die maßgebliche Datenquelle.
+        // Dateipersistenz und Backup erfolgen erst nach erfolgreichem Variablenupdate.
         try {
             SetValueString($SceneVariableID, $JSON);
         } catch (Throwable $Exception) {
-            if ($HadPreviousFile && $BackupPath !== null) {
-                @copy($BackupPath, $FilePath);
-            } else {
-                @unlink($FilePath);
-            }
             $Result['errors'][] = [
                 'error' => 'Szenenvariable konnte nicht aktualisiert werden: ' . $Exception->getMessage()
             ];
-            $Result['message'] = 'Die Symcon-Variable konnte nicht aktualisiert werden. Die Dateispeicherung wurde zurückgesetzt.';
+            $Result['message'] = 'Die Szenenvariable konnte nicht aktualisiert werden. Der Teach ist fehlgeschlagen.';
             return $Result;
-        }
-
-        // 8. Nach erfolgreicher Änderung höchstens fünf Backups dieser Szenenvariable behalten.
-        if ($HadPreviousFile) {
-            $BackupPrefix = pathinfo($FileName, PATHINFO_FILENAME) . '_';
-            $Backups = glob($BackupDirectory . $BackupPrefix . '*.bak') ?: [];
-            usort($Backups, static function (string $A, string $B): int {
-                return filemtime($A) <=> filemtime($B);
-            });
-
-            while (count($Backups) > 5) {
-                $OldestBackup = array_shift($Backups);
-                @unlink($OldestBackup);
-            }
         }
 
         $Result['json'] = $JSON;
         $Result['scene_variable_id'] = $SceneVariableID;
         $Result['scene'] = $PreparedScene['scene'];
-        $Result['file'] = $FilePath;
-        $Result['backup'] = $BackupPath;
+        $Result['variable_saved'] = true;
+        $Result['persistence'] = [
+            'variable_saved' => true,
+            'backup_saved' => null,
+            'file_saved' => false
+        ];
+        $Result['warnings'] = [];
         $Result['partial'] = count($Result['errors']) > 0;
-        $Result['ok'] = !$Result['partial'];
+        $Result['ok'] = true;
         $Result['message'] = $Result['partial']
-            ? 'Hue-Teach teilweise abgeschlossen: ' . $Result['updated'] . ' aktualisiert, '
+            ? 'Hue-Teach gespeichert: ' . $Result['updated'] . ' Teilnehmer aktualisiert, '
                 . $Result['skipped'] . ' übersprungen.'
             : 'Hue-Teach erfolgreich abgeschlossen: ' . $Result['updated'] . ' Teilnehmer aktualisiert.';
+
+        // 7. Szenendatei als nachgelagerte Spiegelung aktualisieren.
+        // Fehler in diesem Abschnitt ändern den erfolgreichen Teach nicht.
+        try {
+            $SceneDirectory = '/var/lib/symcon/user/MyScenes/';
+            $BackupDirectory = '/var/lib/symcon/user/backups/';
+            $VariableName = IPS_GetName($SceneVariableID);
+            $SafeVariableName = preg_replace('/[^A-Za-z0-9._-]+/u', '_', $VariableName);
+
+            if (!is_string($SafeVariableName) || trim($SafeVariableName, '._-') === '') {
+                throw new RuntimeException('Der Variablenname ergibt keinen gültigen Dateinamen.');
+            }
+
+            $FileName = $SafeVariableName . '_' . $SceneVariableID . '.json';
+            $FilePath = $SceneDirectory . $FileName;
+            $Result['file'] = $FilePath;
+
+            if (!is_dir($SceneDirectory) || !is_writable($SceneDirectory)) {
+                throw new RuntimeException('Das Szenenverzeichnis fehlt oder ist nicht beschreibbar.');
+            }
+
+            $Now = date('Y-m-d H:i:s');
+            $Created = $Now;
+            $HadPreviousFile = file_exists($FilePath);
+            $BackupPath = null;
+
+            if ($HadPreviousFile) {
+                $PreviousFileJSON = @file_get_contents($FilePath);
+                $PreviousFileData = is_string($PreviousFileJSON)
+                    ? json_decode($PreviousFileJSON, true)
+                    : null;
+
+                if (
+                    !is_array($PreviousFileData)
+                    || json_last_error() !== JSON_ERROR_NONE
+                    || !is_array($PreviousFileData['meta'] ?? null)
+                    || !is_array($PreviousFileData['meta']['symconScene_variable'] ?? null)
+                    || (int)($PreviousFileData['meta']['symconScene_variable']['symcon_variable_id'] ?? 0) !== $SceneVariableID
+                    || !is_array($PreviousFileData['scene'] ?? null)
+                ) {
+                    throw new RuntimeException(
+                        'Die vorhandene Szenendatei ist ungültig oder gehört nicht zu dieser Symcon-Variable. Sie wurde nicht verändert.'
+                    );
+                }
+
+                $Created = (string)($PreviousFileData['meta']['created'] ?? $Now);
+
+                if (!is_dir($BackupDirectory) || !is_writable($BackupDirectory)) {
+                    throw new RuntimeException(
+                        'Das Backup-Verzeichnis fehlt oder ist nicht beschreibbar. Die vorhandene Szenendatei blieb unverändert.'
+                    );
+                }
+
+                $BackupBase = pathinfo($FileName, PATHINFO_FILENAME) . '_' . date('Ymd_His');
+                $BackupPath = $BackupDirectory . $BackupBase . '.bak';
+                $Suffix = 1;
+                while (file_exists($BackupPath)) {
+                    $BackupPath = $BackupDirectory . $BackupBase . '_' . $Suffix . '.bak';
+                    $Suffix++;
+                }
+
+                if (!@copy($FilePath, $BackupPath)) {
+                    throw new RuntimeException(
+                        'Die vorhandene Szenendatei konnte nicht gesichert werden. Sie blieb unverändert.'
+                    );
+                }
+
+                $Result['backup'] = $BackupPath;
+                $Result['backup_saved'] = true;
+                $Result['persistence']['backup_saved'] = true;
+            }
+
+            $FileData = [
+                'meta' => [
+                    'format_version' => 1,
+                    'symconScene_variable' => [
+                        'symcon_variable_id' => $SceneVariableID,
+                        'symcon_variable_name' => $VariableName
+                    ],
+                    'created' => $Created,
+                    'last_modified' => $Now
+                ],
+                'scene' => $WorkData
+            ];
+
+            $FileJSON = json_encode(
+                $FileData,
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+            );
+
+            if ($FileJSON === false) {
+                throw new RuntimeException('Die Szenendatei konnte nicht kodiert werden: ' . json_last_error_msg());
+            }
+
+            $TempPath = $FilePath . '.tmp';
+            $Written = @file_put_contents($TempPath, $FileJSON, LOCK_EX);
+
+            if ($Written === false || $Written !== strlen($FileJSON) || !@rename($TempPath, $FilePath)) {
+                @unlink($TempPath);
+                throw new RuntimeException(
+                    'Die Szenendatei konnte nicht sicher geschrieben werden. Die bisherige Datei blieb unverändert.'
+                );
+            }
+
+            $Result['file_saved'] = true;
+            $Result['persistence']['file_saved'] = true;
+
+            // Erst nach erfolgreicher Dateispeicherung auf höchstens fünf
+            // Backups dieser Szenenvariable begrenzen.
+            if ($HadPreviousFile) {
+                $BackupPrefix = pathinfo($FileName, PATHINFO_FILENAME) . '_';
+                $Backups = glob($BackupDirectory . $BackupPrefix . '*.bak') ?: [];
+                usort($Backups, static function (string $A, string $B): int {
+                    return filemtime($A) <=> filemtime($B);
+                });
+
+                while (count($Backups) > 5) {
+                    $OldestBackup = array_shift($Backups);
+                    if (!@unlink($OldestBackup)) {
+                        $Result['warnings'][] = 'Ein überzähliges altes Backup konnte nicht gelöscht werden.';
+                        break;
+                    }
+                }
+            }
+        } catch (Throwable $Exception) {
+            $Result['warnings'][] = $Exception->getMessage();
+        }
+
+        if (!empty($Result['warnings'])) {
+            $Result['message'] .= ' Die Symcon-Variable ist gespeichert; die Dateisicherung ist jedoch nicht vollständig: '
+                . implode(' ', $Result['warnings']);
+        }
+
         return $Result;
     }
 
