@@ -1,0 +1,2876 @@
+{
+    "version": 1,
+    "updated": "2026-12-12T23:00:00+01:00",
+    "definitions": {
+        "bridge_mapping_constant": "HW20_HUE_BRIDGES",
+        "bridges": []
+    },
+    "bridges": {
+        "SPA": {
+            "name": "Hue-SPA-002-66",
+            "ip": "192.168.188.66",
+            "devices": [
+                {
+                    "id": "0b3df9ae-a2a3-4eec-85c9-7fcb1f7dd369",
+                    "id_v1": "/lights/17",
+                    "name": "O-SPA-Yoga-1.3",
+                    "archetype": "recessed_ceiling",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "802c9690-0810-4305-8937-5c00bd2abf65",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "ef6e0300-e2bf-4391-9269-d93b27220230",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "c1b4eb06-855a-427c-8894-6fe5429d717f",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "0901d14a-ac86-443e-ada9-0805fb57eac5",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "38564a1e-5932-4e4d-a38e-3275c6e337fd",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "109ff68f-d11a-459e-941a-2221015580eb",
+                    "id_v1": "/sensors/2",
+                    "name": "Laubengang Sensor",
+                    "archetype": "unknown_archetype",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue motion sensor",
+                    "model_id": "SML001",
+                    "product_archetype": "unknown_archetype",
+                    "software_version": "67.116.1",
+                    "services": [
+                        {
+                            "rid": "49c0664d-a66d-4d87-a8b0-1a9cb46a0dfa",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "09d6bd6d-2f18-4316-9740-f475b21d152e",
+                            "rtype": "motion"
+                        },
+                        {
+                            "rid": "a2f94050-0dd8-42f6-89a8-66518d966cc0",
+                            "rtype": "device_power"
+                        },
+                        {
+                            "rid": "6915771d-a1f5-49cd-aecb-a2541ab079de",
+                            "rtype": "light_level"
+                        },
+                        {
+                            "rid": "3115dda8-1b95-4b2d-9749-3c9c597cbfa9",
+                            "rtype": "temperature"
+                        },
+                        {
+                            "rid": "05a4305b-557a-4edb-bdaa-6f6b259a06a1",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "1612a0e8-baaf-43a6-8ceb-768cab051c20",
+                    "id_v1": "/lights/7",
+                    "name": "nc Controller  1 weiss",
+                    "archetype": "classic_bulb",
+                    "manufacturer": "GLEDOPTO",
+                    "product_name": "Dimmable light",
+                    "model_id": "GLEDOPTO",
+                    "product_archetype": "classic_bulb",
+                    "software_version": "1.0.2",
+                    "services": [
+                        {
+                            "rid": "d830be9a-b93f-400c-8dec-3b0746cfc9f6",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "b985b76b-51d5-4d30-aa83-5fbb70008c3f",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "1c24d88f-5e26-4a65-83a4-d423d32ab4c5",
+                    "id_v1": "/lights/13",
+                    "name": "Stehlampe Lounge O",
+                    "archetype": "floor_shade",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color lamp",
+                    "model_id": "LCA004",
+                    "product_archetype": "sultan_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "3fb417d9-f0f1-4e82-9bd9-d2fffa484b9a",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "1a7081c9-9b9f-41d8-bf9f-847677638b5f",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "79889b6a-8abc-452b-a4c6-4cf60d690ba8",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "ed16c6c9-963c-4f10-928f-675ef8e84cd2",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "3a3d60a8-1217-49bb-9893-6be7ca2f2a69",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "2d22817d-7a25-427c-9be6-b7b97e9edc06",
+                    "id_v1": null,
+                    "name": "Hue-SPA-002-66",
+                    "archetype": "bridge_v2",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue Bridge",
+                    "model_id": "BSB002",
+                    "product_archetype": "bridge_v2",
+                    "software_version": "6.6.1978753000",
+                    "services": [
+                        {
+                            "rid": "287dccb9-f003-4440-978a-f70a939ffd33",
+                            "rtype": "bridge"
+                        },
+                        {
+                            "rid": "e8a35f5e-e4ed-46fc-93f4-4a3497d52b4b",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "5a2ed659-cffd-4392-9eb3-f9fa8083fe13",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "ff626581-7b7a-4ca9-9569-432239db679c",
+                            "rtype": "zigbee_device_discovery"
+                        }
+                    ]
+                },
+                {
+                    "id": "30022666-4805-4a28-a016-5023ed34d4b2",
+                    "id_v1": "/lights/8",
+                    "name": "nc Controller 2 rgb",
+                    "archetype": "classic_bulb",
+                    "manufacturer": "dresden elektronik",
+                    "product_name": "Extended color light",
+                    "model_id": "FLS-PP3",
+                    "product_archetype": "classic_bulb",
+                    "software_version": "0214.201000",
+                    "services": [
+                        {
+                            "rid": "f758543c-4a47-4d3d-a0fc-3fdf76468f17",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "303e89e7-510a-4f59-b2ae-d7c378df15c4",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "316e6a1b-444f-4682-8c2a-79719121a7dd",
+                    "id_v1": "/lights/12",
+                    "name": "Schwimmbad N/S weiss C2",
+                    "archetype": "classic_bulb",
+                    "manufacturer": "GLEDOPTO",
+                    "product_name": "Dimmable light",
+                    "model_id": "GL-C-009",
+                    "product_archetype": "classic_bulb",
+                    "software_version": "1.0.9",
+                    "services": [
+                        {
+                            "rid": "ca0abe75-a1cd-4cdc-b8ae-6252844c402d",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "2e66f267-7d14-4dd7-8fe6-ee22646ed8eb",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "3ab39b35-18d1-47ae-b4eb-8e8b6a0e6513",
+                    "id_v1": "/lights/11",
+                    "name": "nc Controller 5 weiss",
+                    "archetype": "classic_bulb",
+                    "manufacturer": "dresden elektronik",
+                    "product_name": "Dimmable light",
+                    "model_id": "FLS-PP3 White",
+                    "product_archetype": "classic_bulb",
+                    "software_version": "0214.201000",
+                    "services": [
+                        {
+                            "rid": "1dca5f59-7d93-4135-a4bb-a428484cf0e2",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "4842568b-3eaa-443b-9127-e6f4f57d5c78",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "3e2bd7bf-ac00-4ee7-9598-6d07b075228f",
+                    "id_v1": "/lights/2",
+                    "name": "Hue go 1",
+                    "archetype": "hue_go",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue go",
+                    "model_id": "LLC020",
+                    "product_archetype": "hue_go",
+                    "software_version": "67.108.5",
+                    "services": [
+                        {
+                            "rid": "0656ed74-1996-4747-b73b-36b2a062cdf6",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "cf641985-a8b6-46e7-97a3-3de07c30cdf6",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "08aad2fd-c520-4422-8fcc-a3c89bc4df9a",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "8a28d3bc-1e10-446f-a127-ae51df56f4d9",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "45aa7541-e2d5-4bee-b439-689fc317507d",
+                    "id_v1": "/lights/21",
+                    "name": "O-SPA-Yoga-1.5",
+                    "archetype": "recessed_ceiling",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "156a5999-541d-4659-9f75-6aa0a1aca118",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "2d4d45dd-cbf3-4c7e-87e5-19c960169d19",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "d0fa28a2-1f96-4755-89a4-6f52c4954c1b",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "5778ff25-4afd-4cf9-8327-6ce9b82e01c3",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "65fa001c-a062-4ae2-9032-7d73da43af5e",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "5421dda1-6306-4a5b-9993-4f371f5e369b",
+                    "id_v1": "/lights/15",
+                    "name": "Stehlampe Lounge U",
+                    "archetype": "floor_shade",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color lamp",
+                    "model_id": "LCA004",
+                    "product_archetype": "sultan_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "af07e8dd-ad39-407a-a0d0-7c719a05b9d7",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "09f1c003-5127-46fd-9258-12ba94362356",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "75b42b57-1ad7-4f1c-b4a3-0a39157c544b",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "7a2cc34b-d042-4b37-8a98-4edd02965364",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "abf2aae6-572e-4f11-ab32-fdff318c423b",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "577bc032-3117-4a08-a061-838f3012309d",
+                    "id_v1": "/lights/3",
+                    "name": "SPA-Dusche rgb C4",
+                    "archetype": "classic_bulb",
+                    "manufacturer": "dresden elektronik",
+                    "product_name": "Extended color light",
+                    "model_id": "FLS-PP3",
+                    "product_archetype": "classic_bulb",
+                    "software_version": "0214.201000",
+                    "services": [
+                        {
+                            "rid": "84d196bd-4417-4c92-a921-a24a1438c0e2",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "c633173a-4935-4836-97c6-e90a7c51b2a6",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "6b146a6e-050f-4b22-8bc3-ab4f6ede807b",
+                    "id_v1": "/lights/19",
+                    "name": "O-SPA-Yoga-1.4",
+                    "archetype": "recessed_ceiling",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "38815b43-666f-4307-a97f-cdf50adc206b",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "ad501a4c-a263-4b8d-a7bb-3018c76dfaab",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "96e0db0e-89a7-4ce4-b71f-12f950c76bbd",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "0a6f44a2-bdf5-4ae5-8f2f-d98732c80594",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "13e058be-ed3b-4ef3-bb09-0db3abe7d4bc",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "70e48b87-baa9-4e85-846e-f0d8e326d4cb",
+                    "id_v1": "/lights/20",
+                    "name": "SPA-Pendel",
+                    "archetype": "pendant_spot",
+                    "manufacturer": "Neuhaus Lighting Group ",
+                    "product_name": "Extended color light",
+                    "model_id": "NLG-RGBW light ",
+                    "product_archetype": "classic_bulb",
+                    "software_version": "1001",
+                    "services": [
+                        {
+                            "rid": "b9dfdbfc-d1a3-448a-862f-e84078987a9f",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "b5cf56dd-0483-494e-acba-1282698e1ad6",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "74cf752d-5a69-4aaf-8046-87170bad400c",
+                    "id_v1": "/lights/4",
+                    "name": "nc Controller 4 weiss Dusche",
+                    "archetype": "classic_bulb",
+                    "manufacturer": "dresden elektronik",
+                    "product_name": "Dimmable light",
+                    "model_id": "FLS-PP3 White",
+                    "product_archetype": "classic_bulb",
+                    "software_version": "0214.201000",
+                    "services": [
+                        {
+                            "rid": "49939f45-175c-4259-99d4-3765c6090a16",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "1f032973-6f50-446e-ab68-24ae8ebbcf96",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "9f14687f-05e2-4945-965a-a38645f1c6b7",
+                    "id_v1": "/lights/10",
+                    "name": "Schwimmbad WP C5",
+                    "archetype": "classic_bulb",
+                    "manufacturer": "dresden elektronik",
+                    "product_name": "Extended color light",
+                    "model_id": "FLS-PP3",
+                    "product_archetype": "classic_bulb",
+                    "software_version": "0214.201000",
+                    "services": [
+                        {
+                            "rid": "b21233a5-6bc7-464f-af93-91c04cd69577",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "1a091580-c6a5-4789-a169-95c65c1f3ba3",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "aad1c0d0-9d49-4b00-9f07-97ffb7b30ac9",
+                    "id_v1": "/lights/6",
+                    "name": "Schwimmbad N/S rgb C1",
+                    "archetype": "classic_bulb",
+                    "manufacturer": "GLEDOPTO",
+                    "product_name": "Extended color light",
+                    "model_id": "GLEDOPTO",
+                    "product_archetype": "classic_bulb",
+                    "software_version": "1.0.2",
+                    "services": [
+                        {
+                            "rid": "37a7a050-f0b4-43f1-b611-d9f296325806",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "414f2909-4aeb-491b-9729-1c2548bdb167",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "bbc1294a-c840-4f67-80ce-ce4658991248",
+                    "id_v1": "/lights/16",
+                    "name": "O-SPA-Yoga-1.4.1",
+                    "archetype": "recessed_ceiling",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "c8a391eb-3abf-4ceb-9d76-a52173c52be4",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "3e9ae260-b335-45bf-8ac7-14571c31215b",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "429dc0aa-667c-4ce8-a4c0-4ea98d551521",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "86714307-5c6a-42dd-a756-5248888da385",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "22e98cab-5c5a-43e5-9c27-f304621f5075",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "c09e7e68-5259-4bf4-92cf-85e63b05687e",
+                    "id_v1": "/lights/18",
+                    "name": "O-SPA-Yoga-1.3.1",
+                    "archetype": "recessed_ceiling",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "1d0a0c9d-402f-48cb-974d-e2bf049854fa",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "221a064b-7c93-4b0b-8bc2-dfc1fa23e530",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "19e6688c-86e8-4de1-9583-222a1b1565bc",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "3d617a48-33b8-47ec-8c1d-5b92bb99df2c",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "d8634181-9a22-417c-8b99-a67b997be386",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "cc136764-ab19-4c0a-8e3d-fb1a26b5302c",
+                    "id_v1": "/lights/14",
+                    "name": "Stehlampe Lounge M",
+                    "archetype": "floor_shade",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color lamp",
+                    "model_id": "LCA004",
+                    "product_archetype": "sultan_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "be059ed3-fcf6-4bcc-98fa-2860a71eeb61",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "bc78b051-3e8b-42e3-bc1e-40b8195c87a9",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "f67b95e8-1aa7-4b46-bfc3-c8ad7ed0efda",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "48d4463c-c8d4-429c-bea5-6195d7ba92da",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "3fda3064-6376-4605-8b29-112779abd4f4",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "f2db8c29-f42f-4ecf-ad72-ff40f668bbe3",
+                    "id_v1": "/lights/5",
+                    "name": "Schwimmbad O/W weiss C3",
+                    "archetype": "classic_bulb",
+                    "manufacturer": "GLEDOPTO",
+                    "product_name": "Dimmable light",
+                    "model_id": "GLEDOPTO",
+                    "product_archetype": "classic_bulb",
+                    "software_version": "1.0.3",
+                    "services": [
+                        {
+                            "rid": "503d56cb-8262-4849-8e99-9c1ab7dc1498",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "5f3896bd-89b5-4917-a75a-d8875099774b",
+                            "rtype": "light"
+                        }
+                    ]
+                }
+            ],
+            "rooms": [
+                {
+                    "id": "0979b03f-0cfb-4068-be05-c8420d817a82",
+                    "id_v1": "/groups/6",
+                    "name": "Pool",
+                    "children": []
+                },
+                {
+                    "id": "92f96976-cdc2-4558-a90c-71ad60eb6d53",
+                    "id_v1": "/groups/3",
+                    "name": "SPA-Dusche",
+                    "children": [
+                        {
+                            "rid": "577bc032-3117-4a08-a061-838f3012309d",
+                            "rtype": "device"
+                        }
+                    ]
+                },
+                {
+                    "id": "c4db85bb-e59d-4c72-96ff-de64d2c128f3",
+                    "id_v1": "/groups/86",
+                    "name": "Yoga-Bereich",
+                    "children": [
+                        {
+                            "rid": "0b3df9ae-a2a3-4eec-85c9-7fcb1f7dd369",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "c09e7e68-5259-4bf4-92cf-85e63b05687e",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "6b146a6e-050f-4b22-8bc3-ab4f6ede807b",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "bbc1294a-c840-4f67-80ce-ce4658991248",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "45aa7541-e2d5-4bee-b439-689fc317507d",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "70e48b87-baa9-4e85-846e-f0d8e326d4cb",
+                            "rtype": "device"
+                        }
+                    ]
+                },
+                {
+                    "id": "e90e05e6-51aa-496a-a54d-901d3bf7d72f",
+                    "id_v1": "/groups/4",
+                    "name": "Ohne Verwendung",
+                    "children": [
+                        {
+                            "rid": "1612a0e8-baaf-43a6-8ceb-768cab051c20",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "30022666-4805-4a28-a016-5023ed34d4b2",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "3ab39b35-18d1-47ae-b4eb-8e8b6a0e6513",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "74cf752d-5a69-4aaf-8046-87170bad400c",
+                            "rtype": "device"
+                        }
+                    ]
+                },
+                {
+                    "id": "eef7a510-2955-448d-8f89-2737a8995727",
+                    "id_v1": "/groups/5",
+                    "name": "Schwimmbad",
+                    "children": [
+                        {
+                            "rid": "316e6a1b-444f-4682-8c2a-79719121a7dd",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "9f14687f-05e2-4945-965a-a38645f1c6b7",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "aad1c0d0-9d49-4b00-9f07-97ffb7b30ac9",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "f2db8c29-f42f-4ecf-ad72-ff40f668bbe3",
+                            "rtype": "device"
+                        }
+                    ]
+                },
+                {
+                    "id": "fb0c01e4-8efa-4798-a039-8be10487e1fc",
+                    "id_v1": "/groups/2",
+                    "name": "SPA-Hue-Go",
+                    "children": [
+                        {
+                            "rid": "3e2bd7bf-ac00-4ee7-9598-6d07b075228f",
+                            "rtype": "device"
+                        }
+                    ]
+                }
+            ],
+            "zones": [
+                {
+                    "id": "02950a2f-2960-4edf-ac21-e43b75472a15",
+                    "id_v1": "/groups/85",
+                    "name": "Halle Weiß OW",
+                    "children": [
+                        {
+                            "rid": "5f3896bd-89b5-4917-a75a-d8875099774b",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "0fc7d163-b2d7-475e-a067-4af29820245f",
+                    "id_v1": "/groups/14",
+                    "name": "z-lounge",
+                    "children": [
+                        {
+                            "rid": "09f1c003-5127-46fd-9258-12ba94362356",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "1a7081c9-9b9f-41d8-bf9f-847677638b5f",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "bc78b051-3e8b-42e3-bc1e-40b8195c87a9",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "c633173a-4935-4836-97c6-e90a7c51b2a6",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "11c65471-11dd-48f6-a182-b10acad20a80",
+                    "id_v1": "/groups/84",
+                    "name": "Halle Weiß Addition NS",
+                    "children": [
+                        {
+                            "rid": "2e66f267-7d14-4dd7-8fe6-ee22646ed8eb",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "37d02848-10b8-441b-a054-9e5974a02fef",
+                    "id_v1": "/groups/13",
+                    "name": "z-wpool",
+                    "children": [
+                        {
+                            "rid": "1a091580-c6a5-4789-a169-95c65c1f3ba3",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "4927196a-2cbc-47ec-925a-bca1c22b7fb3",
+                    "id_v1": "/groups/87",
+                    "name": "z-yoga",
+                    "children": [
+                        {
+                            "rid": "ef6e0300-e2bf-4391-9269-d93b27220230",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "221a064b-7c93-4b0b-8bc2-dfc1fa23e530",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "ad501a4c-a263-4b8d-a7bb-3018c76dfaab",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "3e9ae260-b335-45bf-8ac7-14571c31215b",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "2d4d45dd-cbf3-4c7e-87e5-19c960169d19",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "4b10dc4e-6ac3-4c4f-9a36-3cea953293b4",
+                    "id_v1": "/groups/15",
+                    "name": "z-phalle-rgb",
+                    "children": [
+                        {
+                            "rid": "1a091580-c6a5-4789-a169-95c65c1f3ba3",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "414f2909-4aeb-491b-9729-1c2548bdb167",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "5a250a9b-4e04-4da1-9af8-53024856f88f",
+                    "id_v1": "/groups/83",
+                    "name": "Halle RGB",
+                    "children": [
+                        {
+                            "rid": "414f2909-4aeb-491b-9729-1c2548bdb167",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "1a091580-c6a5-4789-a169-95c65c1f3ba3",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "6606443e-1e5f-4b3e-8254-69ea7ed2be2c",
+                    "id_v1": "/groups/81",
+                    "name": "+Pool",
+                    "children": [
+                        {
+                            "rid": "414f2909-4aeb-491b-9729-1c2548bdb167",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "2e66f267-7d14-4dd7-8fe6-ee22646ed8eb",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "5f3896bd-89b5-4917-a75a-d8875099774b",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "1a091580-c6a5-4789-a169-95c65c1f3ba3",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "7cbc5205-5d6e-4d8a-98a0-fce872f79867",
+                    "id_v1": "/groups/9",
+                    "name": "z-voute",
+                    "children": [
+                        {
+                            "rid": "414f2909-4aeb-491b-9729-1c2548bdb167",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "2e66f267-7d14-4dd7-8fe6-ee22646ed8eb",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "5f3896bd-89b5-4917-a75a-d8875099774b",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "8766ec81-a625-4be1-b536-66c7d1a19f45",
+                    "id_v1": "/groups/1",
+                    "name": "Stehlampe Lounge",
+                    "children": [
+                        {
+                            "rid": "09f1c003-5127-46fd-9258-12ba94362356",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "1a7081c9-9b9f-41d8-bf9f-847677638b5f",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "bc78b051-3e8b-42e3-bc1e-40b8195c87a9",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "91447df0-2195-4148-b0ac-20da64b5af1c",
+                    "id_v1": "/groups/89",
+                    "name": "z-phalle-white",
+                    "children": [
+                        {
+                            "rid": "2e66f267-7d14-4dd7-8fe6-ee22646ed8eb",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "5f3896bd-89b5-4917-a75a-d8875099774b",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "950f2aad-7792-4954-8071-3f535ee1112b",
+                    "id_v1": "/groups/10",
+                    "name": "z-phalle",
+                    "children": [
+                        {
+                            "rid": "1a091580-c6a5-4789-a169-95c65c1f3ba3",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "2e66f267-7d14-4dd7-8fe6-ee22646ed8eb",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "414f2909-4aeb-491b-9729-1c2548bdb167",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "5f3896bd-89b5-4917-a75a-d8875099774b",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "bf325dba-511b-46ef-916b-2fdb19198b5c",
+                    "id_v1": "/groups/11",
+                    "name": "+z-spa",
+                    "children": [
+                        {
+                            "rid": "c633173a-4935-4836-97c6-e90a7c51b2a6",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "414f2909-4aeb-491b-9729-1c2548bdb167",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "2e66f267-7d14-4dd7-8fe6-ee22646ed8eb",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "5f3896bd-89b5-4917-a75a-d8875099774b",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "1a091580-c6a5-4789-a169-95c65c1f3ba3",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "bc78b051-3e8b-42e3-bc1e-40b8195c87a9",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "1a7081c9-9b9f-41d8-bf9f-847677638b5f",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "09f1c003-5127-46fd-9258-12ba94362356",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "e3a3fdf2-7f0b-4e8d-aba0-4ed918f418ee",
+                    "id_v1": "/groups/82",
+                    "name": "z-stehlampe Lounge",
+                    "children": [
+                        {
+                            "rid": "bc78b051-3e8b-42e3-bc1e-40b8195c87a9",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "1a7081c9-9b9f-41d8-bf9f-847677638b5f",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "09f1c003-5127-46fd-9258-12ba94362356",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "f03f95c1-7c5a-4a83-b9c0-1a863846c6c1",
+                    "id_v1": "/groups/88",
+                    "name": "z-yogaSpots",
+                    "children": [
+                        {
+                            "rid": "ef6e0300-e2bf-4391-9269-d93b27220230",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "221a064b-7c93-4b0b-8bc2-dfc1fa23e530",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "ad501a4c-a263-4b8d-a7bb-3018c76dfaab",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "3e9ae260-b335-45bf-8ac7-14571c31215b",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "2d4d45dd-cbf3-4c7e-87e5-19c960169d19",
+                            "rtype": "light"
+                        }
+                    ]
+                }
+            ]
+        },
+        "PENTHAUS": {
+            "name": "Hue-Penthaus-40",
+            "ip": "192.168.188.40",
+            "devices": [
+                {
+                    "id": "0102adf0-e147-4765-a73e-890ee06cbdad",
+                    "id_v1": "/lights/37",
+                    "name": "O-Fels-l",
+                    "archetype": "ground_spot",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.122.8",
+                    "services": [
+                        {
+                            "rid": "60a54ca1-ceb5-454b-a2ba-2e19bfe1b3d5",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "b1f70525-ac7a-45cf-a3f9-d9cc2bad4302",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "e9ffd0b9-d900-4071-9861-3591af8f8b3c",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "45e1020b-ed55-45b9-b56c-4da778ddc7f8",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "edf4e055-0810-4599-841f-ad84abc41cf0",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "01ba1c83-a10c-415e-a79f-7e5ad61dc2d4",
+                    "id_v1": "/lights/20",
+                    "name": "O-Skulp-l",
+                    "archetype": "spot_bulb",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "ff5f28f9-0b14-4d39-94ae-df16c2d3c6ab",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "474944f6-ecbb-476b-96f7-dbb973325002",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "891f5ac5-5042-4a22-a6e1-7cef282cd9dd",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "30ec48b3-7105-4b9c-bb69-9fb70ef4c2b3",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "6b6635e5-d959-48f8-a25b-27f28e5cd2da",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "0cb534ec-11fa-43d2-af47-a4799823ca40",
+                    "id_v1": "/lights/34",
+                    "name": "O-AbendTe rechte",
+                    "archetype": "recessed_ceiling",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.145.1",
+                    "services": [
+                        {
+                            "rid": "40c93498-c699-41d8-9d8b-6f8b3d57ca0f",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "40f8b3d6-a0ef-4025-9fb2-06077bea7509",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "361226ed-a82c-4870-b55c-7845e36092e4",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "3af756e4-db4e-4df8-8d3c-8e8f78af6039",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "ccf1c85b-87d0-4ab1-85d3-6c902ea9849c",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "101edb58-034d-4285-82a8-ef3e27742431",
+                    "id_v1": "/lights/30",
+                    "name": "O-Bachlauf Kopf",
+                    "archetype": "spot_bulb",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "6a775929-07d8-48fe-a6e7-8a73e9cb0bba",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "77c5f919-df0c-440e-9da2-cea40f4a1796",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "4e70a706-8ba8-472e-b274-640ee7998d0c",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "cf0148f2-b4fd-4477-aded-5a8edb3e67b4",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "f2d48395-ab88-48fd-8c5c-b06377b29cda",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "1c33866c-6ce3-4811-ad7a-92f0be1ff826",
+                    "id_v1": "/lights/18",
+                    "name": "O-Baum-3",
+                    "archetype": "spot_bulb",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "c62364f3-b5b2-4899-b6ef-02b421772649",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "394705d9-5e22-431b-a820-a13e5130f27a",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "52eb8650-7255-4f16-8840-86cbd1ab6c85",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "d192273d-c4e8-41b6-8273-c498dcc900f1",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "12798d44-9c1f-4034-b599-b796e498c27c",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "1e0a5904-30cc-41b5-8449-5d8a3facb245",
+                    "id_v1": "/lights/7",
+                    "name": "Wzi-Lichtband Ost Nemo 01",
+                    "archetype": "classic_bulb",
+                    "manufacturer": "Neuhaus Lighting Group ",
+                    "product_name": "Extended color light",
+                    "model_id": "NLG-RGBW light ",
+                    "product_archetype": "classic_bulb",
+                    "software_version": "1001",
+                    "services": [
+                        {
+                            "rid": "f082009c-052a-4461-8c06-2d3fc21aaaa0",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "3fab7114-5cf4-4748-9ae9-7bfe6d15a35e",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "21059f6c-4a39-4550-90da-3ae268ced0d5",
+                    "id_v1": "/lights/19",
+                    "name": "O-Baum-4",
+                    "archetype": "spot_bulb",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "07a78e3b-13a7-4eb6-9509-90e51c1cf34b",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "9e495ce5-adb0-4abf-9ba8-65c031a1038e",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "c97932ed-ec67-49fe-8895-306899a30754",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "e68fc36e-a5a2-477f-b3bb-2a97f2f49f8c",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "21e410c7-b9ad-4b03-a086-1ad628d6cb99",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "24a4fb95-91c8-47f4-af6e-1ce983a26a20",
+                    "id_v1": "/lights/21",
+                    "name": "O-Skulp-r",
+                    "archetype": "spot_bulb",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "b61c67a5-9f4f-483f-9457-71bb6e59790e",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "0ffec081-7610-4c1b-9456-5b7a409dd32d",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "71a6e0b0-a728-4795-bf11-d8b86da4b985",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "b4ef075b-a1b0-455d-8201-039231d3dc03",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "8d74027f-ae5f-4a21-82f3-c50473a76fa8",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "2b450df5-9f10-42fb-9786-a73db0b8693a",
+                    "id_v1": "/lights/45",
+                    "name": "Testlampe",
+                    "archetype": "spot_bulb",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.76.3",
+                    "services": [
+                        {
+                            "rid": "e18020f0-9448-4735-912c-ef395c10319c",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "067832b3-6300-4760-8ef2-35f461d9c20f",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "593a04a4-a230-4cdd-854d-81f65871eb09",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "df3f75f0-b69e-4713-bb88-1e17a4a9683f",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "2c037365-475c-4e54-9149-27abce1dd9cc",
+                    "id_v1": "/lights/42",
+                    "name": "O-YuccaRostrata links",
+                    "archetype": "ground_spot",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "b0cda381-963f-4ef3-a75e-fde8cfc0aee9",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "13d4d722-70e6-433a-8d24-8a16ec997c73",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "3c4d36ee-07d2-4447-b31e-dcdd30dc7779",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "d62f031f-854a-4866-837d-101810f3ffa5",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "9816ab3a-8054-46d5-9372-6f397c10fb08",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "39b457c0-751e-4ee4-bc8b-7b23ce05e796",
+                    "id_v1": "/lights/4",
+                    "name": "Tetra Pfosten Südwest",
+                    "archetype": "classic_bulb",
+                    "manufacturer": "Neuhaus Lighting Group",
+                    "product_name": "Extended color light",
+                    "model_id": "Neuhaus RGB+CCT light",
+                    "product_archetype": "classic_bulb",
+                    "software_version": "0.0.0",
+                    "services": [
+                        {
+                            "rid": "f647a27d-4476-481c-a9e1-67d6d732751f",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "81992df0-ecb0-4813-b054-13cfdbcb9699",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "48919c6b-3079-491b-8a34-45ed9d895c3a",
+                    "id_v1": "/lights/46",
+                    "name": "Wzi Pfosten Ost",
+                    "archetype": "wall_shade",
+                    "manufacturer": "Neuhaus Lighting Group",
+                    "product_name": "Extended color light",
+                    "model_id": "Neuhaus RGB+CCT light",
+                    "product_archetype": "classic_bulb",
+                    "software_version": "0.0.0",
+                    "services": [
+                        {
+                            "rid": "67692541-c7d0-41ae-9411-1cf899c2a288",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "f43be303-f1e6-410f-a4be-cc0a219f574e",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "5a5c71b6-0e05-4e56-befd-fc3b100f3308",
+                    "id_v1": "/lights/36",
+                    "name": "O-Abend Süd",
+                    "archetype": "spot_bulb",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.122.8",
+                    "services": [
+                        {
+                            "rid": "c839207d-ec8f-4a63-b06c-65685ca5cc8d",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "2a5b2b25-a42b-4c9d-a539-f00e99ce3ede",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "13304dfc-d81f-452a-a7af-97b4ecd2900f",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "3d3a1911-178c-45e0-8274-e768c66f891c",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "278bd7b2-a358-4464-84bf-8a4f7c83f2ea",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "5a76073f-b82e-45e7-92b8-aec8ca29c03a",
+                    "id_v1": "/lights/49",
+                    "name": "O-BeetSouthTer-1",
+                    "archetype": "single_spot",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue Essential spot",
+                    "model_id": "LCG008",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.164.2",
+                    "services": [
+                        {
+                            "rid": "7d337975-87cc-48f6-aefd-aa128185f112",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "fc3e2406-c4da-4e1e-bf61-ee6df094d07e",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "25d8ec39-9198-4f2c-9f67-f42c2dbffcff",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "2ca94cb7-8429-466a-9fc7-77e1befe99ff",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "dd19e274-ef02-4045-9a0a-3fc74a1ea789",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "5daaa5db-196f-47c2-ad24-5de9b970888b",
+                    "id_v1": "/lights/3",
+                    "name": "Deckenlampe Küche",
+                    "archetype": "classic_bulb",
+                    "manufacturer": "Neuhaus Lighting Group ",
+                    "product_name": "Extended color light",
+                    "model_id": "NLG-RGBW light ",
+                    "product_archetype": "classic_bulb",
+                    "software_version": "1001",
+                    "services": [
+                        {
+                            "rid": "3b0e7710-23fa-45a0-aad8-cc33f1e3549d",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "a8c33b80-669c-48ce-9700-1a7dc9193a88",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "642f72f6-4356-40de-8c76-c9bbf3843fbd",
+                    "id_v1": "/lights/23",
+                    "name": "O-Kugel-l",
+                    "archetype": "sultan_bulb",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color lamp",
+                    "model_id": "LCA004",
+                    "product_archetype": "sultan_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "83fb1bad-28c7-4a4e-bba5-5c9a9f187a5c",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "3683bb86-d047-4bf3-84c0-1e13866f88a9",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "dbd2ce93-0e2a-4fef-9eb0-5d7c11a239ad",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "17de92b1-902a-4735-8ab2-4e50d4bd4a3b",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "c7737546-043b-4411-be66-ed055f8107ca",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "664371a5-72d0-4781-8f03-32b0be987a44",
+                    "id_v1": "/lights/6",
+                    "name": "Q-Nemo Küche",
+                    "archetype": "classic_bulb",
+                    "manufacturer": "Neuhaus Lighting Group ",
+                    "product_name": "Extended color light",
+                    "model_id": "NLG-RGBW light ",
+                    "product_archetype": "classic_bulb",
+                    "software_version": "1001",
+                    "services": [
+                        {
+                            "rid": "06e9db6a-fad3-4075-837b-01be5a6e0d00",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "85af0bca-ce27-435a-8e11-d95112daf889",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "69be7033-b2d8-4d37-afb5-7f880e22888d",
+                    "id_v1": "/lights/9",
+                    "name": "Wzi-Schrank Nemo rechts",
+                    "archetype": "classic_bulb",
+                    "manufacturer": "Neuhaus Lighting Group ",
+                    "product_name": "Extended color light",
+                    "model_id": "NLG-RGBW light ",
+                    "product_archetype": "classic_bulb",
+                    "software_version": "1001",
+                    "services": [
+                        {
+                            "rid": "23e46f57-2bf3-44b2-ad45-af06a25f550d",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "6f6f885b-febf-4359-b8b8-c40a70cb5b6e",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "6af37ffe-271f-41ed-8367-4af929cdddfa",
+                    "id_v1": "/lights/38",
+                    "name": "O-Fels-r",
+                    "archetype": "ground_spot",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "686d0070-4f50-4ba8-81cd-44b8cc1f6f73",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "77561f35-072c-435f-a6e3-5672bfc4a2f5",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "4f4e2e4c-1608-40db-8b1a-d759398f2947",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "639650fe-44d6-4c34-8f52-48062b05be8f",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "48153ab4-a013-44df-a59b-3d0227f8055e",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "73dcaeb4-be8a-404d-b05e-b6c27c5f6d5d",
+                    "id_v1": "/lights/47",
+                    "name": "O-LS-Tisch",
+                    "archetype": "wall_washer",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue lightstrip plus",
+                    "model_id": "LCL001",
+                    "product_archetype": "hue_lightstrip",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "dd4d03b6-f562-4af8-8ae4-64149324bb63",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "7ff87500-2c49-433e-a5ab-f915f7ea9e26",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "af3971bb-9044-49b0-8468-3df60f8c0b54",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "1ed8e832-6af7-4781-9294-c6f9f1ff74cc",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "716c821c-476a-4c02-95b9-61a53ca86c27",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "788174f7-9393-499e-9a22-6dfc166bb70b",
+                    "id_v1": "/lights/48",
+                    "name": "O-LS-Außen",
+                    "archetype": "wall_washer",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue lightstrip plus",
+                    "model_id": "LCL001",
+                    "product_archetype": "hue_lightstrip",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "8ac75565-3cd9-436b-b479-244af16bd790",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "ae99aedd-5548-45b8-991a-9b21ef524471",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "91c03359-5fcf-47b8-ad91-18385317101a",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "0fc84daf-f2f5-4737-84c2-80569eb56676",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "8e3ac074-1255-4208-95c0-1b65f4ae9fa2",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "7b55b032-6919-4c04-9132-23bb3fc065d2",
+                    "id_v1": "/lights/43",
+                    "name": "O-YuccaRostrata Mitte",
+                    "archetype": "ground_spot",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "f4eebcfe-aa43-4b2e-ae16-e747d6de4413",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "21976140-4c58-40d4-8ef7-18fcc1c4f03c",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "7c0e6ca6-4309-4e23-8fb7-8e2d07f76b1c",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "d2689699-e958-422f-9025-5f572cdbd637",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "4a24e7ed-e2c4-4f24-83ef-bfa079f28923",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "82d59db2-ec97-4f9d-bd00-e0dd4f5c6eac",
+                    "id_v1": "/lights/51",
+                    "name": "O-Zaunbeet rechts",
+                    "archetype": "spot_bulb",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue Essential spot",
+                    "model_id": "LCG008",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.164.2",
+                    "services": [
+                        {
+                            "rid": "af0fd86f-7ac9-4d1d-9163-779d3a127fbc",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "43a263f3-c6a7-4e03-a446-a0470e4962de",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "7df680c7-3cd5-4bcb-9524-63c362408421",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "983d3477-b5c8-4b34-b40d-79d0e0f580bf",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "da45dd6e-95f1-482c-9b57-55a87439bac3",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "8caa707b-09c9-4de5-90b7-7a6ee9ee3597",
+                    "id_v1": "/lights/28",
+                    "name": "O-BubiBaum",
+                    "archetype": "spot_bulb",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "435168ac-ccd1-485a-bf67-b9111fc05006",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "84f0735e-46fb-49af-93c8-04de514369b8",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "7d04a2ff-90cf-4a25-ada1-fb73138c6ba0",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "5d1b4c4a-cece-4f39-a93b-efd91b9c085d",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "4eb57e48-3008-4bac-b15f-6ed354773766",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "9e1cada8-9fcb-465b-bd7b-9d744721d42b",
+                    "id_v1": "/lights/44",
+                    "name": "Bild Tanzen Neu",
+                    "archetype": "wall_spot",
+                    "manufacturer": "Neuhaus Lighting Group",
+                    "product_name": "Extended color light",
+                    "model_id": "Neuhaus RGB+CCT light",
+                    "product_archetype": "classic_bulb",
+                    "software_version": "0.0.0",
+                    "services": [
+                        {
+                            "rid": "2f9a2f2a-a056-44ec-aa29-e3fb6c174711",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "bd1e2304-435f-42fc-8e3f-b2f53aeb1b29",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "a25fb300-7693-46e5-9fdf-cf9ca6f0f5d5",
+                    "id_v1": "/lights/35",
+                    "name": "O-AbendTe linke",
+                    "archetype": "recessed_ceiling",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.145.1",
+                    "services": [
+                        {
+                            "rid": "b0df0305-f6ed-4130-a333-56ff740ed7b1",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "3746cf68-7d35-4963-9467-fdb08710f79a",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "a80a4a5a-242f-4838-ba22-8852c0d08615",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "7da596a6-4aa9-4e8a-952c-9690246ea37d",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "b76f9360-078c-4980-945d-ea4a33a7d02f",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "a6b1f5ad-965e-4f23-8a0a-79b63c4b5a0a",
+                    "id_v1": "/lights/39",
+                    "name": "O-Fels-M",
+                    "archetype": "ground_spot",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "44a5fd0f-ff37-4589-a719-38fb06351ca0",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "d2f00c0f-1502-4480-9a29-742a38d3dc2a",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "a9e3df59-a0ce-41d6-a809-daebfc301607",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "f671ad13-418a-4f64-8470-8b958868036c",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "8e4ac201-5cfc-4941-bd97-c5414ba6a6d3",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "b05b1560-0ff7-43a1-ade0-0e6d20c9a2e8",
+                    "id_v1": "/lights/8",
+                    "name": "Wzi-Lichtband Ost Nemo 02",
+                    "archetype": "classic_bulb",
+                    "manufacturer": "Neuhaus Lighting Group ",
+                    "product_name": "Extended color light",
+                    "model_id": "NLG-RGBW light ",
+                    "product_archetype": "classic_bulb",
+                    "software_version": "1001",
+                    "services": [
+                        {
+                            "rid": "11dfc924-f286-4d1b-abd6-54c35bdbafe1",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "c795d9e9-1c02-45b7-b037-79f544a0b208",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "b600b61d-4033-43ac-9759-ef296f994dc9",
+                    "id_v1": "/lights/29",
+                    "name": "O-Bachlauf unten",
+                    "archetype": "spot_bulb",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "560fedfd-004a-4de6-a102-77477b401fc5",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "92f3607c-a1b1-4948-a2b6-1e4d6a8261ad",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "5a74e94d-0179-48a8-ae96-04f4be8fe89b",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "278394d8-1fb9-4c06-aed3-1a4f8c576eb2",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "e0d16416-5c67-49be-b63a-8ab129827158",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "b811b351-3d90-456d-81d1-50f2e061e1d2",
+                    "id_v1": null,
+                    "name": "Hue Penthaus-40",
+                    "archetype": "bridge_v2",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue Bridge",
+                    "model_id": "BSB002",
+                    "product_archetype": "bridge_v2",
+                    "software_version": "6.6.1978753000",
+                    "services": [
+                        {
+                            "rid": "1a82434c-acee-4e15-8ccb-d4139448d9c1",
+                            "rtype": "bridge"
+                        },
+                        {
+                            "rid": "103ee615-77de-4f83-80de-0218aed38602",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "0b4b79e7-3136-475b-b8ca-ffa6ae526bf5",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "414fd153-3142-4d11-864d-5940f32b96ff",
+                            "rtype": "zigbee_device_discovery"
+                        }
+                    ]
+                },
+                {
+                    "id": "c98afb42-0ca8-44df-8894-a8737fa83191",
+                    "id_v1": "/lights/40",
+                    "name": "Fluter Beetmauer",
+                    "archetype": "flood_bulb",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue Discover outdoor wall",
+                    "model_id": "1743530P7",
+                    "product_archetype": "wall_lantern",
+                    "software_version": "1.82.10",
+                    "services": [
+                        {
+                            "rid": "7e5f9a80-af89-432f-b753-81e9e992cb0f",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "65750425-674e-4478-8464-33a5bfbb3ba7",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "e1003c8c-42be-4201-bad4-b0f5e4002882",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "4b0605e4-0e01-4d91-8602-ecff31a6a83a",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "d16cd85e-3e29-4bbe-8b58-4abe7037a997",
+                    "id_v1": "/lights/15",
+                    "name": "O-Kugel-r",
+                    "archetype": "bollard",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color lamp",
+                    "model_id": "LCA004",
+                    "product_archetype": "sultan_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "23b18abe-f5c9-48ee-b174-eb19cf3667dc",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "5ebb06b0-aff4-423e-82af-38345ad82599",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "9ad17f4d-7d95-4f14-b14c-b99c48b3873b",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "07e01985-fc1c-4b2f-8ccd-6c18d9444873",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "a40e1854-b045-4c57-a677-316c26e26ea8",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "d41fdec9-f51e-42f3-9c00-89d13691efe2",
+                    "id_v1": "/lights/50",
+                    "name": "O-Zaunbeet links",
+                    "archetype": "single_spot",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue Essential spot",
+                    "model_id": "LCG008",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.164.2",
+                    "services": [
+                        {
+                            "rid": "d8376dae-f176-4201-819d-7ac086025c1a",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "ae938a1e-d56c-438b-bbf1-a77b10498cde",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "74f807cc-4c54-4215-b7a9-34f2b30e20c8",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "afa69ec1-64c5-4962-b681-a4d9dcaa5f5c",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "7031648e-82c3-4b3c-92d5-60652c7b9c19",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "e05fa33a-a3ea-4e67-beb8-919dd1a6b4fd",
+                    "id_v1": "/lights/41",
+                    "name": "O-YuccaRostrata rechts ",
+                    "archetype": "ground_spot",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "7339dc1d-91d8-4359-9fc4-3fc917eac19f",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "f732d7f6-183c-4d15-a79d-7b866db1a0c7",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "0246653d-c19c-4b9d-b8c4-44b0479a927f",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "1ca783e6-ca04-4ec8-8f36-9d64c56e41f1",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "f5c4a3ca-48f3-4a0a-a6b8-88c83412b851",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "e1a3c52d-f58b-46af-bb78-bb754c329ab7",
+                    "id_v1": "/lights/13",
+                    "name": "Bankamp neu",
+                    "archetype": "classic_bulb",
+                    "manufacturer": "NXP",
+                    "product_name": "Dimmable light",
+                    "model_id": "ZLL-DimmableLigh",
+                    "product_archetype": "classic_bulb",
+                    "software_version": "1000",
+                    "services": [
+                        {
+                            "rid": "2df664cf-6cf0-4142-a2ad-66b6ffdfbc4c",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "7246b995-1698-4ff2-92d2-630330c29791",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "e82bdc0f-c5f2-438f-8e23-e916d2566ed3",
+                    "id_v1": "/lights/22",
+                    "name": "O-Baum-2",
+                    "archetype": "spot_bulb",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "9bf2ae94-764a-407d-9d9d-1c8b3454f41b",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "c640de67-592b-45ae-b1fa-781f78aa2003",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "0a1aad33-edd7-4df1-a63c-70ad69608c6a",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "7065035e-b850-459d-b8e1-d8d1f409cb5a",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "7ebd9ced-0e45-4cdb-87e6-2d5c37eb8db2",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "ed4cf059-0d29-4138-8ad4-e64c33edf27c",
+                    "id_v1": "/lights/25",
+                    "name": "wzi-film",
+                    "archetype": "sultan_bulb",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color lamp",
+                    "model_id": "LCA004",
+                    "product_archetype": "sultan_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "46af5853-9886-42fa-b6db-b07fe679bfa8",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "6d9f1b73-d2d3-4a18-a66a-3e1a66d3ac37",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "b34ad856-d3c6-4b9c-8b25-e4b7a9191902",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "c1fa8694-df69-4624-8bdd-8d9815ee5296",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "2cb21054-06b7-4ff5-baab-6e785fc0fa81",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "f493c62c-2562-4ad0-9cee-45aa7693d5a8",
+                    "id_v1": "/lights/10",
+                    "name": "Wzi-Schrank Nemo links",
+                    "archetype": "classic_bulb",
+                    "manufacturer": "Neuhaus Lighting Group ",
+                    "product_name": "Extended color light",
+                    "model_id": "NLG-RGBW light ",
+                    "product_archetype": "classic_bulb",
+                    "software_version": "1001",
+                    "services": [
+                        {
+                            "rid": "75318d48-7eb8-4e6c-9acb-5178ad4177a3",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "546ade18-7064-48cf-8a06-426cf64d1456",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "f52b27ae-ef05-4543-9e5b-394fc95b5b0e",
+                    "id_v1": "/lights/31",
+                    "name": "O-Bachlauf Mitte",
+                    "archetype": "spot_bulb",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "dacb9515-325f-4e25-b449-879d473c927e",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "d59042bb-c4b2-41d7-9d03-317bf9cd4088",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "a04b39ad-599b-4519-bcc2-82d18406bb02",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "8c3e4d83-8570-482e-ab9d-5de728f05c49",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "90761616-3673-45f5-8c8d-398928c048ca",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "f9be1cde-237c-471f-9888-fc2e7c2f02f1",
+                    "id_v1": "/lights/52",
+                    "name": "O-Zaunbeet Mitte",
+                    "archetype": "single_spot",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue Essential spot",
+                    "model_id": "LCG008",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.164.2",
+                    "services": [
+                        {
+                            "rid": "7e3b053d-a2bb-4d64-8c8c-5db086d0b0ae",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "b88f7850-4939-42a1-abb1-cd90c734375d",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "f0965fa1-7649-495a-8146-b5e700c0592b",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "d53f65a5-251a-4e8a-a103-37032d8606ce",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "a15da3eb-9c44-4fc8-ab27-5b05efa8a261",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                },
+                {
+                    "id": "ffd33368-07ec-43e5-a0da-23d238f9d908",
+                    "id_v1": "/lights/16",
+                    "name": "O-Baum-1",
+                    "archetype": "spot_bulb",
+                    "manufacturer": "Signify Netherlands B.V.",
+                    "product_name": "Hue color spot",
+                    "model_id": "LCG002",
+                    "product_archetype": "spot_bulb",
+                    "software_version": "1.163.1",
+                    "services": [
+                        {
+                            "rid": "7049117d-f722-425d-bff1-638f202c54ca",
+                            "rtype": "zigbee_connectivity"
+                        },
+                        {
+                            "rid": "2fe14c70-93a3-4543-88cb-8d05f6bb5b2b",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "fc453d73-8841-4aa6-812b-9f20fb1c0d7b",
+                            "rtype": "entertainment"
+                        },
+                        {
+                            "rid": "54832eff-a4c8-47d7-b10e-275e659294b4",
+                            "rtype": "motion_area_candidate"
+                        },
+                        {
+                            "rid": "2f0dfb48-e498-44d5-b078-b05037baeb27",
+                            "rtype": "device_software_update"
+                        }
+                    ]
+                }
+            ],
+            "rooms": [
+                {
+                    "id": "11258164-c7eb-4778-8ed6-3d12460dee9e",
+                    "id_v1": "/groups/3",
+                    "name": "Küche",
+                    "children": [
+                        {
+                            "rid": "5daaa5db-196f-47c2-ad24-5de9b970888b",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "664371a5-72d0-4781-8f03-32b0be987a44",
+                            "rtype": "device"
+                        }
+                    ]
+                },
+                {
+                    "id": "2cda2925-18d5-4ca2-9dd8-9b4905bb7143",
+                    "id_v1": "/groups/81",
+                    "name": "+PHTe",
+                    "children": [
+                        {
+                            "rid": "5a5c71b6-0e05-4e56-befd-fc3b100f3308",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "a25fb300-7693-46e5-9fdf-cf9ca6f0f5d5",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "0cb534ec-11fa-43d2-af47-a4799823ca40",
+                            "rtype": "device"
+                        }
+                    ]
+                },
+                {
+                    "id": "68c0c83c-c32c-4a79-adea-1ae4b8f7858c",
+                    "id_v1": "/groups/2",
+                    "name": "Wohnzimmer",
+                    "children": [
+                        {
+                            "rid": "9e1cada8-9fcb-465b-bd7b-9d744721d42b",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "39b457c0-751e-4ee4-bc8b-7b23ce05e796",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "1e0a5904-30cc-41b5-8449-5d8a3facb245",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "b05b1560-0ff7-43a1-ade0-0e6d20c9a2e8",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "f493c62c-2562-4ad0-9cee-45aa7693d5a8",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "69be7033-b2d8-4d37-afb5-7f880e22888d",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "ed4cf059-0d29-4138-8ad4-e64c33edf27c",
+                            "rtype": "device"
+                        }
+                    ]
+                },
+                {
+                    "id": "9a397407-2b0c-4a5d-a23c-6a009731aa75",
+                    "id_v1": "/groups/1",
+                    "name": "Schlafzimmer",
+                    "children": []
+                },
+                {
+                    "id": "b93b345d-9059-4b57-a2bb-acbd9ec25d35",
+                    "id_v1": "/groups/9",
+                    "name": "+Ga",
+                    "children": [
+                        {
+                            "rid": "f9be1cde-237c-471f-9888-fc2e7c2f02f1",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "82d59db2-ec97-4f9d-bd00-e0dd4f5c6eac",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "d41fdec9-f51e-42f3-9c00-89d13691efe2",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "5a76073f-b82e-45e7-92b8-aec8ca29c03a",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "788174f7-9393-499e-9a22-6dfc166bb70b",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "73dcaeb4-be8a-404d-b05e-b6c27c5f6d5d",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "c98afb42-0ca8-44df-8894-a8737fa83191",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "101edb58-034d-4285-82a8-ef3e27742431",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "f52b27ae-ef05-4543-9e5b-394fc95b5b0e",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "b600b61d-4033-43ac-9759-ef296f994dc9",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "ffd33368-07ec-43e5-a0da-23d238f9d908",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "e82bdc0f-c5f2-438f-8e23-e916d2566ed3",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "1c33866c-6ce3-4811-ad7a-92f0be1ff826",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "21059f6c-4a39-4550-90da-3ae268ced0d5",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "8caa707b-09c9-4de5-90b7-7a6ee9ee3597",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "a6b1f5ad-965e-4f23-8a0a-79b63c4b5a0a",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "0102adf0-e147-4765-a73e-890ee06cbdad",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "6af37ffe-271f-41ed-8367-4af929cdddfa",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "642f72f6-4356-40de-8c76-c9bbf3843fbd",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "d16cd85e-3e29-4bbe-8b58-4abe7037a997",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "01ba1c83-a10c-415e-a79f-7e5ad61dc2d4",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "24a4fb95-91c8-47f4-af6e-1ce983a26a20",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "7b55b032-6919-4c04-9132-23bb3fc065d2",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "2c037365-475c-4e54-9149-27abce1dd9cc",
+                            "rtype": "device"
+                        },
+                        {
+                            "rid": "e05fa33a-a3ea-4e67-beb8-919dd1a6b4fd",
+                            "rtype": "device"
+                        }
+                    ]
+                },
+                {
+                    "id": "c4a8f7c1-f4bd-4853-90a0-8a2dd52810d1",
+                    "id_v1": "/groups/85",
+                    "name": "Test",
+                    "children": [
+                        {
+                            "rid": "2b450df5-9f10-42fb-9786-a73db0b8693a",
+                            "rtype": "device"
+                        }
+                    ]
+                },
+                {
+                    "id": "e354e295-650a-4351-9bfd-416d38d26c34",
+                    "id_v1": "/groups/7",
+                    "name": "Wzi-Bilder",
+                    "children": []
+                },
+                {
+                    "id": "ed643c8f-dc95-441f-81b4-fb0852ff9855",
+                    "id_v1": "/groups/5",
+                    "name": "Esszimmer",
+                    "children": [
+                        {
+                            "rid": "e1a3c52d-f58b-46af-bb78-bb754c329ab7",
+                            "rtype": "device"
+                        }
+                    ]
+                }
+            ],
+            "zones": [
+                {
+                    "id": "0966b4cd-ce6e-45e1-9b1a-10c49a107158",
+                    "id_v1": "/groups/19",
+                    "name": "z-wzi_bilder",
+                    "children": [
+                        {
+                            "rid": "5ebb06b0-aff4-423e-82af-38345ad82599",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "bd1e2304-435f-42fc-8e3f-b2f53aeb1b29",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "6d9f1b73-d2d3-4a18-a66a-3e1a66d3ac37",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "12ece470-d43a-488c-b2ae-d21071756338",
+                    "id_v1": "/groups/22",
+                    "name": "z-wzi_wand",
+                    "children": [
+                        {
+                            "rid": "81992df0-ecb0-4813-b054-13cfdbcb9699",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "3415c6a3-80a5-4877-a4a1-6cf88cd3b68f",
+                    "id_v1": "/groups/12",
+                    "name": "z-kueche",
+                    "children": [
+                        {
+                            "rid": "85af0bca-ce27-435a-8e11-d95112daf889",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "a8c33b80-669c-48ce-9700-1a7dc9193a88",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "41e98672-f10c-4b10-9b45-af7decbb6812",
+                    "id_v1": "/groups/83",
+                    "name": "z-abend",
+                    "children": [
+                        {
+                            "rid": "2a5b2b25-a42b-4c9d-a539-f00e99ce3ede",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "3746cf68-7d35-4963-9467-fdb08710f79a",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "40f8b3d6-a0ef-4025-9fb2-06077bea7509",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "4782407e-e651-4c7b-8544-efd13256399f",
+                    "id_v1": "/groups/20",
+                    "name": "z-wzi_tv",
+                    "children": [
+                        {
+                            "rid": "546ade18-7064-48cf-8a06-426cf64d1456",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "6f6f885b-febf-4359-b8b8-c40a70cb5b6e",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "624c8450-0f4f-4329-86ee-1730922a669a",
+                    "id_v1": "/groups/86",
+                    "name": "Testzone",
+                    "children": [
+                        {
+                            "rid": "067832b3-6300-4760-8ef2-35f461d9c20f",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "6417284d-1129-447b-9e65-7d7981194e7b",
+                    "id_v1": "/groups/17",
+                    "name": "z-QStein Terrasse ",
+                    "children": [
+                        {
+                            "rid": "3683bb86-d047-4bf3-84c0-1e13866f88a9",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "5ebb06b0-aff4-423e-82af-38345ad82599",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "6ca71a5c-4f6f-486b-84e3-5437430e21f8",
+                    "id_v1": "/groups/8",
+                    "name": "z-see",
+                    "children": [
+                        {
+                            "rid": "77c5f919-df0c-440e-9da2-cea40f4a1796",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "d59042bb-c4b2-41d7-9d03-317bf9cd4088",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "92f3607c-a1b1-4948-a2b6-1e4d6a8261ad",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "3683bb86-d047-4bf3-84c0-1e13866f88a9",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "5ebb06b0-aff4-423e-82af-38345ad82599",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "70f94114-53f2-418b-b1e5-424558402602",
+                    "id_v1": "/groups/15",
+                    "name": "z-baume",
+                    "children": [
+                        {
+                            "rid": "2fe14c70-93a3-4543-88cb-8d05f6bb5b2b",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "394705d9-5e22-431b-a820-a13e5130f27a",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "84f0735e-46fb-49af-93c8-04de514369b8",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "9e495ce5-adb0-4abf-9ba8-65c031a1038e",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "c640de67-592b-45ae-b1fa-781f78aa2003",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "7d8d7da9-d98d-4321-a4c7-7c72061a7324",
+                    "id_v1": "/groups/16",
+                    "name": "z-Feuerstelle",
+                    "children": [
+                        {
+                            "rid": "65750425-674e-4478-8464-33a5bfbb3ba7",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "81dc46b0-68fa-4cf1-95f7-23d062c7a301",
+                    "id_v1": "/groups/18",
+                    "name": "z-wzi_essen",
+                    "children": [
+                        {
+                            "rid": "7246b995-1698-4ff2-92d2-630330c29791",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "8872b0ff-89af-4e39-96c2-0b4a1b0efacf",
+                    "id_v1": "/groups/21",
+                    "name": "z-wzi_decke",
+                    "children": [
+                        {
+                            "rid": "3fab7114-5cf4-4748-9ae9-7bfe6d15a35e",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "c795d9e9-1c02-45b7-b037-79f544a0b208",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "8e9d3244-4b90-44a1-9c78-eeea1d82eae3",
+                    "id_v1": "/groups/84",
+                    "name": "z-Fels",
+                    "children": [
+                        {
+                            "rid": "b1f70525-ac7a-45cf-a3f9-d9cc2bad4302",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "77561f35-072c-435f-a6e3-5672bfc4a2f5",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "d2f00c0f-1502-4480-9a29-742a38d3dc2a",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "9483bfec-2b10-4cda-80a9-03aadba8233c",
+                    "id_v1": "/groups/87",
+                    "name": "z-SouthTer",
+                    "children": [
+                        {
+                            "rid": "b88f7850-4939-42a1-abb1-cd90c734375d",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "43a263f3-c6a7-4e03-a446-a0470e4962de",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "ae938a1e-d56c-438b-bbf1-a77b10498cde",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "fc3e2406-c4da-4e1e-bf61-ee6df094d07e",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "96efe17c-ce37-4b0e-b618-89d96d6bc4e3",
+                    "id_v1": "/groups/82",
+                    "name": "z-schwimmbadterrasse",
+                    "children": [
+                        {
+                            "rid": "ae99aedd-5548-45b8-991a-9b21ef524471",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "7ff87500-2c49-433e-a5ab-f915f7ea9e26",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "b17ef5d3-e6ff-4e69-a4c7-75be4c0a9a07",
+                    "id_v1": "/groups/13",
+                    "name": "z-bbt ",
+                    "children": [
+                        {
+                            "rid": "21976140-4c58-40d4-8ef7-18fcc1c4f03c",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "13d4d722-70e6-433a-8d24-8a16ec997c73",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "f732d7f6-183c-4d15-a79d-7b866db1a0c7",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "65750425-674e-4478-8464-33a5bfbb3ba7",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "2fe14c70-93a3-4543-88cb-8d05f6bb5b2b",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "c640de67-592b-45ae-b1fa-781f78aa2003",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "394705d9-5e22-431b-a820-a13e5130f27a",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "9e495ce5-adb0-4abf-9ba8-65c031a1038e",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "474944f6-ecbb-476b-96f7-dbb973325002",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "0ffec081-7610-4c1b-9456-5b7a409dd32d",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "ca18dc17-1095-4d40-b248-a6e1d8c1701c",
+                    "id_v1": "/groups/14",
+                    "name": "z-skulp",
+                    "children": [
+                        {
+                            "rid": "0ffec081-7610-4c1b-9456-5b7a409dd32d",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "474944f6-ecbb-476b-96f7-dbb973325002",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "d48835aa-435e-495e-af5c-aa482549c895",
+                    "id_v1": "/groups/88",
+                    "name": "Z-WziDeckeQLights",
+                    "children": [
+                        {
+                            "rid": "3fab7114-5cf4-4748-9ae9-7bfe6d15a35e",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "6f6f885b-febf-4359-b8b8-c40a70cb5b6e",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "c795d9e9-1c02-45b7-b037-79f544a0b208",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "546ade18-7064-48cf-8a06-426cf64d1456",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "d81e83dd-51b0-4861-b878-4f125c94447d",
+                    "id_v1": "/groups/11",
+                    "name": "+z-wzi",
+                    "children": [
+                        {
+                            "rid": "7246b995-1698-4ff2-92d2-630330c29791",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "a8c33b80-669c-48ce-9700-1a7dc9193a88",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "85af0bca-ce27-435a-8e11-d95112daf889",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "81992df0-ecb0-4813-b054-13cfdbcb9699",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "3fab7114-5cf4-4748-9ae9-7bfe6d15a35e",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "c795d9e9-1c02-45b7-b037-79f544a0b208",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "546ade18-7064-48cf-8a06-426cf64d1456",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "6f6f885b-febf-4359-b8b8-c40a70cb5b6e",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "6d9f1b73-d2d3-4a18-a66a-3e1a66d3ac37",
+                            "rtype": "light"
+                        }
+                    ]
+                },
+                {
+                    "id": "d844f733-54bd-4f5a-b2f0-569c20db62f7",
+                    "id_v1": "/groups/10",
+                    "name": "+z-gart",
+                    "children": [
+                        {
+                            "rid": "fc3e2406-c4da-4e1e-bf61-ee6df094d07e",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "65750425-674e-4478-8464-33a5bfbb3ba7",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "77c5f919-df0c-440e-9da2-cea40f4a1796",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "d59042bb-c4b2-41d7-9d03-317bf9cd4088",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "92f3607c-a1b1-4948-a2b6-1e4d6a8261ad",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "2fe14c70-93a3-4543-88cb-8d05f6bb5b2b",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "c640de67-592b-45ae-b1fa-781f78aa2003",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "394705d9-5e22-431b-a820-a13e5130f27a",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "9e495ce5-adb0-4abf-9ba8-65c031a1038e",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "84f0735e-46fb-49af-93c8-04de514369b8",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "3683bb86-d047-4bf3-84c0-1e13866f88a9",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "5ebb06b0-aff4-423e-82af-38345ad82599",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "474944f6-ecbb-476b-96f7-dbb973325002",
+                            "rtype": "light"
+                        },
+                        {
+                            "rid": "0ffec081-7610-4c1b-9456-5b7a409dd32d",
+                            "rtype": "light"
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}

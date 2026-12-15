@@ -1,0 +1,1587 @@
+{
+    "schema_version": 2,
+    "generated_at": "2026-11-02T10:02:16+01:00",
+    "bridges": {
+        "SPA": {
+            "generated_at": "2026-11-02T10:02:09+01:00",
+            "light_count": 19,
+            "lights": {
+                "09f1c003-5127-46fd-9258-12ba94362356": {
+                    "ok": true,
+                    "bridge_key": "SPA",
+                    "resource_id": "09f1c003-5127-46fd-9258-12ba94362356",
+                    "name": "Stehlampe Lounge U",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "1a091580-c6a5-4789-a169-95c65c1f3ba3": {
+                    "ok": true,
+                    "bridge_key": "SPA",
+                    "resource_id": "1a091580-c6a5-4789-a169-95c65c1f3ba3",
+                    "name": "Schwimmbad WP C5",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": null,
+                    "xy_color": true,
+                    "gamut_type": "other",
+                    "gamut": null,
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "1a7081c9-9b9f-41d8-bf9f-847677638b5f": {
+                    "ok": true,
+                    "bridge_key": "SPA",
+                    "resource_id": "1a7081c9-9b9f-41d8-bf9f-847677638b5f",
+                    "name": "Stehlampe Lounge O",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "1f032973-6f50-446e-ab68-24ae8ebbcf96": {
+                    "ok": true,
+                    "bridge_key": "SPA",
+                    "resource_id": "1f032973-6f50-446e-ab68-24ae8ebbcf96",
+                    "name": "nc Controller 4 weiss Dusche",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": null,
+                    "xy_color": false,
+                    "gamut_type": null,
+                    "gamut": null,
+                    "color_temperature": false,
+                    "mirek_minimum": null,
+                    "mirek_maximum": null,
+                    "mirek_valid": null,
+                    "mirek_range_plausible": false,
+                    "color_temperature_usable": false
+                },
+                "221a064b-7c93-4b0b-8bc2-dfc1fa23e530": {
+                    "ok": true,
+                    "bridge_key": "SPA",
+                    "resource_id": "221a064b-7c93-4b0b-8bc2-dfc1fa23e530",
+                    "name": "O-SPA-Yoga-1.3.1",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "2d4d45dd-cbf3-4c7e-87e5-19c960169d19": {
+                    "ok": true,
+                    "bridge_key": "SPA",
+                    "resource_id": "2d4d45dd-cbf3-4c7e-87e5-19c960169d19",
+                    "name": "O-SPA-Yoga-1.5",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "2e66f267-7d14-4dd7-8fe6-ee22646ed8eb": {
+                    "ok": true,
+                    "bridge_key": "SPA",
+                    "resource_id": "2e66f267-7d14-4dd7-8fe6-ee22646ed8eb",
+                    "name": "Schwimmbad N/S weiss C2",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": null,
+                    "xy_color": false,
+                    "gamut_type": null,
+                    "gamut": null,
+                    "color_temperature": false,
+                    "mirek_minimum": null,
+                    "mirek_maximum": null,
+                    "mirek_valid": null,
+                    "mirek_range_plausible": false,
+                    "color_temperature_usable": false
+                },
+                "303e89e7-510a-4f59-b2ae-d7c378df15c4": {
+                    "ok": true,
+                    "bridge_key": "SPA",
+                    "resource_id": "303e89e7-510a-4f59-b2ae-d7c378df15c4",
+                    "name": "nc Controller 2 rgb",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": null,
+                    "xy_color": true,
+                    "gamut_type": "other",
+                    "gamut": null,
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": true,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "3e9ae260-b335-45bf-8ac7-14571c31215b": {
+                    "ok": true,
+                    "bridge_key": "SPA",
+                    "resource_id": "3e9ae260-b335-45bf-8ac7-14571c31215b",
+                    "name": "O-SPA-Yoga-1.4.1",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "414f2909-4aeb-491b-9729-1c2548bdb167": {
+                    "ok": true,
+                    "bridge_key": "SPA",
+                    "resource_id": "414f2909-4aeb-491b-9729-1c2548bdb167",
+                    "name": "Schwimmbad N/S rgb C1",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": null,
+                    "xy_color": true,
+                    "gamut_type": "other",
+                    "gamut": null,
+                    "color_temperature": true,
+                    "mirek_minimum": 0,
+                    "mirek_maximum": 65535,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": false,
+                    "color_temperature_usable": false
+                },
+                "4842568b-3eaa-443b-9127-e6f4f57d5c78": {
+                    "ok": true,
+                    "bridge_key": "SPA",
+                    "resource_id": "4842568b-3eaa-443b-9127-e6f4f57d5c78",
+                    "name": "nc Controller 5 weiss",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": null,
+                    "xy_color": false,
+                    "gamut_type": null,
+                    "gamut": null,
+                    "color_temperature": false,
+                    "mirek_minimum": null,
+                    "mirek_maximum": null,
+                    "mirek_valid": null,
+                    "mirek_range_plausible": false,
+                    "color_temperature_usable": false
+                },
+                "5f3896bd-89b5-4917-a75a-d8875099774b": {
+                    "ok": true,
+                    "bridge_key": "SPA",
+                    "resource_id": "5f3896bd-89b5-4917-a75a-d8875099774b",
+                    "name": "Schwimmbad O/W weiss C3",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": null,
+                    "xy_color": false,
+                    "gamut_type": null,
+                    "gamut": null,
+                    "color_temperature": false,
+                    "mirek_minimum": null,
+                    "mirek_maximum": null,
+                    "mirek_valid": null,
+                    "mirek_range_plausible": false,
+                    "color_temperature_usable": false
+                },
+                "ad501a4c-a263-4b8d-a7bb-3018c76dfaab": {
+                    "ok": true,
+                    "bridge_key": "SPA",
+                    "resource_id": "ad501a4c-a263-4b8d-a7bb-3018c76dfaab",
+                    "name": "O-SPA-Yoga-1.4",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "b5cf56dd-0483-494e-acba-1282698e1ad6": {
+                    "ok": true,
+                    "bridge_key": "SPA",
+                    "resource_id": "b5cf56dd-0483-494e-acba-1282698e1ad6",
+                    "name": "SPA-Pendel",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": null,
+                    "xy_color": true,
+                    "gamut_type": "other",
+                    "gamut": null,
+                    "color_temperature": true,
+                    "mirek_minimum": 200,
+                    "mirek_maximum": 370,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "b985b76b-51d5-4d30-aa83-5fbb70008c3f": {
+                    "ok": true,
+                    "bridge_key": "SPA",
+                    "resource_id": "b985b76b-51d5-4d30-aa83-5fbb70008c3f",
+                    "name": "nc Controller  1 weiss",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": null,
+                    "xy_color": false,
+                    "gamut_type": null,
+                    "gamut": null,
+                    "color_temperature": false,
+                    "mirek_minimum": null,
+                    "mirek_maximum": null,
+                    "mirek_valid": null,
+                    "mirek_range_plausible": false,
+                    "color_temperature_usable": false
+                },
+                "bc78b051-3e8b-42e3-bc1e-40b8195c87a9": {
+                    "ok": true,
+                    "bridge_key": "SPA",
+                    "resource_id": "bc78b051-3e8b-42e3-bc1e-40b8195c87a9",
+                    "name": "Stehlampe Lounge M",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "c633173a-4935-4836-97c6-e90a7c51b2a6": {
+                    "ok": true,
+                    "bridge_key": "SPA",
+                    "resource_id": "c633173a-4935-4836-97c6-e90a7c51b2a6",
+                    "name": "SPA-Dusche rgb C4",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": null,
+                    "xy_color": true,
+                    "gamut_type": "other",
+                    "gamut": null,
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "cf641985-a8b6-46e7-97a3-3de07c30cdf6": {
+                    "ok": true,
+                    "bridge_key": "SPA",
+                    "resource_id": "cf641985-a8b6-46e7-97a3-3de07c30cdf6",
+                    "name": "Hue go 1",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.04,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "ef6e0300-e2bf-4391-9269-d93b27220230": {
+                    "ok": true,
+                    "bridge_key": "SPA",
+                    "resource_id": "ef6e0300-e2bf-4391-9269-d93b27220230",
+                    "name": "O-SPA-Yoga-1.3",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                }
+            }
+        },
+        "PENTHAUS": {
+            "generated_at": "2026-11-02T10:02:16+01:00",
+            "light_count": 40,
+            "lights": {
+                "067832b3-6300-4760-8ef2-35f461d9c20f": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "067832b3-6300-4760-8ef2-35f461d9c20f",
+                    "name": "Testlampe",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": true,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "0ffec081-7610-4c1b-9456-5b7a409dd32d": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "0ffec081-7610-4c1b-9456-5b7a409dd32d",
+                    "name": "O-Skulp-r",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "13d4d722-70e6-433a-8d24-8a16ec997c73": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "13d4d722-70e6-433a-8d24-8a16ec997c73",
+                    "name": "O-YuccaRostrata links",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "21976140-4c58-40d4-8ef7-18fcc1c4f03c": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "21976140-4c58-40d4-8ef7-18fcc1c4f03c",
+                    "name": "O-YuccaRostrata Mitte",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "2a5b2b25-a42b-4c9d-a539-f00e99ce3ede": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "2a5b2b25-a42b-4c9d-a539-f00e99ce3ede",
+                    "name": "Hue color spot 3",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": true,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "2fe14c70-93a3-4543-88cb-8d05f6bb5b2b": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "2fe14c70-93a3-4543-88cb-8d05f6bb5b2b",
+                    "name": "O-Baum-1",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "3683bb86-d047-4bf3-84c0-1e13866f88a9": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "3683bb86-d047-4bf3-84c0-1e13866f88a9",
+                    "name": "O-Kugel-l",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "3746cf68-7d35-4963-9467-fdb08710f79a": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "3746cf68-7d35-4963-9467-fdb08710f79a",
+                    "name": "Hue color spot 2",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": true,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "394705d9-5e22-431b-a820-a13e5130f27a": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "394705d9-5e22-431b-a820-a13e5130f27a",
+                    "name": "O-Baum-3",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "3fab7114-5cf4-4748-9ae9-7bfe6d15a35e": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "3fab7114-5cf4-4748-9ae9-7bfe6d15a35e",
+                    "name": "Wzi-Lichtband Ost Nemo 01",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": null,
+                    "xy_color": true,
+                    "gamut_type": "other",
+                    "gamut": null,
+                    "color_temperature": true,
+                    "mirek_minimum": 200,
+                    "mirek_maximum": 370,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "40f8b3d6-a0ef-4025-9fb2-06077bea7509": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "40f8b3d6-a0ef-4025-9fb2-06077bea7509",
+                    "name": "Hue color spot 1",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": true,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "43a263f3-c6a7-4e03-a446-a0470e4962de": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "43a263f3-c6a7-4e03-a446-a0470e4962de",
+                    "name": "O-Zaunbeet rechts",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 447,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "474944f6-ecbb-476b-96f7-dbb973325002": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "474944f6-ecbb-476b-96f7-dbb973325002",
+                    "name": "O-Skulp-l",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "546ade18-7064-48cf-8a06-426cf64d1456": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "546ade18-7064-48cf-8a06-426cf64d1456",
+                    "name": "Wzi-Schrank Nemo links",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": null,
+                    "xy_color": true,
+                    "gamut_type": "other",
+                    "gamut": null,
+                    "color_temperature": true,
+                    "mirek_minimum": 200,
+                    "mirek_maximum": 370,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "5ebb06b0-aff4-423e-82af-38345ad82599": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "5ebb06b0-aff4-423e-82af-38345ad82599",
+                    "name": "O-Kugel-r",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "65750425-674e-4478-8464-33a5bfbb3ba7": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "65750425-674e-4478-8464-33a5bfbb3ba7",
+                    "name": "Fluter Beetmauer",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.1,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": true,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "6d9f1b73-d2d3-4a18-a66a-3e1a66d3ac37": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "6d9f1b73-d2d3-4a18-a66a-3e1a66d3ac37",
+                    "name": "wzi-film",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "6f6f885b-febf-4359-b8b8-c40a70cb5b6e": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "6f6f885b-febf-4359-b8b8-c40a70cb5b6e",
+                    "name": "Wzi-Schrank Nemo rechts",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": null,
+                    "xy_color": true,
+                    "gamut_type": "other",
+                    "gamut": null,
+                    "color_temperature": true,
+                    "mirek_minimum": 200,
+                    "mirek_maximum": 370,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "7246b995-1698-4ff2-92d2-630330c29791": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "7246b995-1698-4ff2-92d2-630330c29791",
+                    "name": "Bankamp neu",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": null,
+                    "xy_color": false,
+                    "gamut_type": null,
+                    "gamut": null,
+                    "color_temperature": false,
+                    "mirek_minimum": null,
+                    "mirek_maximum": null,
+                    "mirek_valid": null,
+                    "mirek_range_plausible": false,
+                    "color_temperature_usable": false
+                },
+                "77561f35-072c-435f-a6e3-5672bfc4a2f5": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "77561f35-072c-435f-a6e3-5672bfc4a2f5",
+                    "name": "Fels im Garten rechts",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "77c5f919-df0c-440e-9da2-cea40f4a1796": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "77c5f919-df0c-440e-9da2-cea40f4a1796",
+                    "name": "Bachlauf2-Kopf",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "7ff87500-2c49-433e-a5ab-f915f7ea9e26": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "7ff87500-2c49-433e-a5ab-f915f7ea9e26",
+                    "name": "Hue lightstrip plus 1",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.04,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "81992df0-ecb0-4813-b054-13cfdbcb9699": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "81992df0-ecb0-4813-b054-13cfdbcb9699",
+                    "name": "Tetra Pfosten Südwest",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": null,
+                    "xy_color": true,
+                    "gamut_type": "other",
+                    "gamut": null,
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 370,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "84f0735e-46fb-49af-93c8-04de514369b8": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "84f0735e-46fb-49af-93c8-04de514369b8",
+                    "name": "BubiBaum",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "85af0bca-ce27-435a-8e11-d95112daf889": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "85af0bca-ce27-435a-8e11-d95112daf889",
+                    "name": "Q-Nemo Küche",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": null,
+                    "xy_color": true,
+                    "gamut_type": "other",
+                    "gamut": null,
+                    "color_temperature": true,
+                    "mirek_minimum": 200,
+                    "mirek_maximum": 370,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "92f3607c-a1b1-4948-a2b6-1e4d6a8261ad": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "92f3607c-a1b1-4948-a2b6-1e4d6a8261ad",
+                    "name": "Bachlauf 1",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "9e495ce5-adb0-4abf-9ba8-65c031a1038e": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "9e495ce5-adb0-4abf-9ba8-65c031a1038e",
+                    "name": "O-Baum-4",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "a8c33b80-669c-48ce-9700-1a7dc9193a88": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "a8c33b80-669c-48ce-9700-1a7dc9193a88",
+                    "name": "Deckenlampe Küche",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": null,
+                    "xy_color": true,
+                    "gamut_type": "other",
+                    "gamut": null,
+                    "color_temperature": true,
+                    "mirek_minimum": 200,
+                    "mirek_maximum": 370,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "ae938a1e-d56c-438b-bbf1-a77b10498cde": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "ae938a1e-d56c-438b-bbf1-a77b10498cde",
+                    "name": "O-Zaunbeet links",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 447,
+                    "mirek_valid": true,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "ae99aedd-5548-45b8-991a-9b21ef524471": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "ae99aedd-5548-45b8-991a-9b21ef524471",
+                    "name": "Hue lightstrip plus 2",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.04,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "b1f70525-ac7a-45cf-a3f9-d9cc2bad4302": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "b1f70525-ac7a-45cf-a3f9-d9cc2bad4302",
+                    "name": "Fels im Garten links",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "b88f7850-4939-42a1-abb1-cd90c734375d": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "b88f7850-4939-42a1-abb1-cd90c734375d",
+                    "name": "O-Zaunbeet Mitte",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 447,
+                    "mirek_valid": true,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "bd1e2304-435f-42fc-8e3f-b2f53aeb1b29": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "bd1e2304-435f-42fc-8e3f-b2f53aeb1b29",
+                    "name": "Bild Tanzen Neu",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": null,
+                    "xy_color": true,
+                    "gamut_type": "other",
+                    "gamut": null,
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 370,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "c640de67-592b-45ae-b1fa-781f78aa2003": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "c640de67-592b-45ae-b1fa-781f78aa2003",
+                    "name": "O-Baum-2",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "c795d9e9-1c02-45b7-b037-79f544a0b208": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "c795d9e9-1c02-45b7-b037-79f544a0b208",
+                    "name": "Wzi-Lichtband Ost Nemo 02",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": null,
+                    "xy_color": true,
+                    "gamut_type": "other",
+                    "gamut": null,
+                    "color_temperature": true,
+                    "mirek_minimum": 200,
+                    "mirek_maximum": 370,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "d2f00c0f-1502-4480-9a29-742a38d3dc2a": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "d2f00c0f-1502-4480-9a29-742a38d3dc2a",
+                    "name": "Geld im Garten Mitte",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "d59042bb-c4b2-41d7-9d03-317bf9cd4088": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "d59042bb-c4b2-41d7-9d03-317bf9cd4088",
+                    "name": "Bachlauf Mitte 46FFB4",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "f43be303-f1e6-410f-a4be-cc0a219f574e": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "f43be303-f1e6-410f-a4be-cc0a219f574e",
+                    "name": "Wzi Pfosten Ost",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": null,
+                    "xy_color": true,
+                    "gamut_type": "other",
+                    "gamut": null,
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 370,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "f732d7f6-183c-4d15-a79d-7b866db1a0c7": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "f732d7f6-183c-4d15-a79d-7b866db1a0c7",
+                    "name": "O-YuccaRostrata rechts ",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 0.2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 500,
+                    "mirek_valid": false,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                },
+                "fc3e2406-c4da-4e1e-bf61-ee6df094d07e": {
+                    "ok": true,
+                    "bridge_key": "PENTHAUS",
+                    "resource_id": "fc3e2406-c4da-4e1e-bf61-ee6df094d07e",
+                    "name": "O-BeetSouthTer-1",
+                    "on_off": true,
+                    "dimming": true,
+                    "min_dim_level": 2,
+                    "xy_color": true,
+                    "gamut_type": "C",
+                    "gamut": {
+                        "red": {
+                            "x": 0.6915,
+                            "y": 0.3083
+                        },
+                        "green": {
+                            "x": 0.17,
+                            "y": 0.7
+                        },
+                        "blue": {
+                            "x": 0.1532,
+                            "y": 0.0475
+                        }
+                    },
+                    "color_temperature": true,
+                    "mirek_minimum": 153,
+                    "mirek_maximum": 447,
+                    "mirek_valid": true,
+                    "mirek_range_plausible": true,
+                    "color_temperature_usable": true
+                }
+            }
+        }
+    }
+}
