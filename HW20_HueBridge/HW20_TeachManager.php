@@ -447,7 +447,16 @@ class HW20_TeachManager
             'updated' => 0,
             'skipped' => 0,
             'errors' => [],
-            'json' => null
+            'json' => null,
+            'variable_saved' => false,
+            'backup_saved' => null,
+            'file_saved' => false,
+            'persistence' => [
+                'variable_saved' => false,
+                'backup_saved' => null,
+                'file_saved' => false
+            ],
+            'warnings' => []
         ];
 
         // 1. Szenenvariable prüfen und vorhandene Szenendaten einlesen.
@@ -691,12 +700,7 @@ class HW20_TeachManager
         $Result['scene_variable_id'] = $SceneVariableID;
         $Result['scene'] = $PreparedScene['scene'];
         $Result['variable_saved'] = true;
-        $Result['persistence'] = [
-            'variable_saved' => true,
-            'backup_saved' => null,
-            'file_saved' => false
-        ];
-        $Result['warnings'] = [];
+        $Result['persistence']['variable_saved'] = true;
         $Result['partial'] = count($Result['errors']) > 0;
         $Result['ok'] = true;
         $Result['message'] = $Result['partial']
@@ -763,6 +767,9 @@ class HW20_TeachManager
                     $BackupPath = $BackupDirectory . $BackupBase . '_' . $Suffix . '.bak';
                     $Suffix++;
                 }
+
+                $Result['backup_saved'] = false;
+                $Result['persistence']['backup_saved'] = false;
 
                 if (!@copy($FilePath, $BackupPath)) {
                     throw new RuntimeException(
