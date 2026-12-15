@@ -734,6 +734,9 @@ class HW20_TeachManager
             $BackupPath = null;
 
             if ($HadPreviousFile) {
+                $Result['backup_saved'] = false;
+                $Result['persistence']['backup_saved'] = false;
+
                 $PreviousFileJSON = @file_get_contents($FilePath);
                 $PreviousFileData = is_string($PreviousFileJSON)
                     ? json_decode($PreviousFileJSON, true)
@@ -767,9 +770,6 @@ class HW20_TeachManager
                     $BackupPath = $BackupDirectory . $BackupBase . '_' . $Suffix . '.bak';
                     $Suffix++;
                 }
-
-                $Result['backup_saved'] = false;
-                $Result['persistence']['backup_saved'] = false;
 
                 if (!@copy($FilePath, $BackupPath)) {
                     throw new RuntimeException(
