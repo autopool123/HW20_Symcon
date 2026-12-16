@@ -332,6 +332,21 @@ $Request = [
 
 Wichtig: `IPS_RequestAction()` liefert das fachliche Ergebnis nicht als Rückgabewert der PHP-Funktion. Das aufrufende Skript liest das Ergebnis anschließend aus der `APIResponse`-Variable der Bridge-Instanz. Die im Beispiel genannten Objekt- und Variablen-IDs beziehen sich auf den aktuellen Testaufbau und sind installationsabhängig.
 
+#### 3.8.1 APIRequest als externer Aufrufweg – interne Direktaufrufe
+
+Die `APIRequest`-Schnittstelle ist ein zusätzlicher, bewusst verfügbarer Zugang zu den vom Modul freigegebenen Funktionen. Sie dient insbesondere dazu, Modulkommandos aus separaten Symcon-Skripten, anderen Modulen oder Automatisierungen auszulösen und einzelne Funktionen unabhängig vom internen Ablauf zu testen.
+
+Für interne Modulabläufe – beispielsweise die spätere Szenenverarbeitung über `Apply` – ist `RequestAction()` dagegen nicht als Umweg zu verwenden. Der interne Ablauf ruft die zuständigen Manager- bzw. Fachfunktionen direkt auf. Ein interner JSON-Auftrag mit anschließender Serialisierung, Dispatch über `RequestAction()` und Rücklesen aus `APIResponse` würde zusätzliche Verarbeitungsschritte verursachen, ohne fachlichen Mehrwert zu liefern.
+
+**Verbindliches Architekturprinzip:**
+
+- Die Fachlogik wird genau einmal in den zuständigen Manager-/Control-Funktionen implementiert.
+- Interne Modulabläufe rufen diese Funktionen direkt auf.
+- Externe Aufrufer und unabhängige Funktionstests verwenden `APIRequest`; der Dispatcher validiert den Auftrag und delegiert an dieselben Funktionen.
+- `APIRequest` enthält keine duplizierte Fachlogik und ist kein interner Ersatz für direkte Methodenaufrufe.
+
+Damit bleiben internes Laufzeitverhalten und externe Steuerbarkeit getrennt, während beide denselben Funktionsumfang und dasselbe Verhalten nutzen.
+
 ### 3.9 Abgrenzung zwischen REST und SSE
 
 REST und SSE erfüllen unterschiedliche Aufgaben:
@@ -759,9 +774,9 @@ Eine fehlende Freigabe oder ein Fehler einer einzelnen Versorgung blockiert wede
 
 #### 6.4.2 Gemeinsame Steuerungslogik
 
-Einzellicht und Gruppe/Zone verwenden dieselbe übergeordnete Power-Steuerungslogik. Diese verarbeitet das jeweilige `power_supplies`-Array und ruft anschließend die passende sichere Hue-Steuerung auf (`SetLightSafe()` beziehungsweise `SetZoneSafe()`). Die Safe-Funktionen behalten ihre Aufgabe der Hue-spezifischen Validierung und Steuerung; die Versorgungsorchestrierung wird nicht in sie eingebettet.
+Einzellicht und Gruppe/Zone verwenden dieselbe übergeordnete Power-Steuerungslogik. Die öffentlichen Wrapper `SetLightPowerSafe()` und `SetZonePowerSafe()` verarbeiten das jeweilige `power_supplies`-Array und rufen anschließend die passende Hue-spezifische Safe-Funktion (`SetLightSafe()` beziehungsweise `SetZoneSafe()`) auf. Die Safe-Funktionen behalten ihre Aufgabe der Hue-spezifischen Validierung und Steuerung; die Versorgungsorchestrierung liegt in der gemeinsamen übergeordneten Steuerungslogik.
 
-**Umsetzungsstatus:** Diese Struktur und das Verhalten sind fachlich beschlossen. Die aktuelle Implementierung enthält noch die bisherige einzelne `power_supply`-Struktur für Geräte; die Gruppen-/Zonen-Standardstruktur und die Control-Funktionen sind noch entsprechend anzupassen.
+**Umsetzungsstatus:** Die gemeinsame Power-Orchestrierung ist implementiert. Die bestehenden API-Kommandos `set_light_safe` und `set_zone_safe` delegieren an die jeweiligen Power-Wrapper. Interne Aufrufer wie die spätere Scene-/Apply-Verarbeitung sollen dieselben Wrapper direkt aufrufen; ein interner Umweg über `APIRequest`/`RequestAction()` ist nicht vorgesehen.
 
 ### 6.5 Laufende Gerätezustände – native Symcon-Variablen
 
