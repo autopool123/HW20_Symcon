@@ -254,12 +254,12 @@ class HW20_HueControlManager
             'items' => $Items,
             'changed_count' => count(array_filter(
                 $Items,
-                static fn(array $Item): bool => ($Item['status'] ?? '') === 'switch_requested'
+                static fn(array $Item): bool => $Item['status'] === 'switch_requested'
             )),
             'skipped_count' => count(array_filter(
                 $Items,
                 static fn(array $Item): bool => in_array(
-                    $Item['status'] ?? '',
+                    $Item['status'],
                     ['already_in_state', 'not_allowed'],
                     true
                 )
