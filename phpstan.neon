@@ -4,6 +4,7 @@ parameters:
     paths:
         - HW20_HueBridge/HW20_HueApi.php
         - HW20_HueBridge/HW20_HueDeviceManager.php
+        - HW20_HueBridge/HW20_HueControlManager.php
 
     bootstrapFiles:
         - tools/SymconStubs/autoload.php
