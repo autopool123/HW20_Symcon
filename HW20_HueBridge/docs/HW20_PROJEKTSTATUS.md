@@ -2358,7 +2358,7 @@ Die aktuelle Implementierung wurde auf Basis der Architekturentscheidung aus Abs
 - Test, dass beim Ausschalten bei fehlgeschlagenem Hue-Befehl keine Versorgung ausgeschaltet wird.
 - Kontrolle, dass Legacy-`power_supply`-Daten beim nächsten HueData-Normalisierungslauf korrekt nach `power_supplies` migriert werden.
 
-**Wichtig:** Es wurden keine produktiven Symcon-Versorgungsvariablen geschaltet und keine Live-Steuerung ausgeführt. Die Implementierung ist noch nicht funktional auf der Symbox getestet.
+**Ursprünglicher Teststatus:** Zum Zeitpunkt der Implementierung waren die funktionalen Symbox-Tests noch offen. Der anschließend erfolgreiche Einzellichttest über APIRequest ist in Abschnitt 40.4 dokumentiert. Die Zonenprüfung und die übrigen Fehlerfalltests stehen weiterhin aus.
 
 ### 40. Architekturentscheidung: gemeinsame Fachlogik, direkte interne Aufrufe und externe APIRequest-Schnittstelle (16.12.2026)
 
@@ -2401,4 +2401,35 @@ Die neue Power-Steuerung wurde unabhängig von Scene Apply über die externe `AP
 Damit ist der Aufrufweg über APIRequest für diesen konkreten Einschaltfall erfolgreich getestet. Die direkte Einbindung derselben Power-Wrapper in die Scene-/Apply-Verarbeitung ist davon getrennt und bleibt ein eigener Implementierungsschritt.
 
 **Wichtig:** Dieser Test bestätigt nicht bereits die vollständige Scene-/Apply-Integration und ersetzt auch nicht die noch ausstehenden Fehlerfalltests der Power-Orchestrierung.
+
+### 41. Nächster Arbeitsschritt und Chat-Übergabe: Zonensteuerung testen (16.12.2026)
+
+Der bisherige Funktionstest der neuen Power-Orchestrierung wurde ausschließlich mit einer einzelnen Hue-Lampe durchgeführt (siehe Abschnitt 40.4). Die Versorgung und die Lampe `Wzi-Lichtband Ost Nemo 01` (Symcon-Objekt-ID `55412`) wurden über `APIRequest` erfolgreich eingeschaltet.
+
+**Als nächstes ist die Gruppen-/Zonensteuerung zu testen.** Der erfolgreiche Einzellichttest darf nicht als Nachweis für die Zonensteuerung gewertet werden.
+
+#### 41.1 Geplanter nächster Test
+
+- Testzone: `Z-WziDeckeQLights`
+- Symcon-Objekt-ID: `20904`
+- Bridge: `PENTHAUS`
+- Hue-Resource-ID: `d48835aa-435e-495e-af5c-aa482549c895`
+- Grouped-Light-ID: `ac2f86b5-7630-492f-a2ad-cfd9c6659884`
+
+Vor dem Schaltversuch zunächst die aktuelle HueData der Zone prüfen. Insbesondere feststellen, ob und welche Stromversorgungen in `power_supplies` für die Zone hinterlegt werden müssen. Die Zone nicht ungeprüft schalten und keine Versorgung allein aufgrund der Lampenzugehörigkeit automatisch übernehmen.
+
+Danach die Zonensteuerung gezielt über `APIRequest` mit dem bestehenden Kommando `set_zone_safe` testen. Dabei die tatsächliche APIResponse kontrollieren und – soweit die Testkonfiguration es zulässt – Einschalt- und Ausschaltverhalten einschließlich der Reihenfolge von Hue und Versorgung prüfen.
+
+#### 41.2 Danach
+
+1. Ergebnis des Zonentests dokumentieren.
+2. Falls der Zonentest erfolgreich ist, die noch offenen Fehlerfalltests der Power-Orchestrierung priorisieren.
+3. Anschließend die direkte Verwendung von `SetLightPowerSafe()` bzw. `SetZonePowerSafe()` in der Scene-/Apply-Verarbeitung untersuchen und implementieren. Dabei keinen internen Umweg über `APIRequest` / `RequestAction()` einbauen.
+4. Die externe `APIRequest`-Schnittstelle bleibt als unabhängiger Zugang für externe Skripte, Automatisierungen, Tests und Diagnose erhalten.
+
+#### 41.3 Wiedereinstieg im nächsten Chat
+
+Aktuellen GitHub-Stand auf Branch `feature/dev-environment` prüfen. Mit Abschnitt 41.1 beginnen: zuerst die HueData der Testzone `Z-WziDeckeQLights` (Objekt-ID `20904`) prüfen, dann den passenden Zonentest über `APIRequest` vorbereiten. Nicht erneut den bereits erfolgreichen Einzellichttest durchführen. Keine Codeänderung ohne vorherige Prüfung und ausdrückliche Abstimmung.
+
+**Synchronisierung:** Nach der Dokumentationsänderung den lokalen Branch `feature/dev-environment` per Git Pull aktualisieren. Anschließend das Modul über die IP-Symcon-Modulverwaltung synchronisieren. Es wurden für diesen Dokumentationsschritt keine PHP-Dateien geändert.
 
