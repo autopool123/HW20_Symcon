@@ -317,7 +317,7 @@ class HW20_HueControlManager
 
         // Bei einer einzelnen Lampe entsprechen die gemeinsamen Grenzen
         // exakt ihren individuellen Capability-Grenzen.
-        $LimitResult = $this->ApplyCommonLimits($Settings, $Capabilities);
+        $LimitResult = $this->ApplyCommonLimits($Settings, $Capabilities, true);
         if (empty($LimitResult['ok'])) {
             return $this->Failure(
                 'validate_limits',
@@ -463,7 +463,7 @@ class HW20_HueControlManager
         return $Problems;
     }
 
-    private function ApplyCommonLimits(array $Settings, array $Capabilities): array
+    private function ApplyCommonLimits(array $Settings, array $Capabilities, bool $AllowMissingBrightnessMinimum = false): array
     {
         $Adjustments = [];
 
@@ -471,28 +471,43 @@ class HW20_HueControlManager
             $Minimums = [];
             foreach ($Capabilities as $ResourceID => $Cap) {
                 $Minimum = $Cap['min_dim_level'] ?? null;
-                if (!is_numeric($Minimum) || !is_finite((float)$Minimum) || (float)$Minimum < 0 || (float)$Minimum > 100) {
+
+                if (
+                    !is_numeric($Minimum)
+                    || !is_finite((float)$Minimum)
+                    || (float)$Minimum < 0
+                    || (float)$Minimum > 100
+                ) {
+                    if ($AllowMissingBrightnessMinimum && $Minimum === null) {
+                        continue;
+                    }
+
                     return [
                         'ok' => false,
-                        'error' => 'Mindesthelligkeit fehlt oder ist ungültig; gemeinsame Helligkeitsgrenze nicht bestimmbar.',
+                        'error' => 'Mindesthelligkeit fehlt oder ist ungültig; Helligkeitsgrenze nicht bestimmbar.',
                         'resource_id' => $ResourceID
                     ];
                 }
+
                 $Minimums[] = (float)$Minimum;
             }
 
-            $CommonMinimum = max($Minimums);
-            $Requested = (float)$Settings['brightness'];
-            $Effective = max($CommonMinimum, min(100.0, $Requested));
+            // Bei Einzel-Lampen ohne von Hue gelieferten Mindestwert
+            // bleibt die bereits auf 0–100 validierte Anforderung unverändert.
+            if ($Minimums !== []) {
+                $CommonMinimum = max($Minimums);
+                $Requested = (float)$Settings['brightness'];
+                $Effective = max($CommonMinimum, min(100.0, $Requested));
 
-            if ($Effective !== $Requested) {
-                $Settings['brightness'] = $Effective;
-                $Adjustments['brightness'] = [
-                    'requested' => $Requested,
-                    'effective' => $Effective,
-                    'common_minimum' => $CommonMinimum,
-                    'common_maximum' => 100.0
-                ];
+                if ($Effective !== $Requested) {
+                    $Settings['brightness'] = $Effective;
+                    $Adjustments['brightness'] = [
+                        'requested' => $Requested,
+                        'effective' => $Effective,
+                        'common_minimum' => $CommonMinimum,
+                        'common_maximum' => 100.0
+                    ];
+                }
             }
         }
 
