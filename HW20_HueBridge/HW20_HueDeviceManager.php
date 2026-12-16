@@ -970,7 +970,7 @@ class HW20_HueDeviceManager
         }
 
         // Definierte assoziative Datenbereiche rekursiv vervollständigen.
-        foreach (['groups', 'presence', 'last_update', 'power_supply'] as $Section) {
+        foreach (['groups', 'presence', 'last_update'] as $Section) {
             if (!array_key_exists($Section, $Definition)) {
                 continue;
             }
@@ -986,6 +986,23 @@ class HW20_HueDeviceManager
 
             $Result[$Section] = $this->MergeDeviceData($Definition[$Section], $Incoming);
         }
+
+        // Alte Einzelstruktur einmalig in das neue Array überführen.
+        if (
+            !array_key_exists('power_supplies', $Data)
+            && isset($Data['power_supply'])
+            && is_array($Data['power_supply'])
+            && !empty($Data['power_supply']['symcon_id'])
+        ) {
+            $Data['power_supplies'] = [[
+                'symcon_id' => $Data['power_supply']['symcon_id'],
+                'switch_allowed' => $Data['power_supply']['switch_allowed'] ?? 0
+            ]];
+        }
+        unset($Result['power_supply']);
+        $Result['power_supplies'] = $this->NormalizePowerSupplies(
+            $Data['power_supplies'] ?? $Definition['power_supplies']
+        );
 
         // Laufende Zustände sind ausschließlich in nativen Symcon-Variablen.
         unset($Result['state']);
@@ -1050,6 +1067,10 @@ class HW20_HueDeviceManager
         $Result['last_update'] = $this->MergeDeviceData(
             $Definition['last_update'],
             $IncomingLastUpdate
+        );
+
+        $Result['power_supplies'] = $this->NormalizePowerSupplies(
+            $Data['power_supplies'] ?? $Definition['power_supplies']
         );
 
         // Laufende Zustände werden nicht in HueData gespeichert.
@@ -1143,6 +1164,57 @@ class HW20_HueDeviceManager
         }
 
         return $Result;
+    }
+
+
+    /**
+     * Normalisiert die optionalen Versorgungsreferenzen.
+     *
+     * @param mixed $Supplies
+     * @return array<int, array{symcon_id:int, switch_allowed:int}>
+     */
+    private function NormalizePowerSupplies($Supplies): array
+    {
+        if (!is_array($Supplies) || !array_is_list($Supplies)) {
+            throw new InvalidArgumentException(
+                'HueData: power_supplies muss eine Liste sein.'
+            );
+        }
+
+        $Normalized = [];
+        foreach ($Supplies as $Index => $Supply) {
+            if (!is_array($Supply)) {
+                throw new InvalidArgumentException(
+                    'HueData: power_supplies[' . $Index . '] muss ein Objekt sein.'
+                );
+            }
+
+            $ID = $Supply['symcon_id'] ?? null;
+            if (!is_int($ID) && !(is_string($ID) && ctype_digit($ID))) {
+                throw new InvalidArgumentException(
+                    'HueData: power_supplies[' . $Index . '].symcon_id muss eine positive Objekt-ID sein.'
+                );
+            }
+            $ID = (int)$ID;
+            if ($ID <= 0) {
+                throw new InvalidArgumentException(
+                    'HueData: power_supplies[' . $Index . '].symcon_id muss größer 0 sein.'
+                );
+            }
+
+            $Allowed = $Supply['switch_allowed'] ?? 0;
+            if (!is_int($Allowed) || $Allowed < 0 || $Allowed > 3) {
+                throw new InvalidArgumentException(
+                    'HueData: power_supplies[' . $Index . '].switch_allowed muss eine Integer-Bitmaske von 0 bis 3 sein.'
+                );
+            }
+
+            $Supply['symcon_id'] = $ID;
+            $Supply['switch_allowed'] = $Allowed;
+            $Normalized[] = $Supply;
+        }
+
+        return $Normalized;
     }
 
 
