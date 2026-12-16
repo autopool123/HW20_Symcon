@@ -2332,17 +2332,9 @@ Einzellicht und Gruppe/Zone sollen dieselbe übergeordnete Power-Steuerungslogik
 
 Die vorhandenen Safe-Funktionen bleiben für die Hue-spezifische Validierung und Steuerung zuständig. Die Versorgungsorchestrierung wird nicht in diese Funktionen eingebaut.
 
-#### 38.4 Umsetzungsstand und nächster Schritt
+#### 38.4 Umsetzungsstand
 
-Diese Architekturentscheidung ist dokumentiert; **es wurden noch keine Codeänderungen vorgenommen**. Der aktuelle Quellcode verwendet bei Gerätedaten noch die bisherige einzelne `power_supply`-Struktur; die Gruppen-/Zonen-Standarddaten enthalten sie bislang nicht.
-
-Als nächster Schritt sind die betroffenen aktuellen Dateien und Definitionen gezielt zu ändern:
-- `HW20_Definitions.php`: einheitliche Array-Standardstruktur für Geräte und Gruppen/Zonen;
-- `HW20_HueDeviceManager.php`: Normalisierung und Erhalt des Arrays in beiden HueData-Typen;
-- `HW20_HueControlManager.php`: gemeinsame Power-Orchestrierung mit getrennten Einzel- und Gesamtergebnissen;
-- `module.php`: API-Einstieg für die übergeordnete Power-Steuerung.
-
-Vor Beginn der Umsetzung sind die betroffenen Stellen erneut am aktuellen GitHub-Stand zu prüfen. Die Umsetzung erfolgt schrittweise und erst nach gesonderter Abstimmung des konkreten Änderungspakets.
+Die Architekturentscheidung wurde zunächst dokumentiert. Die anschließende Implementierung ist in Abschnitt 39 festgehalten. Die Abschnitte 38.1 bis 38.3 beschreiben weiterhin das fachlich beschlossene Datenmodell und Verhalten; die konkrete Implementierung und ihr noch offener Teststatus stehen in Abschnitt 39.
 
 ### 39. Gemeinsame Power-Orchestrierung in der Hue-Steuerung implementiert (16.12.2026)
 
