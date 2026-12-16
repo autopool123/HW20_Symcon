@@ -1187,6 +1187,45 @@ $this->SendDebug(
                 return $ControlManager->SetZoneSafe($ZoneObjectID, $Settings);
 
 
+            // Sichere Steuerung einer einzelnen Hue-Lampe über ihre Symcon-HueData.
+            case 'set_light_safe':
+                $LightRequest = $Request['set_light_safe'];
+
+                if (!is_array($LightRequest)) {
+                    return [
+                        'ok' => false,
+                        'error' => 'set_light_safe muss ein Objekt mit light_object_id und settings enthalten.'
+                    ];
+                }
+
+                $LightObjectID = $LightRequest['light_object_id'] ?? null;
+                $Settings = $LightRequest['settings'] ?? null;
+
+                if (!is_int($LightObjectID) || $LightObjectID <= 0) {
+                    return [
+                        'ok' => false,
+                        'error' => 'light_object_id muss eine positive Integer-Objekt-ID sein.'
+                    ];
+                }
+
+                if (!is_array($Settings)) {
+                    return [
+                        'ok' => false,
+                        'error' => 'settings muss ein Array sein.'
+                    ];
+                }
+
+                if (!$this->EnsureHueApi()) {
+                    return [
+                        'ok' => false,
+                        'error' => 'HueApi konnte nicht initialisiert werden.'
+                    ];
+                }
+
+                $ControlManager = new HW20_HueControlManager($this->HueApi);
+                return $ControlManager->SetLightSafe($LightObjectID, $Settings);
+
+
             // Lesender Laufzeittest der Inventory-Ressourcen ohne Speicherung.
             case 'test_fetch_inventory':
                 if (($Request['test_fetch_inventory'] ?? null) !== true) {
