@@ -1017,6 +1017,7 @@ $this->SendDebug(
                 'read_teach_states',
                 'teach_hue_scene',
                 'set_zone_safe',
+                'set_light_safe',
                 'test_fetch_inventory',
                 'update_inventory',
                 'resources'
