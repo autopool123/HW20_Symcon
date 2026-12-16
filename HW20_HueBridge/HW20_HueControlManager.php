@@ -251,6 +251,110 @@ class HW20_HueControlManager
         ];
     }
 
+    /**
+     * Steuert eine einzelne Hue-Lampe anhand ihrer Symcon-Objekt-ID.
+     *
+     * Anders als bei einer Zone gibt es nur einen individuellen
+     * Capability-Bereich. Helligkeit und Mirek werden deshalb immer
+     * auf die für diese Lampe zulässigen Grenzen angepasst.
+     */
+    public function SetLightSafe(int $LightObjectID, array $Settings): array
+    {
+        if ($LightObjectID <= 0) {
+            return $this->Failure('validate_input', 'Ungültige LightObjectID.');
+        }
+
+        if ($Settings === []) {
+            return $this->Failure('validate_settings', 'Keine Einstellungen übergeben.');
+        }
+
+        $Build = $this->BuildChanges($Settings);
+        if (empty($Build['ok'])) {
+            return $this->Failure('validate_settings', $Build['error'] ?? 'Ungültige Einstellungen.');
+        }
+
+        $HueDataID = @IPS_GetObjectIDByIdent('HueData', $LightObjectID);
+        if ($HueDataID === false) {
+            return $this->Failure('read_huedata', 'HueData der Lampe fehlt.');
+        }
+
+        $HueData = json_decode(GetValueString($HueDataID), true);
+        if (!is_array($HueData)) {
+            return $this->Failure('read_huedata', 'HueData der Lampe enthält kein gültiges JSON.');
+        }
+
+        $BridgeKey = strtoupper(trim((string)($HueData['bridge'] ?? '')));
+        $ResourceID = trim((string)($HueData['light_rid'] ?? ''));
+
+        if ($BridgeKey === '' || $ResourceID === '') {
+            return $this->Failure(
+                'validate_huedata',
+                'HueData muss bridge und light_rid enthalten.'
+            );
+        }
+
+        $LightResult = $this->ReadResource($BridgeKey, 'light', $ResourceID);
+        if (empty($LightResult['ok'])) {
+            return $this->Failure(
+                'read_light',
+                'Hue-Lampe konnte nicht gelesen werden.',
+                $LightResult
+            );
+        }
+
+        $Capabilities = [
+            $ResourceID => $this->ExtractCapabilities($LightResult['resource'])
+        ];
+
+        $CapabilityProblems = $this->ValidateCapabilities($Settings, $Capabilities);
+        if ($CapabilityProblems !== []) {
+            return $this->Failure(
+                'validate_capabilities',
+                'Lampenbefehl wegen fehlender oder nicht unterstützter Funktionen abgebrochen.',
+                ['problems' => $CapabilityProblems]
+            );
+        }
+
+        // Bei einer einzelnen Lampe entsprechen die gemeinsamen Grenzen
+        // exakt ihren individuellen Capability-Grenzen.
+        $LimitResult = $this->ApplyCommonLimits($Settings, $Capabilities);
+        if (empty($LimitResult['ok'])) {
+            return $this->Failure(
+                'validate_limits',
+                $LimitResult['error'] ?? 'Individuelle Lampengrenzen konnten nicht ermittelt werden.',
+                $LimitResult
+            );
+        }
+
+        $EffectiveSettings = $LimitResult['settings'];
+        $EffectiveBuild = $this->BuildChanges($EffectiveSettings);
+        if (empty($EffectiveBuild['ok'])) {
+            return $this->Failure(
+                'build_payload',
+                $EffectiveBuild['error'] ?? 'Hue-Payload ungültig.'
+            );
+        }
+
+        $WriteResult = $this->HueApi->HueRequest(
+            $BridgeKey,
+            'PUT',
+            'light/' . rawurlencode($ResourceID),
+            $EffectiveBuild['changes']
+        );
+
+        return [
+            'ok' => !empty($WriteResult['ok']),
+            'step' => 'write_light',
+            'bridge_key' => $BridgeKey,
+            'light_object_id' => $LightObjectID,
+            'resource_id' => $ResourceID,
+            'requested_settings' => $Settings,
+            'effective_settings' => $EffectiveSettings,
+            'adjustments' => $LimitResult['adjustments'],
+            'write_result' => $WriteResult
+        ];
+    }
+
     private function ReadResource(string $BridgeKey, string $ResourceType, string $ResourceID): array
     {
         $Result = $this->HueApi->HueRequest(
