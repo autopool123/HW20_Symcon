@@ -2322,8 +2322,9 @@ Die Versorgungen werden einzeln und unabhängig voneinander bearbeitet:
 2. Nicht freigegebene Schaltvorgänge werden übersprungen und im Ergebnis ausgewiesen.
 3. Fehler beim Prüfen oder Schalten einer Versorgung werden erfasst; die übrigen Array-Einträge werden trotzdem weiterbearbeitet.
 4. Ein Fehler oder eine fehlende Freigabe bei einer Versorgung verhindert nicht die Bearbeitung der anderen Versorgungen.
-5. Der angeforderte Hue-Safe-Befehl wird unabhängig vom Ergebnis der Versorgungsbearbeitung anschließend ebenfalls ausgeführt.
-6. Die Rückmeldung trennt die Einzelergebnisse der Versorgungen vom Hue-Schreib- und Verifikationsergebnis. Fehlerhafte Versorgungsschaltversuche dürfen nicht als erfolgreich ausgewiesen werden.
+5. Beim Einschalten werden zuerst alle freigegebenen Versorgungen bearbeitet; nach einer einmaligen Stabilisierungszeit wird der Hue-Safe-Befehl unabhängig von einzelnen Versorgungsfehlern ausgeführt.
+6. Beim Ausschalten wird zuerst der Hue-Safe-Befehl ausgeführt. Die Versorgungen werden erst danach und nur bei erfolgreichem Hue-Ergebnis ausgeschaltet, damit eine möglicherweise noch eingeschaltete Lampe nicht vorzeitig stromlos wird.
+7. Die Rückmeldung trennt die Einzelergebnisse der Versorgungen vom Hue-Ergebnis. Fehlerhafte Versorgungsschaltversuche dürfen nicht als erfolgreich ausgewiesen werden.
 
 #### 38.3 Vorgesehene Modularchitektur
 
@@ -2342,3 +2343,27 @@ Als nächster Schritt sind die betroffenen aktuellen Dateien und Definitionen ge
 - `module.php`: API-Einstieg für die übergeordnete Power-Steuerung.
 
 Vor Beginn der Umsetzung sind die betroffenen Stellen erneut am aktuellen GitHub-Stand zu prüfen. Die Umsetzung erfolgt schrittweise und erst nach gesonderter Abstimmung des konkreten Änderungspakets.
+
+### 39. Gemeinsame Power-Orchestrierung in der Hue-Steuerung implementiert (16.12.2026)
+
+Die aktuelle Implementierung wurde auf Basis der Architekturentscheidung aus Abschnitt 38 erweitert.
+
+**Geänderte Dateien**
+- `HW20_HueControlManager.php`: neue öffentliche Wrapper `SetLightPowerSafe()` und `SetZonePowerSafe()`; gemeinsame interne Orchestrierung; Verarbeitung der `power_supplies`-Einträge mit individueller Berechtigungsprüfung, Einzelstatus und Fehlerfortsetzung.
+- `module.php`: Die bestehenden API-Kommandos `set_light_safe` und `set_zone_safe` leiten jetzt über die Power-Wrapper. Die API-Kommandonamen bleiben kompatibel.
+- Die bereits im aktuellen Branch vorhandenen Änderungen an `HW20_Definitions.php` und `HW20_HueDeviceManager.php` wurden geprüft und beibehalten. Sie enthalten das neue Array, die Migration der bisherigen Geräte-Einzelstruktur und die Normalisierung für Geräte sowie Gruppen/Zonen.
+
+**Implementierte Reihenfolge**
+- Einschalten: Versorgungen einzeln bearbeiten, nach Einschaltanforderungen einmalig 2 Sekunden stabilisieren, danach Hue-Safe-Befehl ausführen. Fehler einzelner Versorgungen verhindern den Hue-Befehl nicht.
+- Ausschalten: Hue-Safe-Befehl zuerst. Nur bei erfolgreichem Hue-Ergebnis werden anschließend die Versorgungen bearbeitet und gegebenenfalls ausgeschaltet.
+- Nicht freigegebene Schaltvorgänge werden als `not_allowed` ausgewiesen und übersprungen. Fehlerhafte Einträge werden separat gemeldet; weitere Einträge werden trotzdem bearbeitet.
+- Die API-Antwort enthält getrennte Felder für `power_supplies`, `hue`, `hue_ok` und `power_supplies_ok`. Das oberste `ok` ist nur dann true, wenn Hue und Versorgungsergebnis erfolgreich sind.
+
+**Noch nicht abgeschlossen / zu prüfen**
+- PHP-Syntaxprüfung sowie PHPStan- und PHPUnit-Läufe.
+- Funktionale Tests mit Testvariablen: leeres Array, mehrere Versorgungen, unterschiedliche Freigaben, bereits richtiger Zustand, ungültige Referenz und Fehler eines einzelnen RequestAction bei weiterlaufender Verarbeitung.
+- Test der Hue-Steuerung trotz fehlgeschlagener Versorgung beim Einschalten.
+- Test, dass beim Ausschalten bei fehlgeschlagenem Hue-Befehl keine Versorgung ausgeschaltet wird.
+- Kontrolle, dass Legacy-`power_supply`-Daten beim nächsten HueData-Normalisierungslauf korrekt nach `power_supplies` migriert werden.
+
+**Wichtig:** Es wurden keine produktiven Symcon-Versorgungsvariablen geschaltet und keine Live-Steuerung ausgeführt. Die Implementierung ist noch nicht funktional auf der Symbox getestet.
