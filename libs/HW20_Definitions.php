@@ -126,10 +126,7 @@ if (!defined('HW20_HUE_DEVICE_DATA_DEFAULT')) {
             'rooms' => [],
             'zones' => []
         ],
-        'power_supply' => [
-            'symcon_id' => null,
-            'switch_allowed' => 0
-        ],
+        'power_supplies' => [],
         'presence' => [
             'present' => null,
             'last_seen' => 0,
@@ -159,6 +156,7 @@ if (!defined('HW20_HUE_GROUP_DATA_DEFAULT')) {
             'datetime' => ''
         ],
         'last_source' => '',
+        'power_supplies' => [],
         'InhibitLimits' => null,
         'reference' => [
             'light_rid' => null,
