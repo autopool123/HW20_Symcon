@@ -706,25 +706,33 @@ Eine Hue-Zugehörigkeit darf daher nicht davon abhängig gemacht werden, ob HW20
 
 **Hinweis zur Bezeichnung:** Die hier aufgeführten `room.name`- und `zone.name`-Felder beziehen sich auf die bisherige normalisierte Inventory-Struktur des HW20 DeviceManagers. Die konkrete Abbildung aus der unverarbeiteten Hue-API-Antwort – beispielsweise aus einem Metadatenobjekt – muss anhand der Inventory-Erzeugung dokumentiert werden. Die normalisierte Feldbezeichnung darf nicht ohne Prüfung als unveränderter Hue-Originalparameter ausgegeben werden.
 
-### 6.4 Versorgungsinformationen – `power_supply`
+### 6.4 Versorgungsinformationen – `power_supplies`
+
+Die Versorgungskonfiguration wird einheitlich als Array geführt. Das gilt sowohl für einzelne Hue-Lichtgeräte als auch für Hue-Räume und Hue-Zonen. Eine einzelne Lampe muss dafür nicht als eigenes Symcon-Geräteobjekt angelegt sein; die Versorgung wird am steuerbaren Symcon-Objekt (Einzellampe oder Gruppe/Zone) konfiguriert.
 
 ```json
 {
-  "power_supply": {
-    "symcon_id": null,
-    "switch_allowed": 0
-  }
+  "power_supplies": [
+    {
+      "symcon_id": 39812,
+      "switch_allowed": 3
+    },
+    {
+      "symcon_id": 39813,
+      "switch_allowed": 1
+    }
+  ]
 }
 ```
 
-Dieser Bereich beschreibt eine optionale vorgeschaltete Versorgung, beispielsweise über KNX.
+Jeder Array-Eintrag beschreibt eine eigenständige vorgeschaltete Versorgung, beispielsweise eine KNX-Schaltvariable.
 
 | HW20-Feld | Hue-Originalparameter | Bedeutung |
 |---|---|---|
-| `power_supply.symcon_id` | Kein Hue-Parameter | Symcon Object ID der vorgeschalteten Versorgung |
-| `power_supply.switch_allowed` | Kein Hue-Parameter | Legt fest, ob HW20 die Versorgung schalten darf |
+| `power_supplies[].symcon_id` | Kein Hue-Parameter | Symcon Object ID der jeweiligen Versorgungsvariable |
+| `power_supplies[].switch_allowed` | Kein Hue-Parameter | Individuelle Schaltfreigabe dieser Versorgung |
 
-Die Werte von `switch_allowed` sind:
+Die Werte von `switch_allowed` gelten pro Eintrag:
 
 | Wert | Bedeutung |
 |---:|---|
@@ -733,7 +741,26 @@ Die Werte von `switch_allowed` sind:
 | `2` | AUS erlaubt |
 | `3` | EIN und AUS erlaubt |
 
-Diese Angaben sind HW20-interne Steuerungsinformationen. Sie stammen nicht aus der Hue Bridge.
+Diese Angaben sind HW20-interne Steuerungsinformationen. Sie stammen nicht aus der Hue Bridge. Die Konfiguration wird sowohl in der HueData eines einzelnen Lichtobjekts als auch in der HueData eines Gruppen-/Zonenobjekts geführt. Bei einem Objekt ohne zugehörige Versorgung ist das Array leer.
+
+#### 6.4.1 Verhalten der Versorgungssteuerung
+
+Die Versorgungen werden einzeln und unabhängig voneinander bearbeitet:
+
+1. Für jede Versorgung wird der aktuelle Zustand ermittelt.
+2. Die jeweilige `switch_allowed`-Freigabe wird separat ausgewertet.
+3. Eine nicht freigegebene Versorgung wird übersprungen; sie blockiert keine anderen Einträge.
+4. Ein Fehler beim Prüfen oder Schalten einer Versorgung wird im Einzelergebnis festgehalten. Die Verarbeitung der übrigen Versorgungen wird fortgesetzt.
+5. Auch wenn eine oder mehrere Versorgungen nicht geschaltet werden konnten, wird der angeforderte Hue-Safe-Schaltbefehl anschließend ausgeführt.
+6. Das Gesamtergebnis weist Versorgungs- und Hue-Ergebnis getrennt aus. Ein fehlgeschlagener Schaltversuch darf nicht als erfolgreich gemeldet werden.
+
+Die Versorgungssteuerung ist damit ein unabhängiger Vorbereitungsschritt und keine Voraussetzung für das Absenden des Hue-Befehls. Die tatsächliche Hue-Zustandsprüfung bleibt davon getrennt.
+
+#### 6.4.2 Gemeinsame Steuerungslogik
+
+Einzellicht und Gruppe/Zone verwenden dieselbe übergeordnete Power-Steuerungslogik. Diese verarbeitet das jeweilige `power_supplies`-Array und ruft anschließend die passende sichere Hue-Steuerung auf (`SetLightSafe()` beziehungsweise `SetZoneSafe()`). Die Safe-Funktionen behalten ihre Aufgabe der Hue-spezifischen Validierung und Steuerung; die Versorgungsorchestrierung wird nicht in sie eingebettet.
+
+**Umsetzungsstatus:** Diese Struktur und das Verhalten sind fachlich beschlossen. Die aktuelle Implementierung enthält noch die bisherige einzelne `power_supply`-Struktur für Geräte; die Gruppen-/Zonen-Standardstruktur und die Control-Funktionen sind noch entsprechend anzupassen.
 
 ### 6.5 Laufende Gerätezustände – native Symcon-Variablen
 
