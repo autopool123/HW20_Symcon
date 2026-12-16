@@ -2359,3 +2359,46 @@ Die aktuelle Implementierung wurde auf Basis der Architekturentscheidung aus Abs
 - Kontrolle, dass Legacy-`power_supply`-Daten beim nächsten HueData-Normalisierungslauf korrekt nach `power_supplies` migriert werden.
 
 **Wichtig:** Es wurden keine produktiven Symcon-Versorgungsvariablen geschaltet und keine Live-Steuerung ausgeführt. Die Implementierung ist noch nicht funktional auf der Symbox getestet.
+
+### 40. Architekturentscheidung: gemeinsame Fachlogik, direkte interne Aufrufe und externe APIRequest-Schnittstelle (16.12.2026)
+
+In der Abstimmung zur weiteren Scene-/Apply-Integration wurde die Aufgabentrennung zwischen internen Modulaufrufen und der externen Aufrufschnittstelle verbindlich festgelegt.
+
+#### 40.1 Grundprinzip
+
+Die Fachlogik wird genau einmal in den zuständigen Manager- und Control-Funktionen implementiert. Mehrere Aufrufwege dürfen dieselbe Funktion nutzen, sollen aber nicht miteinander vermischt werden:
+
+- **Interne Modulabläufe:** Scene Apply und andere interne Abläufe rufen die zuständigen Funktionen direkt auf.
+- **Externe Aufrufer:** Separate Symcon-Skripte, andere Module und Automatisierungen können freigegebene Funktionen über `APIRequest` / `RequestAction()` auslösen.
+- **Tests und Diagnose:** Einzelne Funktionen können unabhängig vom Scene-Ablauf gezielt über `APIRequest` getestet werden.
+
+#### 40.2 Begründung
+
+Ein interner Aufruf über `APIRequest` wäre ein unnötiger Umweg. Er würde einen internen Auftrag zunächst als JSON serialisieren, über `RequestAction()` an den Dispatcher übergeben, dort erneut validieren und an die Fachfunktion weiterleiten. Das Ergebnis müsste anschließend zusätzlich aus `APIResponse` gelesen und dekodiert werden.
+
+Für interne Abläufe bringt diese zusätzliche Schicht keinen fachlichen Nutzen und verursacht vermeidbare Verarbeitungsschritte sowie unnötige Kopplung an das externe Schnittstellenformat. Der direkte Methodenaufruf ist klarer, effizienter und leichter nachvollziehbar.
+
+Die externe Schnittstelle bleibt trotzdem ausdrücklich erwünscht: Sie ermöglicht die gezielte Steuerung von außen und unabhängige Tests, ohne die interne Architektur auf diesen Aufrufweg festzulegen.
+
+#### 40.3 Verbindliche Regeln
+
+1. Fachlogik wird nicht im API-Dispatcher dupliziert. Der Dispatcher prüft und normalisiert den Auftrag und delegiert an die zuständige Funktion.
+2. Interne Abläufe rufen Manager-/Control-Funktionen direkt auf.
+3. Externe Aufrufer verwenden `APIRequest` und erhalten das Ergebnis über `APIResponse`.
+4. Beide Aufrufwege müssen dieselbe Fachfunktion und damit dasselbe Verhalten verwenden.
+5. Für die Scene-/Apply-Verarbeitung bedeutet dies insbesondere: Soll eine Szene eine Lampe oder Gruppe einschließlich ihrer Stromversorgungen schalten, ruft sie direkt `SetLightPowerSafe()` bzw. `SetZonePowerSafe()` im `HW20_HueControlManager` auf. Ein künstlicher interner APIRequest wird nicht erzeugt.
+
+#### 40.4 Funktionstest am 16.12.2026
+
+Die neue Power-Steuerung wurde unabhängig von Scene Apply über die externe `APIRequest`-Schnittstelle getestet.
+
+- Testobjekt: Lampe `Wzi-Lichtband Ost Nemo 01`, Symcon-Objekt-ID `55412`.
+- Zugeordnete Versorgung: Symcon-Objekt-ID `39812`.
+- HueData wurde für den Test von `power_supply` auf das neue Array `power_supplies` umgestellt.
+- Der Auftrag `set_light_safe` wurde über `APIRequest` ausgelöst.
+- Der Benutzer bestätigte, dass Versorgung und Hue-Lampe korrekt eingeschaltet wurden.
+
+Damit ist der Aufrufweg über APIRequest für diesen konkreten Einschaltfall erfolgreich getestet. Die direkte Einbindung derselben Power-Wrapper in die Scene-/Apply-Verarbeitung ist davon getrennt und bleibt ein eigener Implementierungsschritt.
+
+**Wichtig:** Dieser Test bestätigt nicht bereits die vollständige Scene-/Apply-Integration und ersetzt auch nicht die noch ausstehenden Fehlerfalltests der Power-Orchestrierung.
+
