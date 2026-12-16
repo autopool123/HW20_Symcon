@@ -149,9 +149,9 @@ class HW20_HueApi
             $Body
         );
 
-        $Raw = $Response['raw'] ?? false;
-        $CurlError = (string)($Response['error'] ?? '');
-        $HttpCode = (int)($Response['http_code'] ?? 0);
+        $Raw = $Response['raw'];
+        $CurlError = $Response['error'];
+        $HttpCode = $Response['http_code'];
 
         // Transportfehler.
         if ($Raw === false) {
