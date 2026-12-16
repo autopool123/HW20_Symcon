@@ -2294,3 +2294,51 @@ Vor einem Fehlerfalltest zunächst die Testdatei und den aktuellen Stand der Tes
 - die Persistenzwarnung ausgegeben wird.
 
 Die Simulation darf ausschließlich die oben genannten Testobjekte und deren Testdateien betreffen. Keine produktiven Szenen oder produktiven Verzeichnisse verändern.
+
+### 38. Sichere Hue-Steuerung – gemeinsame Versorgungsorchestrierung (16.12.2026)
+
+In der Abstimmung zur Übernahme der bisherigen Legacy-Versorgungssteuerung in das aktuelle Modul wurde folgendes Datenmodell und Verhalten verbindlich festgelegt.
+
+#### 38.1 Einheitliches Datenmodell
+
+Die bisherige einzelne Struktur `power_supply` wird konzeptionell durch das Array `power_supplies` ersetzt. Das Array wird sowohl in der HueData einzelner Lichtobjekte als auch in der HueData von Gruppen und Zonen geführt.
+
+Jeder Eintrag enthält:
+- `symcon_id`: Objekt-ID der zu schaltenden Symcon-Versorgungsvariable;
+- `switch_allowed`: individuelle Freigabe für EIN und/oder AUS.
+
+Eine einzelne Lampe benötigt dafür kein eigenes Symcon-Geräteobjekt. Die Versorgungen werden am tatsächlich verwendeten steuerbaren Symcon-Objekt konfiguriert. Bei Einzellichtsteuerung enthält das Array typischerweise einen Eintrag; bei Gruppen/Zonen können mehrere Versorgungen eingetragen sein.
+
+Die Bitmasken bleiben unverändert:
+- `0`: weder EIN noch AUS erlaubt;
+- `1`: EIN erlaubt;
+- `2`: AUS erlaubt;
+- `3`: EIN und AUS erlaubt.
+
+#### 38.2 Verbindliches Schaltverhalten
+
+Die Versorgungen werden einzeln und unabhängig voneinander bearbeitet:
+1. Jede Versorgung wird separat geprüft und ihre eigene Freigabe ausgewertet.
+2. Nicht freigegebene Schaltvorgänge werden übersprungen und im Ergebnis ausgewiesen.
+3. Fehler beim Prüfen oder Schalten einer Versorgung werden erfasst; die übrigen Array-Einträge werden trotzdem weiterbearbeitet.
+4. Ein Fehler oder eine fehlende Freigabe bei einer Versorgung verhindert nicht die Bearbeitung der anderen Versorgungen.
+5. Der angeforderte Hue-Safe-Befehl wird unabhängig vom Ergebnis der Versorgungsbearbeitung anschließend ebenfalls ausgeführt.
+6. Die Rückmeldung trennt die Einzelergebnisse der Versorgungen vom Hue-Schreib- und Verifikationsergebnis. Fehlerhafte Versorgungsschaltversuche dürfen nicht als erfolgreich ausgewiesen werden.
+
+#### 38.3 Vorgesehene Modularchitektur
+
+Einzellicht und Gruppe/Zone sollen dieselbe übergeordnete Power-Steuerungslogik verwenden. Diese liest die HueData des angeforderten Symcon-Objekts, verarbeitet dessen `power_supplies`-Array und ruft danach abhängig vom Objekttyp `SetLightSafe()` oder `SetZoneSafe()` auf.
+
+Die vorhandenen Safe-Funktionen bleiben für die Hue-spezifische Validierung und Steuerung zuständig. Die Versorgungsorchestrierung wird nicht in diese Funktionen eingebaut.
+
+#### 38.4 Umsetzungsstand und nächster Schritt
+
+Diese Architekturentscheidung ist dokumentiert; **es wurden noch keine Codeänderungen vorgenommen**. Der aktuelle Quellcode verwendet bei Gerätedaten noch die bisherige einzelne `power_supply`-Struktur; die Gruppen-/Zonen-Standarddaten enthalten sie bislang nicht.
+
+Als nächster Schritt sind die betroffenen aktuellen Dateien und Definitionen gezielt zu ändern:
+- `HW20_Definitions.php`: einheitliche Array-Standardstruktur für Geräte und Gruppen/Zonen;
+- `HW20_HueDeviceManager.php`: Normalisierung und Erhalt des Arrays in beiden HueData-Typen;
+- `HW20_HueControlManager.php`: gemeinsame Power-Orchestrierung mit getrennten Einzel- und Gesamtergebnissen;
+- `module.php`: API-Einstieg für die übergeordnete Power-Steuerung.
+
+Vor Beginn der Umsetzung sind die betroffenen Stellen erneut am aktuellen GitHub-Stand zu prüfen. Die Umsetzung erfolgt schrittweise und erst nach gesonderter Abstimmung des konkreten Änderungspakets.
