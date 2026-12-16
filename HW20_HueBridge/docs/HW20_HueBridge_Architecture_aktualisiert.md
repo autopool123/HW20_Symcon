@@ -751,10 +751,11 @@ Die Versorgungen werden einzeln und unabhängig voneinander bearbeitet:
 2. Die jeweilige `switch_allowed`-Freigabe wird separat ausgewertet.
 3. Eine nicht freigegebene Versorgung wird übersprungen; sie blockiert keine anderen Einträge.
 4. Ein Fehler beim Prüfen oder Schalten einer Versorgung wird im Einzelergebnis festgehalten. Die Verarbeitung der übrigen Versorgungen wird fortgesetzt.
-5. Auch wenn eine oder mehrere Versorgungen nicht geschaltet werden konnten, wird der angeforderte Hue-Safe-Schaltbefehl anschließend ausgeführt.
-6. Das Gesamtergebnis weist Versorgungs- und Hue-Ergebnis getrennt aus. Ein fehlgeschlagener Schaltversuch darf nicht als erfolgreich gemeldet werden.
+5. **Beim Einschalten:** Alle freigegebenen Einschaltanforderungen werden zuerst abgesetzt. Nach einer einmaligen Stabilisierungszeit wird der Hue-Safe-Schaltbefehl ausgeführt – auch wenn einzelne Versorgungen nicht geschaltet werden konnten.
+6. **Beim Ausschalten:** Zuerst wird der Hue-Safe-Ausschaltbefehl ausgeführt. Nur wenn dieser erfolgreich zurückkehrt, werden anschließend die freigegebenen Versorgungen ausgeschaltet. So wird eine möglicherweise noch eingeschaltete Lampe nicht vorzeitig stromlos gemacht.
+7. Das Gesamtergebnis weist Versorgungs- und Hue-Ergebnis getrennt aus. Ein fehlgeschlagener Schaltversuch darf nicht als erfolgreich gemeldet werden.
 
-Die Versorgungssteuerung ist damit ein unabhängiger Vorbereitungsschritt und keine Voraussetzung für das Absenden des Hue-Befehls. Die tatsächliche Hue-Zustandsprüfung bleibt davon getrennt.
+Eine fehlende Freigabe oder ein Fehler einer einzelnen Versorgung blockiert weder die übrigen Versorgungseinträge noch den Hue-Einschaltbefehl.
 
 #### 6.4.2 Gemeinsame Steuerungslogik
 
