@@ -1185,7 +1185,7 @@ $this->SendDebug(
                 }
 
                 $ControlManager = new HW20_HueControlManager($this->HueApi);
-                return $ControlManager->SetZoneSafe($ZoneObjectID, $Settings);
+                return $ControlManager->SetZonePowerSafe($ZoneObjectID, $Settings);
 
 
             // Sichere Steuerung einer einzelnen Hue-Lampe über ihre Symcon-HueData.
@@ -1224,7 +1224,7 @@ $this->SendDebug(
                 }
 
                 $ControlManager = new HW20_HueControlManager($this->HueApi);
-                return $ControlManager->SetLightSafe($LightObjectID, $Settings);
+                return $ControlManager->SetLightPowerSafe($LightObjectID, $Settings);
 
 
             // Lesender Laufzeittest der Inventory-Ressourcen ohne Speicherung.
