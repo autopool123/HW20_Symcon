@@ -17,6 +17,258 @@ class HW20_HueControlManager
     }
 
     /**
+     * Sichere Steuerung einer Hue-Zone einschließlich der konfigurierten Versorgungen.
+     *
+     * Beim Einschalten werden Versorgungen vor dem Hue-Befehl bearbeitet.
+     * Beim Ausschalten wird zuerst Hue ausgeschaltet; Versorgungen werden nur
+     * nach erfolgreichem Hue-Ergebnis ausgeschaltet.
+     */
+    public function SetZonePowerSafe(int $ZoneObjectID, array $Settings): array
+    {
+        return $this->ExecutePowerSafe(
+            $ZoneObjectID,
+            $Settings,
+            fn(): array => $this->SetZoneSafe($ZoneObjectID, $Settings)
+        );
+    }
+
+    /**
+     * Sichere Steuerung einer einzelnen Hue-Lampe einschließlich ihrer Versorgungen.
+     */
+    public function SetLightPowerSafe(int $LightObjectID, array $Settings): array
+    {
+        return $this->ExecutePowerSafe(
+            $LightObjectID,
+            $Settings,
+            fn(): array => $this->SetLightSafe($LightObjectID, $Settings)
+        );
+    }
+
+    /**
+     * Führt die Versorgungsorchestrierung unabhängig vom Hue-Schaltbefehl aus.
+     *
+     * Versorgungsschaltfehler verhindern den Hue-Befehl ausdrücklich nicht.
+     *
+     * @param callable():array $HueAction
+     */
+    private function ExecutePowerSafe(
+        int $ObjectID,
+        array $Settings,
+        callable $HueAction
+    ): array {
+        if (!array_key_exists('on', $Settings)) {
+            return $HueAction();
+        }
+
+        // Ungültige Einstellungen dürfen keine Versorgung schalten.
+        $Build = $this->BuildChanges($Settings);
+        if (empty($Build['ok'])) {
+            return $this->Failure(
+                'validate_settings',
+                $Build['error'] ?? 'Ungültige Einstellungen.'
+            );
+        }
+
+        $On = $Settings['on'];
+        if (!is_bool($On)) {
+            return $this->Failure('validate_settings', "'on' muss true oder false sein.");
+        }
+
+        if ($On) {
+            $PowerResult = $this->ProcessPowerSupplies($ObjectID, true);
+            $HueResult = $HueAction();
+        } else {
+            // Strom erst nach bestätigtem Hue-Ausschaltbefehl wegnehmen.
+            $HueResult = $HueAction();
+            if (!empty($HueResult['ok'])) {
+                $PowerResult = $this->ProcessPowerSupplies($ObjectID, false);
+            } else {
+                $PowerResult = [
+                    'ok' => true,
+                    'requested_state' => false,
+                    'items' => [],
+                    'skipped' => true,
+                    'reason' => 'Hue-Ausschaltung nicht erfolgreich; Versorgungen bleiben unverändert.'
+                ];
+            }
+        }
+
+        return [
+            'ok' => !empty($HueResult['ok']) && !empty($PowerResult['ok']),
+            'step' => 'power_and_hue',
+            'object_id' => $ObjectID,
+            'requested_on' => $On,
+            'power_supplies' => $PowerResult,
+            'hue' => $HueResult,
+            'hue_ok' => !empty($HueResult['ok']),
+            'power_supplies_ok' => !empty($PowerResult['ok'])
+        ];
+    }
+
+    /**
+     * Bearbeitet alle Versorgungen einzeln. Fehler eines Eintrags verhindern
+     * nicht die Bearbeitung der nachfolgenden Einträge.
+     */
+    private function ProcessPowerSupplies(int $ObjectID, bool $On): array
+    {
+        $HueDataID = @IPS_GetObjectIDByIdent('HueData', $ObjectID);
+        if ($HueDataID === false) {
+            return [
+                'ok' => false,
+                'requested_state' => $On,
+                'items' => [],
+                'errors' => ['HueData des Steuerungsobjekts fehlt.']
+            ];
+        }
+
+        $HueData = json_decode(GetValueString($HueDataID), true);
+        if (!is_array($HueData)) {
+            return [
+                'ok' => false,
+                'requested_state' => $On,
+                'items' => [],
+                'errors' => ['HueData enthält kein gültiges JSON.']
+            ];
+        }
+
+        $Supplies = $HueData['power_supplies'] ?? [];
+        if (!is_array($Supplies) || !array_is_list($Supplies)) {
+            return [
+                'ok' => false,
+                'requested_state' => $On,
+                'items' => [],
+                'errors' => ['HueData.power_supplies muss eine Liste sein.']
+            ];
+        }
+
+        $Items = [];
+        $Errors = [];
+        $SwitchedOn = false;
+
+        foreach ($Supplies as $Index => $Supply) {
+            $Item = [
+                'index' => $Index,
+                'symcon_id' => null,
+                'status' => 'error'
+            ];
+
+            try {
+                if (!is_array($Supply)) {
+                    throw new InvalidArgumentException('Eintrag muss ein Objekt sein.');
+                }
+
+                $ID = $Supply['symcon_id'] ?? null;
+                if (
+                    (!is_int($ID) && !(is_string($ID) && ctype_digit($ID)))
+                    || (int)$ID <= 0
+                ) {
+                    throw new InvalidArgumentException('symcon_id muss eine positive Objekt-ID sein.');
+                }
+                $ID = (int)$ID;
+                $Item['symcon_id'] = $ID;
+
+                $Allowed = $Supply['switch_allowed'] ?? 0;
+                if (
+                    (!is_int($Allowed) && !(is_string($Allowed) && ctype_digit($Allowed)))
+                    || (int)$Allowed < 0
+                    || (int)$Allowed > 3
+                ) {
+                    throw new InvalidArgumentException('switch_allowed muss eine Integer-Bitmaske von 0 bis 3 sein.');
+                }
+                $Allowed = (int)$Allowed;
+                $Item['switch_allowed'] = $Allowed;
+
+                if (!IPS_ObjectExists($ID)) {
+                    throw new RuntimeException('Versorgungsobjekt existiert nicht.');
+                }
+
+                $Object = IPS_GetObject($ID);
+                if (($Object['ObjectType'] ?? null) !== OBJECTTYPE_VARIABLE) {
+                    throw new RuntimeException('Versorgungsreferenz ist keine Variable.');
+                }
+
+                $Variable = IPS_GetVariable($ID);
+                if (($Variable['VariableType'] ?? null) !== VARIABLETYPE_BOOLEAN) {
+                    throw new RuntimeException('Versorgungsvariable muss Boolean sein.');
+                }
+
+                $Current = GetValueBoolean($ID);
+                $Item['current_state'] = $Current;
+                $Item['requested_state'] = $On;
+
+                if ($Current === $On) {
+                    $Item['status'] = 'already_in_state';
+                    $Items[] = $Item;
+                    continue;
+                }
+
+                $PermissionBit = $On ? 1 : 2;
+                if (($Allowed & $PermissionBit) === 0) {
+                    $Item['status'] = 'not_allowed';
+                    $Item['message'] = $On
+                        ? 'Einschalten dieser Versorgung ist nicht freigegeben.'
+                        : 'Ausschalten dieser Versorgung ist nicht freigegeben.';
+                    $Items[] = $Item;
+                    continue;
+                }
+
+                RequestAction($ID, $On);
+                $Item['status'] = 'switch_requested';
+                $Item['message'] = $On
+                    ? 'Einschaltanforderung gesendet.'
+                    : 'Ausschaltanforderung gesendet.';
+                $Items[] = $Item;
+
+                if ($On) {
+                    $SwitchedOn = true;
+                }
+            } catch (Throwable $e) {
+                $Item['status'] = 'error';
+                $Item['error'] = $e->getMessage();
+                $Items[] = $Item;
+                $Errors[] = [
+                    'index' => $Index,
+                    'symcon_id' => $Item['symcon_id'],
+                    'error' => $e->getMessage()
+                ];
+            }
+        }
+
+        // Einmalige Stabilisierungszeit, nachdem alle Einschaltanforderungen
+        // abgesetzt wurden. Ein Fehler dabei wird ebenfalls separat gemeldet.
+        if ($On && $SwitchedOn) {
+            try {
+                IPS_Sleep(2000);
+            } catch (Throwable $e) {
+                $Errors[] = [
+                    'index' => null,
+                    'symcon_id' => null,
+                    'error' => 'Versorgungs-Stabilisierungszeit fehlgeschlagen: ' . $e->getMessage()
+                ];
+            }
+        }
+
+        return [
+            'ok' => $Errors === [],
+            'requested_state' => $On,
+            'items' => $Items,
+            'changed_count' => count(array_filter(
+                $Items,
+                static fn(array $Item): bool => ($Item['status'] ?? '') === 'switch_requested'
+            )),
+            'skipped_count' => count(array_filter(
+                $Items,
+                static fn(array $Item): bool => in_array(
+                    $Item['status'] ?? '',
+                    ['already_in_state', 'not_allowed'],
+                    true
+                )
+            )),
+            'errors' => $Errors
+        ];
+    }
+
+    /**
      * Steuert eine Hue-Zone anhand ihrer Symcon-Objekt-ID.
      *
      * InhibitLimits liegt in der HueData der Zone:
