@@ -386,19 +386,6 @@ class HW20_TeachManager
                     continue;
                 }
 
-                if ($ResourceType === 'grouped_light') {
-                    // Räume bleiben beim bisherigen gruppierten Zustandsmodell.
-                    $GroupResult = $this->ReadResource(
-                        $BridgeKey,
-                        'grouped_light',
-                        $Participant['grouped_light_id']
-                    );
-                    $Participant['state'] = $this->ExtractGroupedLightState(
-                        $GroupResult['resource']
-                    );
-                    continue;
-                }
-
                 throw new RuntimeException('Nicht unterstützter Hue-Ressourcentyp: ' . $ResourceType);
 
             } catch (Throwable $Exception) {
@@ -1044,12 +1031,19 @@ class HW20_TeachManager
                         continue;
                     }
 
-                    // Hue-Raum oder Hue-Zone
+                    // Im Teach-Pfad sind ausschließlich Hue-Zonen zulässig.
+                    // Hue-Räume werden ausdrücklich nicht als Szenenteilnehmer übernommen.
                     $GroupResourceType = strtolower(
                         trim((string)($HueData['resource_type'] ?? ''))
                     );
 
-                    if (in_array($GroupResourceType, ['room', 'zone'], true)) {
+                    if ($GroupResourceType === 'room') {
+                        throw new RuntimeException(
+                            'Hue-Räume werden derzeit nicht geteacht. Unterstützt werden einzelne Hue-Leuchten und Hue-Zonen.'
+                        );
+                    }
+
+                    if ($GroupResourceType === 'zone') {
                         $ResourceID = trim((string)($HueData['resource_id'] ?? ''));
                         $GroupedLightID = trim((string)($HueData['grouped_light_id'] ?? ''));
                         $Reference = $HueData['reference'] ?? [];
@@ -1064,14 +1058,8 @@ class HW20_TeachManager
                             );
                         }
 
-                        if ($GroupResourceType === 'zone') {
-                            $SceneResourceType = 'zone';
-                            $UniqueID = $ResourceID;
-                        } else {
-                            // Die bisherige Szenenlogik adressiert Räume über grouped_light.
-                            $SceneResourceType = 'grouped_light';
-                            $UniqueID = $GroupedLightID;
-                        }
+                        $SceneResourceType = 'zone';
+                        $UniqueID = $ResourceID;
 
                         $Prepared = [
                             'object_id' => $ObjectID,
