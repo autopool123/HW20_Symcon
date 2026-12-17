@@ -2442,9 +2442,9 @@ Die sichere Steuerung wurde auf dem Feature-Branch strukturell vereinheitlicht.
 #### 42.1 Verbindliche Zielarchitektur
 
 - `SetPowerSafe(ObjectID, Settings)` ist der gemeinsame öffentliche Einstieg für die sichere Steuerung einschließlich Versorgungsspannungen.
-- Der Ressourcentyp wird aus der `HueData` des Zielobjekts gelesen.
-- `resource_type = light` führt zu `SetLightSafe()`.
-- `resource_type = room` oder `zone` führt zu `SetRoomOrZoneSafe()`.
+- Die Zielart wird aus der `HueData` des Zielobjekts bestimmt.
+- Einzelne Geräte werden anhand ihres `light_rid` an `SetLightSafe()` übergeben.
+- Gruppen werden anhand `resource_type = room` oder `zone` an `SetRoomOrZoneSafe()` übergeben.
 - `SetLightSafe()` bleibt die Fachmethode für eine einzelne Lampe.
 - `SetRoomOrZoneSafe()` behandelt Hue-Räume und Hue-Zonen gemeinsam.
 
