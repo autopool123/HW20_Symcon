@@ -312,7 +312,7 @@ class HW20_HueControlManager
      */
     public function SetRoomOrZoneSafe(int $GroupObjectID, array $Settings): array
     {
-        if ($ZoneObjectID <= 0) {
+        if ($GroupObjectID <= 0) {
             return $this->Failure('validate_input', 'Ungültige GroupObjectID.');
         }
 
