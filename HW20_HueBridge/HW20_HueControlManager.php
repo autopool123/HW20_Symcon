@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * HW20_HueControlManager
  *
- * Fachliche, sichere Steuerung von Hue-Zonen.
+ * Fachliche, sichere Steuerung von Hue-Lampen, -Räumen und -Zonen.
  * Die technische Kommunikation erfolgt ausschließlich über HW20_HueApi.
  */
 class HW20_HueControlManager
@@ -307,9 +307,9 @@ class HW20_HueControlManager
     }
 
     /**
-     * Steuert eine Hue-Zone anhand ihrer Symcon-Objekt-ID.
+     * Steuert einen Hue-Raum oder eine Hue-Zone anhand der Symcon-Objekt-ID.
      *
-     * InhibitLimits liegt in der HueData der Zone:
+     * InhibitLimits ist eine optionale Zoneneinstellung in deren HueData:
      * - true oder nicht vorhanden: keine automatische Min-/Max-Anpassung
      * - false: gemeinsame Min-/Max-Grenzen der enthaltenen Lampen anwenden
      */
@@ -429,7 +429,7 @@ class HW20_HueControlManager
             if ($MissingDevices !== []) {
                 return $this->Failure(
                     'resolve_devices',
-                    'Nicht alle Geräte der Zone konnten aufgelöst werden.',
+                    'Nicht alle Geräte der Raum-/Zonengruppe konnten aufgelöst werden.',
                     ['missing_devices' => $MissingDevices]
                 );
             }
@@ -545,7 +545,7 @@ class HW20_HueControlManager
     /**
      * Steuert eine einzelne Hue-Lampe anhand ihrer Symcon-Objekt-ID.
      *
-     * Anders als bei einer Zone gibt es nur einen individuellen
+     * Bei einer einzelnen Lampe gibt es nur einen individuellen
      * Capability-Bereich. Helligkeit und Mirek werden deshalb immer
      * auf die für diese Lampe zulässigen Grenzen angepasst.
      */
