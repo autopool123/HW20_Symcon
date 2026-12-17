@@ -17,31 +17,66 @@ class HW20_HueControlManager
     }
 
     /**
-     * Sichere Steuerung einer Hue-Zone einschließlich der konfigurierten Versorgungen.
+     * Einheitlicher Einstieg für die sichere Steuerung von Hue-Lampen,
+     * -Räumen und -Zonen einschließlich der konfigurierten Versorgungen.
      *
-     * Beim Einschalten werden Versorgungen vor dem Hue-Befehl bearbeitet.
-     * Beim Ausschalten wird zuerst Hue ausgeschaltet; Versorgungen werden nur
-     * nach erfolgreichem Hue-Ergebnis ausgeschaltet.
+     * Der Ressourcentyp wird ausschließlich aus der HueData des Zielobjekts
+     * bestimmt. Die Versorgungsorchestrierung ist für alle Typen identisch.
      */
-    public function SetZonePowerSafe(int $ZoneObjectID, array $Settings): array
+    public function SetPowerSafe(int $ObjectID, array $Settings): array
     {
-        return $this->ExecutePowerSafe(
-            $ZoneObjectID,
-            $Settings,
-            fn(): array => $this->SetZoneSafe($ZoneObjectID, $Settings)
+        if ($ObjectID <= 0) {
+            return $this->Failure('validate_input', 'Ungültige Objekt-ID.');
+        }
+
+        $HueDataID = @IPS_GetObjectIDByIdent('HueData', $ObjectID);
+        if ($HueDataID === false) {
+            return $this->Failure('read_huedata', 'HueData des Steuerungsobjekts fehlt.');
+        }
+
+        $HueData = json_decode(GetValueString($HueDataID), true);
+        if (!is_array($HueData)) {
+            return $this->Failure('read_huedata', 'HueData enthält kein gültiges JSON.');
+        }
+
+        $ResourceType = strtolower(trim((string)($HueData['resource_type'] ?? '')));
+
+        if ($ResourceType === 'light') {
+            return $this->ExecutePowerSafe(
+                $ObjectID,
+                $Settings,
+                fn(): array => $this->SetLightSafe($ObjectID, $Settings)
+            );
+        }
+
+        if (in_array($ResourceType, ['room', 'zone'], true)) {
+            return $this->ExecutePowerSafe(
+                $ObjectID,
+                $Settings,
+                fn(): array => $this->SetRoomOrZoneSafe($ObjectID, $Settings)
+            );
+        }
+
+        return $this->Failure(
+            'validate_huedata',
+            'Nicht unterstützter Hue-Ressourcentyp: ' . ($ResourceType !== '' ? $ResourceType : '(leer)')
         );
     }
 
     /**
-     * Sichere Steuerung einer einzelnen Hue-Lampe einschließlich ihrer Versorgungen.
+     * Rückwärtskompatibler Einstieg für bisherige Zonen-Aufrufer.
+     */
+    public function SetZonePowerSafe(int $ZoneObjectID, array $Settings): array
+    {
+        return $this->SetPowerSafe($ZoneObjectID, $Settings);
+    }
+
+    /**
+     * Rückwärtskompatibler Einstieg für bisherige Einzellicht-Aufrufer.
      */
     public function SetLightPowerSafe(int $LightObjectID, array $Settings): array
     {
-        return $this->ExecutePowerSafe(
-            $LightObjectID,
-            $Settings,
-            fn(): array => $this->SetLightSafe($LightObjectID, $Settings)
-        );
+        return $this->SetPowerSafe($LightObjectID, $Settings);
     }
 
     /**
@@ -275,24 +310,24 @@ class HW20_HueControlManager
      * - true oder nicht vorhanden: keine automatische Min-/Max-Anpassung
      * - false: gemeinsame Min-/Max-Grenzen der enthaltenen Lampen anwenden
      */
-    public function SetZoneSafe(int $ZoneObjectID, array $Settings): array
+    public function SetRoomOrZoneSafe(int $GroupObjectID, array $Settings): array
     {
         if ($ZoneObjectID <= 0) {
-            return $this->Failure('validate_input', 'Ungültige ZoneObjectID.');
+            return $this->Failure('validate_input', 'Ungültige GroupObjectID.');
         }
 
         if ($Settings === []) {
             return $this->Failure('validate_settings', 'Keine Einstellungen übergeben.');
         }
 
-        $HueDataID = @IPS_GetObjectIDByIdent('HueData', $ZoneObjectID);
+        $HueDataID = @IPS_GetObjectIDByIdent('HueData', $GroupObjectID);
         if ($HueDataID === false) {
-            return $this->Failure('read_huedata', 'HueData der Zone fehlt.');
+            return $this->Failure('read_huedata', 'HueData der Raum-/Zonengruppe fehlt.');
         }
 
         $HueData = json_decode(GetValueString($HueDataID), true);
         if (!is_array($HueData)) {
-            return $this->Failure('read_huedata', 'HueData der Zone enthält kein gültiges JSON.');
+            return $this->Failure('read_huedata', 'HueData der Raum-/Zonengruppe enthält kein gültiges JSON.');
         }
 
         $BridgeKey = strtoupper(trim((string)($HueData['bridge'] ?? '')));
@@ -300,10 +335,10 @@ class HW20_HueControlManager
         $ResourceID = trim((string)($HueData['resource_id'] ?? ''));
         $GroupedLightID = trim((string)($HueData['grouped_light_id'] ?? ''));
 
-        if ($BridgeKey === '' || $ResourceType !== 'zone' || $ResourceID === '' || $GroupedLightID === '') {
+        if ($BridgeKey === '' || !in_array($ResourceType, ['room', 'zone'], true) || $ResourceID === '' || $GroupedLightID === '') {
             return $this->Failure(
                 'validate_huedata',
-                'HueData muss bridge, resource_type=zone, resource_id und grouped_light_id enthalten.'
+                'HueData muss bridge, resource_type=room|zone, resource_id und grouped_light_id enthalten.'
             );
         }
 
@@ -326,9 +361,9 @@ class HW20_HueControlManager
             return $this->Failure('validate_settings', $Build['error'] ?? 'Ungültige Einstellungen.');
         }
 
-        $GroupResult = $this->ReadResource($BridgeKey, 'zone', $ResourceID);
+        $GroupResult = $this->ReadResource($BridgeKey, $ResourceType, $ResourceID);
         if (empty($GroupResult['ok'])) {
-            return $this->Failure('read_zone', 'Hue-Zone konnte nicht gelesen werden.', $GroupResult);
+            return $this->Failure('read_group', 'Hue-Raum oder -Zone konnte nicht gelesen werden.', $GroupResult);
         }
 
         $Group = $GroupResult['resource'];
@@ -354,8 +389,8 @@ class HW20_HueControlManager
             }
         }
 
-        // Hue-Zonen enthalten normalerweise direkte Light-Referenzen.
-        // Device-Referenzen werden dennoch vollständig aufgelöst.
+        // Räume enthalten normalerweise Device-Referenzen, Zonen meist direkte
+        // Light-Referenzen. Beide Referenztypen werden vollständig aufgelöst.
         if ($DeviceIDs !== []) {
             $DevicesResult = $this->HueApi->HueRequest($BridgeKey, 'GET', 'device');
             if (empty($DevicesResult['ok'])) {
@@ -398,7 +433,7 @@ class HW20_HueControlManager
         }
 
         if ($LightIDs === []) {
-            return $this->Failure('resolve_lights', 'Die Zone enthält keine auflösbaren Hue-Lampen.');
+            return $this->Failure('resolve_lights', 'Der Raum oder die Zone enthält keine auflösbaren Hue-Lampen.');
         }
 
         $Capabilities = [];
@@ -407,7 +442,7 @@ class HW20_HueControlManager
             if (empty($LightResult['ok'])) {
                 return $this->Failure(
                     'read_capabilities',
-                    'Fähigkeiten einer Zonenlampe konnten nicht ermittelt werden.',
+                    'Fähigkeiten einer Gruppenlampe konnten nicht ermittelt werden.',
                     ['resource_id' => $LightID, 'details' => $LightResult]
                 );
             }
@@ -418,7 +453,7 @@ class HW20_HueControlManager
         if ($CapabilityProblems !== []) {
             return $this->Failure(
                 'validate_capabilities',
-                'Zonenbefehl wegen fehlender oder nicht unterstützter Funktionen abgebrochen.',
+                'Gruppenbefehl wegen fehlender oder nicht unterstützter Funktionen abgebrochen.',
                 ['problems' => $CapabilityProblems, 'light_count' => count($Capabilities)]
             );
         }
@@ -455,7 +490,7 @@ class HW20_HueControlManager
             if ($RangeProblems !== []) {
                 return $this->Failure(
                     'validate_mirek',
-                    'Zonenbefehl wegen eines individuellen Mirek-Grenzwerts abgebrochen. Es wurde nichts angepasst.',
+                    'Gruppenbefehl wegen eines individuellen Mirek-Grenzwerts abgebrochen. Es wurde nichts angepasst.',
                     ['problems' => $RangeProblems]
                 );
             }
@@ -489,12 +524,13 @@ class HW20_HueControlManager
 
         return [
             'ok' => !empty($WriteResult['ok']),
-            'step' => 'write_zone',
+            'step' => 'write_group',
             'bridge_key' => $BridgeKey,
-            'zone_object_id' => $ZoneObjectID,
+            'group_object_id' => $GroupObjectID,
             'resource_id' => $ResourceID,
             'grouped_light_id' => $GroupedLightID,
             'light_count' => count($Capabilities),
+            'resource_type' => $ResourceType,
             'inhibit_limits' => $InhibitLimits,
             'requested_settings' => $Settings,
             'effective_settings' => $EffectiveSettings,
@@ -785,7 +821,7 @@ class HW20_HueControlManager
             if ($CommonMinimum > $CommonMaximum) {
                 return [
                     'ok' => false,
-                    'error' => 'Die Lampen der Zone besitzen keinen gemeinsamen Mirek-Bereich.',
+                    'error' => 'Die Lampen des Raums/der Zone besitzen keinen gemeinsamen Mirek-Bereich.',
                     'common_minimum' => $CommonMinimum,
                     'common_maximum' => $CommonMaximum
                 ];
