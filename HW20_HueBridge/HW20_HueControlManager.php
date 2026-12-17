@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * HW20_HueControlManager
  *
- * Fachliche, sichere Steuerung von Hue-Lampen, -Räumen und -Zonen.
+ * Fachliche, sichere Steuerung von einzelnen Hue-Lampen und Hue-Zonen.
  * Die technische Kommunikation erfolgt ausschließlich über HW20_HueApi.
  */
 class HW20_HueControlManager
@@ -17,8 +17,8 @@ class HW20_HueControlManager
     }
 
     /**
-     * Einheitlicher Einstieg für die sichere Steuerung von Hue-Lampen,
-     * -Räumen und -Zonen einschließlich der konfigurierten Versorgungen.
+     * Einheitlicher Einstieg für die sichere Steuerung von einzelnen Hue-Lampen
+     * und Hue-Zonen einschließlich der konfigurierten Versorgungen.
      *
      * Der Ressourcentyp wird ausschließlich aus der HueData des Zielobjekts
      * bestimmt. Die Versorgungsorchestrierung ist für alle Typen identisch.
@@ -52,11 +52,18 @@ class HW20_HueControlManager
             );
         }
 
-        if (in_array($ResourceType, ['room', 'zone'], true)) {
+        if ($ResourceType === 'zone') {
             return $this->ExecutePowerSafe(
                 $ObjectID,
                 $Settings,
                 fn(): array => $this->SetRoomOrZoneSafe($ObjectID, $Settings)
+            );
+        }
+
+        if ($ResourceType === 'room') {
+            return $this->Failure(
+                'unsupported_resource_type',
+                'Hue-Räume werden derzeit nicht angesteuert. Unterstützt werden einzelne Hue-Leuchten und Hue-Zonen.'
             );
         }
 
@@ -307,7 +314,7 @@ class HW20_HueControlManager
     }
 
     /**
-     * Steuert einen Hue-Raum oder eine Hue-Zone anhand der Symcon-Objekt-ID.
+     * Steuert eine Hue-Zone anhand der Symcon-Objekt-ID.
      *
      * InhibitLimits ist eine optionale Zoneneinstellung in deren HueData:
      * - true oder nicht vorhanden: keine automatische Min-/Max-Anpassung
@@ -325,12 +332,12 @@ class HW20_HueControlManager
 
         $HueDataID = @IPS_GetObjectIDByIdent('HueData', $GroupObjectID);
         if ($HueDataID === false) {
-            return $this->Failure('read_huedata', 'HueData der Raum-/Zonengruppe fehlt.');
+            return $this->Failure('read_huedata', 'HueData der Zone fehlt.');
         }
 
         $HueData = json_decode(GetValueString($HueDataID), true);
         if (!is_array($HueData)) {
-            return $this->Failure('read_huedata', 'HueData der Raum-/Zonengruppe enthält kein gültiges JSON.');
+            return $this->Failure('read_huedata', 'HueData der Zone enthält kein gültiges JSON.');
         }
 
         $BridgeKey = strtoupper(trim((string)($HueData['bridge'] ?? '')));
@@ -338,10 +345,17 @@ class HW20_HueControlManager
         $ResourceID = trim((string)($HueData['resource_id'] ?? ''));
         $GroupedLightID = trim((string)($HueData['grouped_light_id'] ?? ''));
 
-        if ($BridgeKey === '' || !in_array($ResourceType, ['room', 'zone'], true) || $ResourceID === '' || $GroupedLightID === '') {
+        if ($ResourceType === 'room') {
+            return $this->Failure(
+                'unsupported_resource_type',
+                'Hue-Räume werden derzeit nicht angesteuert. Diese Methode ist ausschließlich für Hue-Zonen vorgesehen.'
+            );
+        }
+
+        if ($BridgeKey === '' || $ResourceType !== 'zone' || $ResourceID === '' || $GroupedLightID === '') {
             return $this->Failure(
                 'validate_huedata',
-                'HueData muss bridge, resource_type=room|zone, resource_id und grouped_light_id enthalten.'
+                'HueData muss bridge, resource_type=zone, resource_id und grouped_light_id enthalten.'
             );
         }
 
@@ -366,7 +380,7 @@ class HW20_HueControlManager
 
         $GroupResult = $this->ReadResource($BridgeKey, $ResourceType, $ResourceID);
         if (empty($GroupResult['ok'])) {
-            return $this->Failure('read_group', 'Hue-Raum oder -Zone konnte nicht gelesen werden.', $GroupResult);
+            return $this->Failure('read_group', 'Hue-Zone konnte nicht gelesen werden.', $GroupResult);
         }
 
         $Group = $GroupResult['resource'];
@@ -392,8 +406,8 @@ class HW20_HueControlManager
             }
         }
 
-        // Räume enthalten normalerweise Device-Referenzen, Zonen meist direkte
-        // Light-Referenzen. Beide Referenztypen werden vollständig aufgelöst.
+        // Hue-Zonen enthalten direkte Light-Referenzen. Die Auflösung bleibt
+        // defensiv auch für Device-Referenzen, falls die Hue-API sie liefert.
         if ($DeviceIDs !== []) {
             $DevicesResult = $this->HueApi->HueRequest($BridgeKey, 'GET', 'device');
             if (empty($DevicesResult['ok'])) {
@@ -436,7 +450,7 @@ class HW20_HueControlManager
         }
 
         if ($LightIDs === []) {
-            return $this->Failure('resolve_lights', 'Der Raum oder die Zone enthält keine auflösbaren Hue-Lampen.');
+            return $this->Failure('resolve_lights', 'Die Zone enthält keine auflösbaren Hue-Lampen.');
         }
 
         $Capabilities = [];
