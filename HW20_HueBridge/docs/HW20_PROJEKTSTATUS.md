@@ -2433,3 +2433,69 @@ Aktuellen GitHub-Stand auf Branch `feature/dev-environment` prüfen. Mit Abschni
 
 **Synchronisierung:** Nach der Dokumentationsänderung den lokalen Branch `feature/dev-environment` per Git Pull aktualisieren. Anschließend das Modul über die IP-Symcon-Modulverwaltung synchronisieren. Es wurden für diesen Dokumentationsschritt keine PHP-Dateien geändert.
 
+
+
+### 42. Vereinheitlichung der sicheren Hue-Steuerung für Lampen, Räume und Zonen (17.12.2026)
+
+Die sichere Steuerung wurde auf dem Feature-Branch strukturell vereinheitlicht.
+
+#### 42.1 Verbindliche Zielarchitektur
+
+- `SetPowerSafe(ObjectID, Settings)` ist der gemeinsame öffentliche Einstieg für die sichere Steuerung einschließlich Versorgungsspannungen.
+- Der Ressourcentyp wird aus der `HueData` des Zielobjekts gelesen.
+- `resource_type = light` führt zu `SetLightSafe()`.
+- `resource_type = room` oder `zone` führt zu `SetRoomOrZoneSafe()`.
+- `SetLightSafe()` bleibt die Fachmethode für eine einzelne Lampe.
+- `SetRoomOrZoneSafe()` behandelt Hue-Räume und Hue-Zonen gemeinsam.
+
+Es wird keine zusätzliche Managerklasse eingeführt.
+
+#### 42.2 Gemeinsame Raum-/Zonenbehandlung
+
+Die fachliche Behandlung von Hue-Räumen und Hue-Zonen ist identisch: Die enthaltenen Lampen werden aufgelöst, ihre Fähigkeiten geprüft und der Befehl wird über die zugehörige `grouped_light`-Ressource geschrieben.
+
+Die unterschiedliche Hue-API-Struktur wird ausschließlich bei der Teilnehmerauflösung berücksichtigt:
+
+- Räume enthalten üblicherweise `device`-Referenzen. Diese werden über die Device-Services auf die zugehörigen `light`-Ressourcen aufgelöst.
+- Zonen enthalten üblicherweise direkte `light`-Referenzen.
+- Beide Referenztypen werden von der gemeinsamen Methode unterstützt.
+
+Die bestehende Prüfung der Lampenfähigkeiten sowie die Behandlung von `InhibitLimits`, gemeinsamen Helligkeitsgrenzen und Mirek-Bereichen bleibt Bestandteil der Gruppensteuerung.
+
+#### 42.3 Gemeinsame Versorgungsspannungs-Orchestrierung
+
+Die Versorgungsspannungslogik ist unabhängig davon, ob das Ziel eine einzelne Lampe, ein Raum oder eine Zone ist. Sie liest die Versorgungseinträge ausschließlich aus der `power_supplies`-Liste der HueData des Zielobjekts.
+
+Mehrere Versorgungseinträge werden einzeln verarbeitet. Jeder Eintrag enthält:
+- `symcon_id`: ID der Symcon-Schaltvariable
+- `switch_allowed`: Schaltfreigabe als Bitmaske (1 = Einschalten, 2 = Ausschalten, 3 = beides, 0 = keines)
+
+Die Reihenfolge bleibt unverändert:
+- Einschalten: freigegebene Versorgungen anfordern, einmalig 2 Sekunden stabilisieren, anschließend Hue-Befehl ausführen.
+- Ausschalten: zuerst Hue ausschalten; Versorgungen nur nach erfolgreichem Hue-Ergebnis ausschalten.
+- Fehler eines einzelnen Versorgungseintrags verhindern nicht die Verarbeitung der übrigen Einträge. Versorgungsschaltfehler verhindern nach der bestehenden Festlegung nicht den Hue-Befehl.
+
+#### 42.4 API und Rückwärtskompatibilität
+
+Für neue externe Aufrufer steht das generische Kommando `set_power_safe` mit `object_id` und `settings` zur Verfügung. Die bestehende externe Schnittstelle `set_zone_safe` bleibt erhalten und delegiert über den bisherigen Wrapper an die neue gemeinsame Steuerung. Ebenso bleiben `SetZonePowerSafe()` und `SetLightPowerSafe()` als kompatible Wrapper erhalten; die Fachentscheidung erfolgt zentral in `SetPowerSafe()`.
+
+Interne Abläufe wie Scene Apply sollen die Fachmethoden direkt aufrufen und keinen internen Umweg über `APIRequest` / `RequestAction()` verwenden (siehe Abschnitt 40).
+
+#### 42.5 Geänderte Dateien und Teststatus
+
+Geändert auf `feature/dev-environment`:
+- `HW20_HueBridge/HW20_HueControlManager.php`
+- `HW20_HueBridge/module.php`
+
+Die Gruppen-/Zonenversorgung wurde im praktischen Symcon-Test bereits als funktionierend bestätigt. Die neue gemeinsame Raum-/Zonenauflösung und der neue generische API-Einstieg sind mit dieser Bestätigung jedoch noch nicht vollständig getestet. PHP-Syntaxprüfung, PHPUnit sowie gezielte Symbox-Tests für Raum, Zone, Einzellicht und mehrere Versorgungseinträge sind vor dem produktiven Einsatz noch durchzuführen.
+
+#### 42.6 Nächster Schritt: Prüfung und Tests vor Scene Apply
+
+1. Geänderte PHP-Dateien lokal aus GitHub aktualisieren.
+2. PHP-Syntaxprüfung und vorhandene PHPUnit-Suite ausführen.
+3. Bestehenden Einzellicht- und Zonentest wiederholen und zusätzlich einen Hue-Raum testen.
+4. Mehrere Versorgungseinträge einschließlich unterschiedlicher `switch_allowed`-Freigaben prüfen.
+5. API-Kompatibilität von `set_zone_safe` und den neuen Aufruf über `set_power_safe` kontrollieren.
+6. Erst danach die direkte Einbindung in Scene Apply umsetzen.
+
+**Wiedereinstieg nach einem Chat-Abbruch:** Auf `feature/dev-environment` den aktuellen GitHub-Stand prüfen, lokale Dateien aktualisieren und mit Abschnitt 42.6 beginnen. `main` bleibt unangetastet. Keine produktiven Symcon-Änderungen ohne vorherige Abstimmung.
