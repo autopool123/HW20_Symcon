@@ -2499,3 +2499,50 @@ Die Gruppen-/Zonenversorgung wurde im praktischen Symcon-Test bereits als funkti
 6. Erst danach die direkte Einbindung in Scene Apply umsetzen.
 
 **Wiedereinstieg nach einem Chat-Abbruch:** Auf `feature/dev-environment` den aktuellen GitHub-Stand prüfen, lokale Dateien aktualisieren und mit Abschnitt 42.6 beginnen. `main` bleibt unangetastet. Keine produktiven Symcon-Änderungen ohne vorherige Abstimmung.
+
+### 43. Verbindliche Einschränkung: Hue-Räume sind von Teach und Apply ausgeschlossen (17.12.2026)
+
+In der Abstimmung zur weiteren Scene-/Apply-Entwicklung wurde verbindlich festgelegt:
+
+#### 43.1 Unterstützte Teilnehmer
+
+Für Teach und Apply werden derzeit ausschließlich folgende Hue-Teilnehmer unterstützt:
+
+- einzelne Hue-Leuchten (Hue-Light-Ressourcen);
+- Hue-Zonen (Hue-Zone-Ressourcen).
+
+Hue-Räume (Hue-Room-Ressourcen) werden derzeit ausdrücklich **nicht** unterstützt:
+- Hue-Räume werden nicht in Szenen geteacht;
+- Hue-Räume werden durch ApplyScene nicht angesteuert;
+- Hue-Räume dürfen nicht als gültige Hue-Teilnehmer in den Teach-/Apply-Teilnehmerpfad gelangen.
+
+Diese Einschränkung gilt unabhängig davon, ob ein Raum direkt oder als Mitglied einer HW20-Gruppe aufgelöst wird.
+
+#### 43.2 Rolle der bestehenden HW20-Gruppen
+
+Die vorhandene HW20-Gruppenverwaltung bleibt unverändert und ist weiterhin der zentrale Weg, mehrere Teilnehmer gemeinsam für Teach und Apply zusammenzufassen.
+
+Eine HW20-Gruppe kann die unterstützten Teilnehmer – einzelne Hue-Leuchten und Hue-Zonen – enthalten. Bei der Aufbereitung der Teilnehmer werden nicht unterstützte Hue-Räume ausgeschlossen bzw. als ungültige Teilnehmer behandelt. Die bestehende Gruppenverwaltung selbst wird dafür nicht umgebaut.
+
+#### 43.3 Sichere Ansteuerung und InhibitLimits
+
+- ApplyScene ruft die gemeinsame Fachlogik direkt auf; es wird kein interner Umweg über APIRequest / RequestAction() verwendet.
+- Für einzelne Hue-Leuchten wird die sichere Steuerung über `SetLightSafe()` ausgeführt.
+- Für Hue-Zonen wird die sichere Steuerung über `SetRoomOrZoneSafe()` ausgeführt; die Methode ist im unterstützten Scene-/Apply-Pfad ausschließlich für Zonen vorgesehen.
+- Die Versorgungsspannungs-Orchestrierung bleibt Bestandteil des gemeinsamen sicheren Steuerungswegs.
+- `InhibitLimits` wird nicht im TeachManager ausgewertet. Die Berücksichtigung erfolgt bei der tatsächlichen Ansteuerung in der Zonensteuerung. Für einzelne Leuchten gelten deren individuelle Fähigkeiten und Grenzen.
+
+Die generische Steuerungsimplementierung kann intern vorerst weiterhin kompatible Raumbehandlung enthalten; daraus entsteht jedoch keine Freigabe, Hue-Räume über Teach oder ApplyScene zu verwenden. Die verbindliche Einschränkung muss an den Teach-/Apply-Einstiegspunkten durchgesetzt werden.
+
+#### 43.4 Abgrenzung zum Umsetzungsstand
+
+Diese Entscheidung ist dokumentiert und beschlossen, aber die erforderlichen Codeänderungen sind noch nicht umgesetzt und getestet.
+
+**Nächster Umsetzungsschritt:**
+1. In `HW20_TeachManager` die Teilnehmeraufbereitung so einschränken, dass Hue-Räume nicht als Teach-Teilnehmer übernommen werden.
+2. Den ApplyScene-Pfad so aufbauen bzw. absichern, dass ausschließlich einzelne Hue-Leuchten und Hue-Zonen angesteuert werden können.
+3. Die Dispatch- und Validierungslogik so prüfen, dass ein Raum auch dann nicht angesteuert wird, wenn er direkt oder über eine HW20-Gruppe übergeben wird.
+4. Bestehende HW20-Gruppen, Einzellicht- und Zonenpfade sowie die Übergabe der `transition`-Werte unverändert berücksichtigen.
+5. PHP-Syntaxprüfung, PHPUnit und anschließend gezielte Symbox-Tests durchführen.
+
+Die Abschnitte 42.1 bis 42.6 dokumentieren den vorherigen technischen Stand und sind hinsichtlich der dort erwähnten Raumunterstützung durch diese neuere Entscheidung aus Abschnitt 43 überholt. `main` bleibt unangetastet; die Umsetzung erfolgt auf `feature/dev-environment`.
