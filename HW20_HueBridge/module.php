@@ -1016,6 +1016,7 @@ $this->SendDebug(
                 'prepare_teach_participants',
                 'read_teach_states',
                 'teach_hue_scene',
+                'set_power_safe',
                 'set_zone_safe',
                 'set_light_safe',
                 'test_fetch_inventory',
@@ -1030,6 +1031,45 @@ $this->SendDebug(
         }
 
         switch ($Command) {
+            // Einheitliche sichere Steuerung anhand des Ressourcentyps in HueData.
+            case 'set_power_safe':
+                $PowerRequest = $Request['set_power_safe'];
+
+                if (!is_array($PowerRequest)) {
+                    return [
+                        'ok' => false,
+                        'error' => 'set_power_safe muss ein Objekt mit object_id und settings enthalten.'
+                    ];
+                }
+
+                $ObjectID = $PowerRequest['object_id'] ?? null;
+                $Settings = $PowerRequest['settings'] ?? null;
+
+                if (!is_int($ObjectID) || $ObjectID <= 0) {
+                    return [
+                        'ok' => false,
+                        'error' => 'object_id muss eine positive Integer-Objekt-ID sein.'
+                    ];
+                }
+
+                if (!is_array($Settings)) {
+                    return [
+                        'ok' => false,
+                        'error' => 'settings muss ein Array sein.'
+                    ];
+                }
+
+                if (!$this->EnsureHueApi()) {
+                    return [
+                        'ok' => false,
+                        'error' => 'HueApi konnte nicht initialisiert werden.'
+                    ];
+                }
+
+                $ControlManager = new HW20_HueControlManager($this->HueApi);
+                return $ControlManager->SetPowerSafe($ObjectID, $Settings);
+
+
             // Lesender Teach-Test: HW20-Gruppen und Teilnehmer auflösen.
             case 'teach_groups':
                 $GroupIDs = $Request['teach_groups'];
