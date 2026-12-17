@@ -39,9 +39,12 @@ class HW20_HueControlManager
             return $this->Failure('read_huedata', 'HueData enthält kein gültiges JSON.');
         }
 
+        // Einzelne Geräte-HueData verwenden light_rid; Gruppen-HueData
+        // verwenden resource_type sowie resource_id/grouped_light_id.
+        $LightRID = $HueData['light_rid'] ?? null;
         $ResourceType = strtolower(trim((string)($HueData['resource_type'] ?? '')));
 
-        if ($ResourceType === 'light') {
+        if (is_string($LightRID) && trim($LightRID) !== '') {
             return $this->ExecutePowerSafe(
                 $ObjectID,
                 $Settings,
