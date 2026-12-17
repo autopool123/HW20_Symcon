@@ -2675,3 +2675,81 @@ Nächste Schritte:
 6. Erst nach Prüfung des Plans die getrennte Ausführung für `mode = execute` ergänzen.
 
 Bis dahin ist die Architektur beschlossen, die Apply-Funktion jedoch nicht umgesetzt. `main` bleibt unangetastet. Codeänderungen erfolgen erst nach Prüfung und konkreter Abstimmung.
+
+
+### 45. Arbeitssitzung – 17.12.2026: Scene Apply – API-Einstieg und Datenquellen für Dry Run
+
+#### 45.1 Geprüfter Ausgangsstand
+
+- Der aktuelle GitHub-Stand von `HW20_HueBridge/HW20_TeachManager.php` auf `feature/dev-environment` wurde erneut geprüft.
+- Die Klasse besitzt weiterhin den optionalen Konstruktorparameter `?HW20_HueApi $HueApi = null`.
+- `PrepareTeachParticipants()` löst die HW20-Gruppenteilnehmer anhand der Symcon-Stammdaten und der aktuellen HueData auf, ohne Hue-API-Aufrufe auszuführen.
+- `ReadTeachStates()` liest dagegen Live-Zustände und ist für die Dry-Run-Planerstellung ausdrücklich nicht zu verwenden.
+- `PrepareTeachScene()` kann Szenen anlegen bzw. umbenennen und ist deshalb ebenfalls nicht für Apply geeignet.
+- Eine Methode `ApplyScene()` ist in der geprüften GitHub-Version von `HW20_TeachManager.php` noch nicht vorhanden.
+
+#### 45.2 Lokale Änderungen am API-Einstieg
+
+Der Nutzer hat lokal in `HW20_HueBridge/module.php` folgende Änderungen vorgenommen bzw. ergänzt:
+
+- Registrierung der persistenten String-Variable `InstructionJson` in `Create()`, direkt nach `HueInventory`, mit Ident `InstructionJson`, Anzeigename `Last Scene Apply Instructions` und Variablenprofil `~TextBox`.
+- Aufnahme des API-Kommandos `apply_scene` in die Kommando-Prioritätsliste.
+- Ergänzung eines `case 'apply_scene'` mit Validierung der Pflichtfelder:
+  - `scene_variable_id`: positive Integer-Objekt-ID;
+  - `slot`: positive Integer-Zahl;
+  - `scene_name`: nichtleerer String;
+  - `mode`: ausschließlich `dry_run` oder `execute`.
+- Der Dispatcher initialisiert derzeit vor der Manager-Erzeugung über `EnsureHueApi()` die HueApi und übergibt sie an `new HW20_TeachManager($this->HueApi)`.
+- Diese Änderungen sind lokale Arbeitsänderungen und im hier geprüften GitHub-Stand noch nicht als eingecheckt oder getestet bestätigt. Sie müssen bei der weiteren Arbeit erhalten bleiben.
+
+Architektonischer Prüfpunkt: Da `dry_run` keine Hue-Kommunikation benötigt, soll bei der Implementierung geprüft werden, ob die HueApi-Initialisierung tatsächlich nur für `execute` erforderlich ist. Der optionale Konstruktor des TeachManagers unterstützt eine Planerstellung ohne HueApi.
+
+#### 45.3 Bestätigte Datenquellen anhand einer aktuellen Testszenen- und Zonen-HueData
+
+Der Nutzer hat einen aktuellen Szenen-Slot aus den letzten Testreihen bereitgestellt:
+
+- Slot `1`, Name `WohnzimmerEin`;
+- Hue-Teilnehmer `Z-WziDeckeQLights`, Symcon-Objekt-ID `20904`;
+- `resource_type = zone`, Bridge `PENTHAUS`;
+- Szenenzielwerte: `status = 1`, `brightness = 25`, `color_mode = xy`, `xy = {x: 0.4278, y: 0.4011}`, `colortemp = 0`;
+- ein `otherObjects`-Eintrag mit Symcon-ID `16972` und `status = true`;
+- `hw20_groups` enthält Gruppe `58879` (`HW20_Testgruppe2`).
+
+Die dazu gezeigte aktuelle HueData der Zone bestätigt:
+
+- `bridge = PENTHAUS`;
+- `resource_type = zone`;
+- `resource_id` und `grouped_light_id`;
+- `reference.light_rid`;
+- `InhibitLimits = null`;
+- `power_supplies` als Liste mit Einträgen aus `symcon_id` und `switch_allowed). Im konkreten Beispiel: `symcon_id = 39812`, `switch_allowed = 3`.
+
+Die Bitmaskenbedeutung ist gemäß Abschnitt 42 bestätigt: 0 = keine Schaltung, 1 = Einschalten erlaubt, 2 = Ausschalten erlaubt, 3 = beides erlaubt.
+
+#### 45.4 Verbindliche Datenherkunft und Planregeln
+
+- Der gewünschte Hue-Zielzustand wird ausschließlich aus dem gespeicherten Szenen-Slot gelesen. Aktuelle Hue-Live-Zustände werden im Dry Run nicht abgefragt.
+- Technische Zuordnungen und aktuelle Versorgungskonfiguration werden anhand der aktuellen HueData des jeweiligen `id_Symcon`-Objekts aufgelöst.
+- `power_supplies` und `switch_allowed` stammen aus der HueData, nicht aus dem Szenen-Slot.
+- `InhibitLimits` wird nicht im TeachManager nachgebildet; die vorhandene Zonensteuerung bleibt dafür zuständig.
+- `otherObjects` werden gemäß bisheriger Vereinbarung ausschließlich als Ein-/Aus-Anweisungen behandelt.
+- Der aktuelle Testszenen-Slot enthält noch kein `transition`-Feld. Die Transition-Unterstützung ist daher als optionale spätere Erweiterung zu behandeln; ältere Szenen ohne dieses Feld müssen gültig bleiben.
+- Für Hue-Zielstatus 0 darf Apply ausschließlich den Hue-Ausschaltbefehl vorbereiten/ausführen und niemals dadurch die Versorgung ausschalten.
+- Für Hue-Zielstatus 1 wird die vorhandene Versorgungslogik unter Beachtung von `switch_allowed` berücksichtigt.
+- Teach und Apply unterstützen weiterhin ausschließlich einzelne Hue-Leuchten und Hue-Zonen; Hue-Räume bleiben ausgeschlossen (Abschnitt 43).
+
+#### 45.5 Nächste Schritte beim Wiedereinstieg
+
+1. Lokale Änderungen in `module.php` erhalten; vor weiteren Codeänderungen GitHub auf `feature/dev-environment` erneut prüfen. `main` bleibt unangetastet.
+2. Das konkrete `InstructionJson`-Schema abstimmen. Vorgesehene Hauptbereiche: `meta`, `hue_instructions`, `other_instructions`, `execution`.
+3. Danach in `HW20_TeachManager.php` eine reine `ApplyScene()`-Planerstellung ergänzen:
+   - Szenenvariable prüfen und JSON lesen;
+   - Slot und Szenenname exakt gemeinsam validieren;
+   - keine Szene anlegen, umbenennen oder verändern;
+   - gespeicherte Teilnehmerwerte und aktuelle HueData zusammenführen;
+   - vollständigen Plan in `InstructionJson` persistieren;
+   - im Modus `dry_run` keinerlei Hue- oder sonstige Schaltbefehle senden.
+4. Den Dry Run mit der bereitgestellten Testszene prüfen und ausdrücklich nachweisen, dass keine Schaltaktionen erfolgen.
+5. `execute` erst nach gemeinsamer Prüfung und Freigabe des erzeugten Plans implementieren.
+
+**Status zum Sitzungsende:** API-Einstieg und `InstructionJson`-Registrierung sind lokal begonnen, aber noch nicht als vollständig getestet oder in GitHub eingecheckt bestätigt. Die Datenquellen für Szenenzielwerte, Hue-Zuordnung und Versorgungskonfiguration sind anhand konkreter Testdaten geklärt. `ApplyScene()`, das endgültige JSON-Schema und der Dry-Run-Test sind noch offen. Keine PHP-Datei wurde im Rahmen dieser Dokumentationsaktualisierung geändert.
