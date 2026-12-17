@@ -2556,3 +2556,56 @@ Die erste Codeumsetzung der Entscheidung ist auf `feature/dev-environment` erfol
 3. PHP-Syntaxprüfung, PHPUnit und gezielte Symbox-Tests der neuen Raum-Sperren sowie der weiterhin unterstützten Einzellicht- und Zonenpfade stehen noch aus.
 
 Die Abschnitte 42.1 bis 42.6 dokumentieren den vorherigen technischen Stand und sind hinsichtlich der dort erwähnten Raumunterstützung durch diese neuere Entscheidung aus Abschnitt 43 überholt. `main` bleibt unangetastet; die Umsetzung erfolgt auf `feature/dev-environment`.
+
+### 44. Architekturvereinbarung: Einstieg über APIRequest, interne Scene-Apply-Ablaufsteuerung (17.12.2026)
+
+In der weiteren Abstimmung wurde die Schnittstelle zwischen externem Aufrufer und interner Scene-Apply-Verarbeitung präzisiert.
+
+#### 44.1 Externer Einstieg
+
+- Der Scene-Lauf soll von außen über die bestehende Schnittstelle `APIRequest` / `RequestAction()` ausgelöst werden können.
+- Damit können externe Symcon-Skripte, Automatisierungen und Test-/Diagnoseaufrufe einen Szenenlauf starten.
+- `APIRequest` ist dabei ausschließlich die Eingangsschnittstelle. Die eigentliche fachliche Ablaufsteuerung wird nicht in `module.php` verteilt.
+
+Als API-Kommando ist zunächst `prepare_scene_apply` für die reine Planerstellung vorgesehen. Der genaue Auftrags- und Antwortvertrag wird vor der Implementierung noch festgelegt. Die spätere Ausführung wird als eigener Schritt ausgelöst.
+
+#### 44.2 Interne Ablaufsteuerung
+
+- `HW20_TeachManager` übernimmt intern die Koordination der Scene-Apply-Verarbeitung.
+- Die Vorbereitung liest den ausgewählten, bereits gespeicherten Szenen-Slot. Sie darf den Zielzustand nicht aus den aktuellen Teach-/Live-Zuständen ableiten.
+- Aus dem gespeicherten Szenen-Slot wird ein vollständig aufbereiteter Anweisungsplan erzeugt.
+- Vorbereitung und tatsächliche Ausführung bleiben getrennte Schritte. Die erste Stufe soll als `dry_run` ausschließlich den Plan erstellen und dokumentieren; dabei werden noch keine Hue- oder sonstigen Teilnehmerbefehle gesendet.
+- Die anschließende Ausführung verarbeitet den zuvor vorbereiteten Plan und dokumentiert das Ergebnis.
+
+Der interne Ablauf soll die vorhandenen Fachmethoden und sicheren Steuerungswege direkt verwenden. Ein interner Rücksprung über `APIRequest` / `RequestAction()` ist ausdrücklich nicht vorgesehen.
+
+#### 44.3 Persistente Variable `InstructionJson`
+
+Für die nachvollziehbare Dokumentation des letzten Scene-Apply-Plans wird im Modul `HW20_HueBridge` eine persistente String-Variable `InstructionJson` vorgesehen.
+
+- Die Variable wird in `Create()` neben den vorhandenen API-/Inventarvariablen registriert.
+- Der vorbereitete Plan wird dort als JSON abgelegt, bevor eine Ausführung beginnt.
+- Während bzw. nach der Ausführung kann derselbe JSON-Datensatz um Ausführungsstatus und Ergebnisse ergänzt werden.
+- Als konzeptionelle Bereiche sind vorgesehen: `meta`, `hue_instructions`, `other_instructions` und `execution`. Die endgültigen Feldnamen und das genaue Schema werden noch festgelegt.
+
+**Lokaler Umsetzungsstand:** Die Registrierung der Variable wurde vom Nutzer bereits lokal in `HW20_HueBridge/module.php` in `Create()` direkt nach `HueInventory` ergänzt und anhand des gezeigten Codeausschnitts als korrekt bestätigt. Diese lokale Änderung ist mit diesem Dokumentationseintrag noch nicht als in GitHub eingecheckter bzw. getesteter Code zu verstehen.
+
+#### 44.4 Inhaltliche Regeln für den Apply-Plan
+
+- Unterstützte Hue-Teilnehmer bleiben gemäß Abschnitt 43 ausschließlich einzelne Hue-Leuchten und Hue-Zonen. Hue-Räume bleiben ausgeschlossen.
+- `otherObjects` umfassen derzeit ausschließlich Ein-/Aus-Schaltvorgänge.
+- Bei einem gespeicherten Hue-Zielstatus `0` wird ausschließlich der Hue-Ausschaltbefehl vorbereitet/ausgeführt. Eine Versorgungsspannung darf dadurch nicht ausgeschaltet werden.
+- Bei Zielstatus `1` wird die vorhandene Versorgungsspannungslogik unter Beachtung von `switch_allowed` berücksichtigt; anschließend wird der Hue-Einschalt-/Zielzustand angewendet.
+- Die in der Szene gespeicherten `transition`-Werte sind beim Aufbau der Hue-Anweisungen zu berücksichtigen. Die Umrechnung in die von der Hue-API erwartete Zeiteinheit wird bei der Implementierung anhand des tatsächlichen Datenformats geprüft.
+- Für Zonen bleibt die bestehende Berücksichtigung von `InhibitLimits` in der Zonensteuerung maßgeblich; der TeachManager soll diese Grenzen nicht selbst nachbilden.
+
+#### 44.5 Noch offen / nächste Arbeitsschritte
+
+1. Den genauen JSON-Auftragsvertrag für den externen Einstieg über `APIRequest` festlegen (Kommando, Szenenvariable, Slot, Modus).
+2. Den Antwortvertrag und das endgültige Schema von `InstructionJson` festlegen.
+3. Die reine Planerstellung im `HW20_TeachManager` implementieren und zunächst ausschließlich im `dry_run` testen.
+4. Erst nach Prüfung des Plans die getrennte interne Ausführung ergänzen.
+5. Dabei die Teilnehmerbeschränkung aus Abschnitt 43, die sichere Hue-Steuerung, die Versorgungsschaltregeln, `transition` und die derzeit ausschließlich binären `otherObjects` berücksichtigen.
+6. PHP-Syntaxprüfung, PHPUnit und gezielte Symbox-Tests durchführen. Bis dahin gilt die Architektur als beschlossen, die Apply-Funktion jedoch weiterhin als nicht umgesetzt.
+
+**Wiedereinstieg:** Auf Branch `feature/dev-environment` weiterarbeiten. Zuerst den API-Auftrags-/Antwortvertrag und das `InstructionJson`-Schema festlegen; danach nur die Planerstellung (`dry_run`) implementieren. `main` bleibt unangetastet. Keine Codeänderungen ohne vorherige Prüfung und Abstimmung.
