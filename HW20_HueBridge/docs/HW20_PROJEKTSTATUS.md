@@ -2534,15 +2534,25 @@ Eine HW20-Gruppe kann die unterstützten Teilnehmer – einzelne Hue-Leuchten un
 
 Die generische Steuerungsimplementierung kann intern vorerst weiterhin kompatible Raumbehandlung enthalten; daraus entsteht jedoch keine Freigabe, Hue-Räume über Teach oder ApplyScene zu verwenden. Die verbindliche Einschränkung muss an den Teach-/Apply-Einstiegspunkten durchgesetzt werden.
 
-#### 43.4 Abgrenzung zum Umsetzungsstand
+#### 43.4 Umsetzungsstand und nächste Schritte
 
-Diese Entscheidung ist dokumentiert und beschlossen, aber die erforderlichen Codeänderungen sind noch nicht umgesetzt und getestet.
+Die erste Codeumsetzung der Entscheidung ist auf `feature/dev-environment` erfolgt.
 
-**Nächster Umsetzungsschritt:**
-1. In `HW20_TeachManager` die Teilnehmeraufbereitung so einschränken, dass Hue-Räume nicht als Teach-Teilnehmer übernommen werden.
-2. Den ApplyScene-Pfad so aufbauen bzw. absichern, dass ausschließlich einzelne Hue-Leuchten und Hue-Zonen angesteuert werden können.
-3. Die Dispatch- und Validierungslogik so prüfen, dass ein Raum auch dann nicht angesteuert wird, wenn er direkt oder über eine HW20-Gruppe übergeben wird.
-4. Bestehende HW20-Gruppen, Einzellicht- und Zonenpfade sowie die Übergabe der `transition`-Werte unverändert berücksichtigen.
-5. PHP-Syntaxprüfung, PHPUnit und anschließend gezielte Symbox-Tests durchführen.
+**Geänderte Dateien:**
+- `HW20_HueBridge/HW20_TeachManager.php`
+- `HW20_HueBridge/HW20_HueControlManager.php`
+
+**Umgesetzt:**
+- `PrepareTeachParticipants()` übernimmt Hue-Räume nicht mehr als Teach-Teilnehmer. Ein Raum wird mit einer eindeutigen Fehlermeldung als nicht unterstützter Teilnehmer ausgewiesen; gültige Einzellichter und Zonen können weiterhin verarbeitet werden.
+- `ReadTeachStates()` enthält keinen separaten Leseweg für den bisherigen Raum-/`grouped_light`-Teilnehmer mehr.
+- `SetPowerSafe()` weist Hue-Räume ausdrücklich zurück. Die Versorgungsorchestrierung wird für einen Raum somit gar nicht erst gestartet.
+- `SetRoomOrZoneSafe()` akzeptiert ausschließlich `resource_type = zone` und weist Räume auch bei einem direkten Methodenaufruf zurück.
+- Die kompatiblen öffentlichen Wrapper bleiben bestehen; sie können die Raum-Sperre nicht umgehen.
+- Die bestehende HW20-Gruppenauflösung, Einzellichtsteuerung, Zonensteuerung, `InhibitLimits`-Behandlung und Teach-Übernahme der `transition`-Variable wurden nicht fachlich verändert.
+
+**Noch offen:**
+1. Die vollständige ApplyScene-Funktion ist noch separat aufzubauen. Sie muss dieselbe Teilnehmerbeschränkung (nur Einzellicht und Zone) durchsetzen und die vorhandenen Safe-Fachmethoden direkt aufrufen.
+2. Die Übergabe der in der Szene gespeicherten `transition`-Werte ist beim Aufbau von ApplyScene zu berücksichtigen.
+3. PHP-Syntaxprüfung, PHPUnit und gezielte Symbox-Tests der neuen Raum-Sperren sowie der weiterhin unterstützten Einzellicht- und Zonenpfade stehen noch aus.
 
 Die Abschnitte 42.1 bis 42.6 dokumentieren den vorherigen technischen Stand und sind hinsichtlich der dort erwähnten Raumunterstützung durch diese neuere Entscheidung aus Abschnitt 43 überholt. `main` bleibt unangetastet; die Umsetzung erfolgt auf `feature/dev-environment`.
