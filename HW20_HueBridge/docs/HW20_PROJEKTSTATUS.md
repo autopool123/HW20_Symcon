@@ -3089,3 +3089,50 @@ Rooms werden nicht als eigenständige Hue-Objekte provisioniert. Ihre interne Ab
 Diese fachliche Entscheidung ist verbindlich. Die Provisionierung von Devices und Zones ist als nächster Umsetzungsschritt freigegeben. Vor dem PHP-Eingriff werden die vorhandenen Objekt- und Variablen-Erzeugungspfade im aktuellen Modul vollständig abgeglichen und die Zuständigkeit zwischen Modul-Orchestrierung und DeviceManager festgelegt.
 
 Es wurden mit diesem Abschnitt keine PHP-Dateien geändert. Die Connectivity-Änderungen aus Abschnitt 50 sind weiterhin nicht lokal, statisch oder auf der Symbox laufzeitverifiziert.
+
+
+## 52. Hue-Device- und Zone-Provisionierung
+
+**Stand: 18.12.2026 – Implementierung auf `feature/dev-environment`; statische und Symbox-Prüfung noch offen**
+
+Die Provisionierung wurde aus dem laufenden `HW20_HueDeviceManager` herausgelöst. Der DeviceManager bleibt für die Verarbeitung von Zustandsänderungen und SSE-Ereignissen zuständig.
+
+### 52.1 Zuständigkeiten
+
+- `HW20_HueProvisioningManager.php` erstellt und initialisiert die Symcon-Objekte für physische Hue-Devices und Hue-Zones.
+- `module.php` orchestriert die Provisionierung nach erfolgreichem Speichern des normalisierten HueInventory.
+- `HW20_HueDeviceManager.php` verarbeitet weiterhin die laufenden Device- und Gruppen-Zustände. Bei erfolgreich verarbeitetem `grouped_light`-Ereignis einer Zone wird zusätzlich deren native Variable `Hue_LastSeen` aktualisiert.
+- `HW20_HueApi.php` bleibt unverändert. Die vorhandene Sammelabfrage `HueRequestMultiple()` wird für die benötigten `light`- und `grouped_light`-Ressourcen verwendet.
+- `libs/HW20_Definitions.php` bleibt unverändert und liefert weiterhin die zentralen Variablen- und Datenstrukturdefinitionen.
+
+### 52.2 Provisionierungsumfang
+
+**Physische Devices**
+- Stabile Objektidentität aus Bridge-Kontext und Hue Device ID.
+- Geräte ohne Light-Service werden ebenfalls provisioniert.
+- Bei vorhandener Light-Ressource werden die nativen Zustandsvariablen anhand der tatsächlich gelieferten Ressourceneigenschaften ausgewählt.
+- `Hue_Connectivity` und `Hue_LastSeen` werden unabhängig von den Lampenfähigkeiten angelegt.
+- Stammdaten und Gruppenreferenzen werden in HueData übernommen.
+
+**Zones**
+- Es werden ausschließlich Zones als Gruppenobjekte angelegt; Rooms erhalten kein eigenes Symcon-Objekt.
+- Die zugehörige `grouped_light`-Ressource wird aus den Zone-Children ermittelt und für den initialen Zustand abgefragt.
+- `Hue_LastSeen` wird angelegt; `Hue_Connectivity` wird für Zones ausdrücklich nicht angelegt.
+- Eine vorhandene Zonen-Referenz bleibt erhalten. Wenn noch keine Referenz gespeichert ist, wird sie anhand der Device- bzw. Light-Children ermittelt, soweit eine passende provisionierte Lampe vorhanden ist.
+
+### 52.3 Fehlerverhalten und Grenzen
+
+- Vor den ersten Symcon-Objektänderungen werden die für die Provisionierung benötigten API-Antworten geprüft.
+- Fehler bei der Provisionierung werden getrennt vom erfolgreichen Speichern des HueInventory zurückgegeben. Das gespeicherte Inventory wird bei einem Provisionierungsfehler nicht zurückgerollt.
+- Die Provisionierung aktualisiert vorhandene, über ihre stabilen Idents gefundene Objekte; Identitätskonflikte werden abgewiesen.
+- Eine automatische Migration namensbasierter Legacy-Objekte ist nicht Bestandteil dieses ersten Schritts.
+- Die Referenzlampe einer Zone wird nur gesetzt, wenn eine passende Device-/Light-Zuordnung im provisionierten Bestand gefunden wird.
+
+### 52.4 Geänderte Dateien und Prüfung
+
+- Neu: `HW20_HueBridge/HW20_HueProvisioningManager.php`
+- Geändert: `HW20_HueBridge/module.php`
+- Geändert: `HW20_HueBridge/HW20_HueDeviceManager.php`
+- Unverändert: `HW20_HueBridge/HW20_HueApi.php`, `libs/HW20_Definitions.php` und sämtliche Legacy-Dateien.
+
+Die Implementierung ist committed. PHP-Syntaxprüfung, PHPStan, PHPUnit sowie die praktische Prüfung auf der Symbox stehen noch aus. Insbesondere müssen die tatsächliche Hue-API-Antwortstruktur für `light` und `grouped_light`, die Objektanlage im bestehenden Symcon-Baum und die LastSeen-Aktualisierung für Zones geprüft werden.
