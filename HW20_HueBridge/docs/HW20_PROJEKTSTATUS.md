@@ -2836,3 +2836,13 @@ Die Vereinbarung ist freigegeben. Die Implementierung beginnt mit einer reinen P
 - Commit `e631d92ff75d199e64845e12983beb112ab72963`: Dry-Run-Planer ergänzt.
 - Commit `9d2c05ae7b98e72ab0d6ea42555f07ca484ae4c7`: Warnungsinitialisierung korrigiert und Versorgungsvorgabe im Plan dokumentiert.
 - Projektstatus wurde nach diesen Änderungen ergänzt. `main` bleibt unangetastet.
+
+#### 47.3 Präzisierung der Namenspriorität
+
+- Ein explizit übergebener `scene_name` wird byte-/stringgenau mit `scene_name` im Slot verglichen; es wird nicht automatisch getrimmt oder anderweitig normalisiert.
+- Ein explizit leerer Name wird als fehlerhafte Eingabe abgewiesen.
+- Wenn ein Name vorhanden ist, wird der Slot für die Auswahl nicht herangezogen; damit hat ein gültiger Name Vorrang.
+- Ein nicht gefundener oder mehrfach vorkommender Name führt zum Abbruch. Es erfolgt kein Rückfall auf einen zusätzlich angegebenen Slot.
+- Der Slot wird nur verwendet, wenn kein Name übergeben wurde.
+- Nach dieser Präzisierung wurde die Namensauswahl in `ApplyScene()` angepasst.
+- Zusätzlicher Commit: `987798ebdc5cc973a711315b7436ffca90355f03` – `Enforce exact Scene Apply name precedence`.
