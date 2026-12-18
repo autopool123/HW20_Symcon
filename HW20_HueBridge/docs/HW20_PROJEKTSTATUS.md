@@ -2807,3 +2807,32 @@ Auswahlregeln:
 #### 46.5 Umsetzung
 
 Die Vereinbarung ist freigegeben. Die Implementierung beginnt mit einer reinen Planerstellung in `HW20_TeachManager::ApplyScene()`. Die automatische Anlage der `InstructionJson`-Variable erfolgt unterhalb der Szenenvariable. Die lokale Arbeit an `module.php` muss erhalten bleiben; insbesondere darf die lokale, noch nicht in GitHub enthaltene Änderung nicht durch einen GitHub-Stand überschrieben werden. `main` bleibt unangetastet.
+
+### 47. Umsetzung Scene Apply – Dry-Run-Planer im TeachManager (18.12.2026)
+
+#### 47.1 Implementierungsstand
+
+- `HW20_TeachManager::ApplyScene(int $SceneVariableID, ?string $SceneName, ?int $Slot, string $Mode)` wurde auf `feature/dev-environment` ergänzt.
+- Die Methode akzeptiert derzeit ausschließlich `dry_run`; `execute` wird ausdrücklich abgewiesen und ist noch nicht implementiert.
+- Die Auswahlregeln aus Abschnitt 46 sind implementiert: Name hat Vorrang, exakte Suche, kein Rückfall auf Slot bei falschem Namen, eindeutige Treffer erforderlich; ohne Name und Slot Abbruch.
+- `InstructionJson` wird bei Bedarf als String-Variable direkt unter der Szenenvariable angelegt (Ident `InstructionJson`, Anzeigename `Last Scene Apply Instructions`, Profil `~TextBox`).
+- Der Plan enthält `meta`, `hue_instructions`, `other_instructions`, eine zusammengefasste `validation` und `execution` mit `executed=false`, `executed_at=null`.
+- Die Zeitfelder unterscheiden Szenen-Speicherzeitpunkt (`scene_last_save`) und Plan-Erstellungszeitpunkt (`plan_created_at`).
+- Einzellicht- und Zonen-IDs werden getrennt aufgelöst. Kommentare erläutern insbesondere die Rolle von Zonen-`resource_id` und `grouped_light_id`.
+- Stromversorgungen und ihre `switch_allowed`-Bitmasken werden aus aktueller HueData übernommen. Der Plan kennzeichnet `supply_action=ensure_on` nur für Hue-Zielstatus 1; bei Hue-Zielstatus 0 lautet die Vorgabe `no_change`.
+- Optionale `transition`-Werte werden aus dem Szenen-Slot übernommen und als Warnung markiert, da der aktuelle ControlManager sie noch nicht umsetzt.
+- Die Methode enthält keine HueApi-Aufrufe und sendet keine Hue-, KNX-, Versorgungs- oder sonstigen Schaltbefehle.
+
+#### 47.2 Noch offene Arbeiten und Einschränkungen
+
+- Die Methode ist noch nicht auf einer laufenden IP-Symcon-Instanz getestet und ein PHP-Lint-/PHPUnit-Lauf ist noch offen.
+- Der lokale API-Einstieg in `module.php` muss an den neuen Vertrag angepasst werden: `scene_variable_id` plus mindestens `scene_name` oder `slot`, wobei beide optional nullable an die Methode übergeben werden. Die lokale Änderung des Nutzers in `module.php` ist im GitHub-Stand weiterhin nicht enthalten und muss erhalten bleiben.
+- Die API-Delegation darf für `dry_run` keine HueApi-Initialisierung erzwingen.
+- Bei ungültigen Teilnehmern wird der Plan mit Validierungsfehlern gespeichert; `ok=false`, `saved=true`, `valid=false`.
+- Der erzeugte Plan ist noch nicht ausführbar. Insbesondere müssen vor einer späteren Execute-Implementierung die Versorgungskonfiguration, die konkrete Übermittlung an HueControlManager und der Umgang mit Transition abschließend geprüft werden.
+- Nach dem Pull sind Syntaxprüfung und gezielte Dry-Run-Tests erforderlich; dabei ist nachzuweisen, dass die HueApi nicht aufgerufen und keine Schaltaktion ausgelöst wird.
+
+**GitHub-Änderungen auf `feature/dev-environment`:**
+- Commit `e631d92ff75d199e64845e12983beb112ab72963`: Dry-Run-Planer ergänzt.
+- Commit `9d2c05ae7b98e72ab0d6ea42555f07ca484ae4c7`: Warnungsinitialisierung korrigiert und Versorgungsvorgabe im Plan dokumentiert.
+- Projektstatus wurde nach diesen Änderungen ergänzt. `main` bleibt unangetastet.
