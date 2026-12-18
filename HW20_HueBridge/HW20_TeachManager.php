@@ -954,6 +954,497 @@ class HW20_TeachManager
      * @param array $GroupIDs Symcon-IDs der ausgewählten HW20-Gruppen
      * @return array
      */
+    /**
+     * Erstellt einen unverbindlichen Apply-Plan aus einer gespeicherten Szene.
+     *
+     * Die Sollwerte stammen ausschließlich aus dem Szenen-Slot. Aktuelle
+     * HueData wird nur zur technischen Zuordnung und Versorgungsprüfung gelesen.
+     * Diese Methode sendet keinerlei Hue-, KNX- oder Schaltbefehle.
+     *
+     * @param int         $SceneVariableID Symcon-ID der Szenen-Stringvariable
+     * @param string|null $SceneName       Optionaler exakter Szenenname
+     * @param int|null    $Slot            Optionaler Szenen-Slot
+     * @param string      $Mode            dry_run oder execute (execute noch nicht implementiert)
+     */
+    public function ApplyScene(
+        int $SceneVariableID,
+        ?string $SceneName,
+        ?int $Slot,
+        string $Mode
+    ): array {
+        $Result = [
+            'ok' => false,
+            'saved' => false,
+            'valid' => false,
+            'message' => '',
+            'errors' => [],
+            'warnings' => [],
+            'plan' => null
+        ];
+
+        // Apply darf aktuell ausschließlich einen Dry-Run-Plan erstellen.
+        if ($Mode !== 'dry_run') {
+            $Result['message'] = 'Der Modus execute ist noch nicht implementiert. Unterstützt wird derzeit ausschließlich dry_run.';
+            return $Result;
+        }
+
+        if ($SceneVariableID <= 0 || !IPS_ObjectExists($SceneVariableID)) {
+            $Result['message'] = 'Die angegebene Szenenvariable existiert nicht.';
+            return $Result;
+        }
+
+        $SceneVariableInfo = IPS_GetVariable($SceneVariableID);
+        if (
+            !is_array($SceneVariableInfo)
+            || ($SceneVariableInfo['VariableType'] ?? null) !== VARIABLETYPE_STRING
+        ) {
+            $Result['message'] = 'Die Szenenvariable muss eine vorhandene String-Variable sein.';
+            return $Result;
+        }
+
+        $HasName = $SceneName !== null && trim($SceneName) !== '';
+        $HasSlot = $Slot !== null;
+
+        if (!$HasName && !$HasSlot) {
+            $Result['message'] = 'Für Apply muss scene_name oder slot angegeben werden.';
+            return $Result;
+        }
+
+        if ($HasSlot && $Slot <= 0) {
+            $Result['message'] = 'slot muss eine positive Integer-Zahl sein.';
+            return $Result;
+        }
+
+        $StoredJSON = GetValueString($SceneVariableID);
+        $SceneData = json_decode($StoredJSON, true);
+        if (
+            trim($StoredJSON) === ''
+            || json_last_error() !== JSON_ERROR_NONE
+            || !is_array($SceneData)
+            || !array_is_list($SceneData)
+        ) {
+            $Result['message'] = 'Die Szenenvariable enthält kein gültiges Szenen-JSON-Array.';
+            $Result['errors'][] = ['error' => json_last_error_msg()];
+            return $Result;
+        }
+
+        // Wenn ein Name angegeben ist, hat er Vorrang. Ein falscher oder
+        // mehrdeutiger Name führt ausdrücklich nicht zum Rückgriff auf den Slot.
+        $Matches = [];
+        foreach ($SceneData as $Index => $Scene) {
+            if (!is_array($Scene)) {
+                continue;
+            }
+
+            if ($HasName) {
+                if (
+                    isset($Scene['scene_name'])
+                    && is_string($Scene['scene_name'])
+                    && $Scene['scene_name'] === trim((string)$SceneName)
+                ) {
+                    $Matches[] = ['index' => $Index, 'scene' => $Scene];
+                }
+            } elseif (
+                array_key_exists('slot', $Scene)
+                && (is_int($Scene['slot']) || (is_string($Scene['slot']) && ctype_digit($Scene['slot'])))
+                && (int)$Scene['slot'] === $Slot
+            ) {
+                $Matches[] = ['index' => $Index, 'scene' => $Scene];
+            }
+        }
+
+        if (count($Matches) !== 1) {
+            $Result['message'] = $HasName
+                ? (count($Matches) === 0
+                    ? 'Der angegebene Szenenname wurde nicht gefunden.'
+                    : 'Der angegebene Szenenname ist mehrfach vorhanden und daher nicht eindeutig.')
+                : (count($Matches) === 0
+                    ? 'Der angegebene Szenen-Slot wurde nicht gefunden.'
+                    : 'Der angegebene Szenen-Slot ist mehrfach vorhanden und daher nicht eindeutig.');
+            return $Result;
+        }
+
+        $Scene = $Matches[0]['scene'];
+        $SelectedSlot = (int)($Scene['slot'] ?? 0);
+        $SelectedName = (string)($Scene['scene_name'] ?? '');
+
+        if ($SelectedSlot <= 0 || $SelectedName === '') {
+            $Result['message'] = 'Der ausgewählte Szenen-Slot besitzt keinen gültigen Slot oder Szenennamen.';
+            return $Result;
+        }
+
+        // InstructionJson wird bei Bedarf direkt unter der Szenenvariable angelegt.
+        $InstructionVariableID = @IPS_GetObjectIDByIdent('InstructionJson', $SceneVariableID);
+        if ($InstructionVariableID === false) {
+            try {
+                $InstructionVariableID = IPS_CreateVariable(VARIABLETYPE_STRING);
+                IPS_SetParent($InstructionVariableID, $SceneVariableID);
+                IPS_SetIdent($InstructionVariableID, 'InstructionJson');
+                IPS_SetName($InstructionVariableID, 'Last Scene Apply Instructions');
+                IPS_SetVariableCustomProfile($InstructionVariableID, '~TextBox');
+            } catch (Throwable $Exception) {
+                $Result['message'] = 'InstructionJson konnte nicht angelegt werden: ' . $Exception->getMessage();
+                return $Result;
+            }
+        } else {
+            $InstructionInfo = @IPS_GetVariable($InstructionVariableID);
+            if (
+                !is_array($InstructionInfo)
+                || ($InstructionInfo['VariableType'] ?? null) !== VARIABLETYPE_STRING
+            ) {
+                $Result['message'] = 'Das Objekt mit Ident InstructionJson ist keine String-Variable.';
+                return $Result;
+            }
+        }
+
+        $Errors = [];
+        $Warnings = [];
+        $HueInstructions = [];
+        $OtherInstructions = [];
+
+        $Participants = $Scene['participants'] ?? [];
+        if (!is_array($Participants) || !array_is_list($Participants)) {
+            $Errors[] = ['section' => 'participants', 'error' => 'participants muss eine Liste sein.'];
+            $Participants = [];
+        }
+
+        foreach ($Participants as $Index => $Participant) {
+            $EntryErrors = [];
+            if (!is_array($Participant)) {
+                $HueInstructions[] = [
+                    'index' => $Index,
+                    'validation' => ['valid' => false, 'errors' => ['Teilnehmereintrag ist kein Objekt.'], 'warnings' => []]
+                ];
+                $Errors[] = ['section' => 'participants', 'index' => $Index, 'error' => 'Teilnehmereintrag ist kein Objekt.'];
+                continue;
+            }
+
+            $ObjectID = $Participant['id_Symcon'] ?? null;
+            if (!is_int($ObjectID) || $ObjectID <= 0 || !IPS_ObjectExists($ObjectID)) {
+                $EntryErrors[] = 'id_Symcon fehlt, ist ungültig oder das Symcon-Objekt existiert nicht.';
+            }
+
+            $DesiredState = [];
+            $Status = $Participant['status'] ?? null;
+            if (!is_int($Status) || !in_array($Status, [0, 1], true)) {
+                $EntryErrors[] = 'status muss im Szenen-Slot als Integer 0 oder 1 gespeichert sein.';
+            } else {
+                $DesiredState['status'] = $Status;
+            }
+
+            if (array_key_exists('brightness', $Participant)) {
+                $Brightness = $Participant['brightness'];
+                if (
+                    (!is_int($Brightness) && !is_float($Brightness))
+                    || !is_finite((float)$Brightness)
+                    || $Brightness < 0
+                    || $Brightness > 100
+                ) {
+                    $EntryErrors[] = 'brightness muss zwischen 0 und 100 liegen.';
+                } else {
+                    $DesiredState['brightness'] = $Brightness;
+                }
+            }
+
+            $ColorMode = $Participant['color_mode'] ?? 'none';
+            if (!in_array($ColorMode, ['none', 'xy', 'mirek'], true)) {
+                $EntryErrors[] = 'color_mode muss none, xy oder mirek sein.';
+            } else {
+                $DesiredState['color_mode'] = $ColorMode;
+            }
+
+            if ($ColorMode === 'xy') {
+                $XY = $Participant['xy'] ?? null;
+                if (
+                    !is_array($XY)
+                    || !is_numeric($XY['x'] ?? null)
+                    || !is_numeric($XY['y'] ?? null)
+                    || !is_finite((float)$XY['x'])
+                    || !is_finite((float)$XY['y'])
+                    || (float)$XY['x'] < 0
+                    || (float)$XY['x'] > 1
+                    || (float)$XY['y'] < 0
+                    || (float)$XY['y'] > 1
+                ) {
+                    $EntryErrors[] = 'color_mode xy benötigt gültige x- und y-Werte zwischen 0 und 1.';
+                } else {
+                    $DesiredState['xy'] = [
+                        'x' => (float)$XY['x'],
+                        'y' => (float)$XY['y']
+                    ];
+                }
+            } elseif ($ColorMode === 'mirek') {
+                $Mirek = $Participant['colortemp'] ?? null;
+                if (!is_int($Mirek) || $Mirek < 153 || $Mirek > 500) {
+                    $EntryErrors[] = 'color_mode mirek benötigt colortemp zwischen 153 und 500.';
+                } else {
+                    $DesiredState['mirek'] = $Mirek;
+                }
+            }
+
+            // Transition ist Szenenmetadatum; der aktuelle ControlManager setzt es noch nicht um.
+            if (array_key_exists('transition', $Participant)) {
+                $DesiredState['transition'] = $Participant['transition'];
+                $EntryWarnings[] = 'transition ist gespeichert, wird vom aktuellen HueControlManager aber noch nicht unterstützt.';
+            } else {
+                $EntryWarnings = [];
+            }
+
+            $HueData = null;
+            $BridgeKey = '';
+            $ResourceType = '';
+            $ResourceID = '';
+            $GroupedLightID = null;
+            $UniqueID = '';
+            $UniqueRefID = '';
+            $PowerSupplies = [];
+            $SwitchAllowed = [];
+
+            if (is_int($ObjectID) && $ObjectID > 0 && IPS_ObjectExists($ObjectID)) {
+                $HueDataID = @IPS_GetObjectIDByIdent('HueData', $ObjectID);
+                if ($HueDataID === false) {
+                    $EntryErrors[] = 'HueData fehlt am Symcon-Objekt.';
+                } else {
+                    $HueData = json_decode(GetValueString($HueDataID), true);
+                    if (!is_array($HueData)) {
+                        $EntryErrors[] = 'HueData enthält kein gültiges JSON-Objekt.';
+                    }
+                }
+            }
+
+            if (is_array($HueData)) {
+                $BridgeKey = strtoupper(trim((string)($HueData['bridge'] ?? '')));
+                $LightRID = trim((string)($HueData['light_rid'] ?? ''));
+
+                if ($BridgeKey === '') {
+                    $EntryErrors[] = 'bridge fehlt in HueData.';
+                }
+
+                if ($LightRID !== '') {
+                    $ResourceType = 'light';
+                    $ResourceID = $LightRID;
+                    $UniqueID = $LightRID;
+                    $UniqueRefID = $LightRID;
+                    // Einzellicht: keine grouped_light-Ressource vorhanden.
+                } elseif (strtolower(trim((string)($HueData['resource_type'] ?? ''))) === 'zone') {
+                    $ResourceType = 'zone';
+                    // resource_id identifiziert die Zone selbst; grouped_light_id ist ihr Steuerungsdienst.
+                    $ResourceID = trim((string)($HueData['resource_id'] ?? ''));
+                    $GroupedLightID = trim((string)($HueData['grouped_light_id'] ?? ''));
+                    $Reference = $HueData['reference'] ?? [];
+                    $UniqueRefID = is_array($Reference)
+                        ? trim((string)($Reference['light_rid'] ?? ''))
+                        : '';
+                    $UniqueID = $ResourceID;
+
+                    if ($ResourceID === '') {
+                        $EntryErrors[] = 'resource_id der Hue-Zone fehlt.';
+                    }
+                    if ($GroupedLightID === '') {
+                        $EntryErrors[] = 'grouped_light_id der Hue-Zone fehlt.';
+                    }
+                    if ($UniqueRefID === '') {
+                        $EntryWarnings[] = 'reference.light_rid fehlt in HueData; uniqueRefId bleibt leer.';
+                    }
+                } else {
+                    $EntryErrors[] = 'HueData beschreibt weder ein unterstütztes Einzellicht noch eine Hue-Zone.';
+                }
+
+                $Supplies = $HueData['power_supplies'] ?? [];
+                if (!is_array($Supplies) || !array_is_list($Supplies)) {
+                    $EntryErrors[] = 'power_supplies muss eine Liste sein.';
+                } else {
+                    foreach ($Supplies as $SupplyIndex => $Supply) {
+                        if (!is_array($Supply)) {
+                            $EntryErrors[] = 'power_supplies[' . $SupplyIndex . '] ist kein Objekt.';
+                            continue;
+                        }
+                        $SupplyID = $Supply['symcon_id'] ?? null;
+                        $Allowed = $Supply['switch_allowed'] ?? 0;
+                        if (
+                            (!is_int($SupplyID) && !(is_string($SupplyID) && ctype_digit($SupplyID)))
+                            || (int)$SupplyID <= 0
+                        ) {
+                            $EntryErrors[] = 'power_supplies[' . $SupplyIndex . '].symcon_id ist ungültig.';
+                            continue;
+                        }
+                        if (
+                            (!is_int($Allowed) && !(is_string($Allowed) && ctype_digit($Allowed)))
+                            || (int)$Allowed < 0
+                            || (int)$Allowed > 3
+                        ) {
+                            $EntryErrors[] = 'power_supplies[' . $SupplyIndex . '].switch_allowed muss eine Bitmaske von 0 bis 3 sein.';
+                            continue;
+                        }
+                        $PowerSupplies[] = [
+                            'id_Symcon' => (int)$SupplyID,
+                            'switch_allowed' => (int)$Allowed
+                        ];
+                        $SwitchAllowed[] = (int)$Allowed;
+                    }
+                }
+            }
+
+            $EntryWarnings = $EntryWarnings ?? [];
+            $HueInstructions[] = [
+                'id_Symcon' => is_int($ObjectID) ? $ObjectID : null,
+                'name' => (string)($Participant['name'] ?? ''),
+                'bridge_key' => $BridgeKey,
+                'resource_type' => $ResourceType,
+                // resource_id = Einzellicht-RID oder Zonen-ID; bei Zone separat grouped_light_id.
+                'resource_id' => $ResourceID,
+                'grouped_light_id' => $GroupedLightID,
+                'uniqueid' => $UniqueID,
+                'uniqueRefId' => $UniqueRefID,
+                'desired_state' => $DesiredState,
+                'power' => [
+                    'supplies' => $PowerSupplies,
+                    'switch_allowed' => $SwitchAllowed
+                ],
+                'validation' => [
+                    'valid' => $EntryErrors === [],
+                    'errors' => $EntryErrors,
+                    'warnings' => $EntryWarnings
+                ]
+            ];
+
+            foreach ($EntryErrors as $Error) {
+                $Errors[] = [
+                    'section' => 'participants',
+                    'id_Symcon' => $ObjectID,
+                    'error' => $Error
+                ];
+            }
+            foreach ($EntryWarnings as $Warning) {
+                $Warnings[] = [
+                    'section' => 'participants',
+                    'id_Symcon' => $ObjectID,
+                    'warning' => $Warning
+                ];
+            }
+        }
+
+        $SceneOtherObjects = $Scene['otherObjects'] ?? [];
+        if (!is_array($SceneOtherObjects) || !array_is_list($SceneOtherObjects)) {
+            $Errors[] = ['section' => 'otherObjects', 'error' => 'otherObjects muss eine Liste sein.'];
+            $SceneOtherObjects = [];
+        }
+
+        foreach ($SceneOtherObjects as $Index => $OtherObject) {
+            $EntryErrors = [];
+            if (!is_array($OtherObject)) {
+                $OtherInstructions[] = [
+                    'index' => $Index,
+                    'validation' => ['valid' => false, 'errors' => ['OtherObject-Eintrag ist kein Objekt.'], 'warnings' => []]
+                ];
+                $Errors[] = ['section' => 'otherObjects', 'index' => $Index, 'error' => 'OtherObject-Eintrag ist kein Objekt.'];
+                continue;
+            }
+
+            $ObjectID = $OtherObject['id_Symcon'] ?? null;
+            if (
+                !is_int($ObjectID)
+                || $ObjectID <= 0
+                || !IPS_ObjectExists($ObjectID)
+            ) {
+                $EntryErrors[] = 'id_Symcon fehlt, ist ungültig oder das Symcon-Objekt existiert nicht.';
+            } else {
+                $Object = IPS_GetObject($ObjectID);
+                $VariableInfo = ($Object['ObjectType'] ?? null) === OBJECTTYPE_VARIABLE
+                    ? @IPS_GetVariable($ObjectID)
+                    : false;
+                if (
+                    !is_array($VariableInfo)
+                    || !in_array(
+                        $VariableInfo['VariableType'] ?? null,
+                        [VARIABLETYPE_BOOLEAN, VARIABLETYPE_INTEGER, VARIABLETYPE_FLOAT],
+                        true
+                    )
+                ) {
+                    $EntryErrors[] = 'OtherObject muss eine Boolean-, Integer- oder Float-Variable sein.';
+                }
+            }
+
+            $Status = $OtherObject['status'] ?? null;
+            if (!is_bool($Status) && !($Status === 0 || $Status === 1)) {
+                $EntryErrors[] = 'OtherObject.status muss einen Ein-/Aus-Zustand (Boolean oder 0/1) enthalten.';
+            } else {
+                $Status = (bool)$Status;
+            }
+
+            $OtherInstructions[] = [
+                'id_Symcon' => is_int($ObjectID) ? $ObjectID : null,
+                'name' => (string)($OtherObject['name'] ?? ''),
+                'desired_state' => $Status,
+                'validation' => [
+                    'valid' => $EntryErrors === [],
+                    'errors' => $EntryErrors,
+                    'warnings' => []
+                ]
+            ];
+
+            foreach ($EntryErrors as $Error) {
+                $Errors[] = [
+                    'section' => 'otherObjects',
+                    'id_Symcon' => $ObjectID,
+                    'error' => $Error
+                ];
+            }
+        }
+
+        $Plan = [
+            'meta' => [
+                'scene_variable_id' => $SceneVariableID,
+                'slot' => $SelectedSlot,
+                'scene_name' => $SelectedName,
+                'scene_last_save' => (string)($Scene['last_save'] ?? ''),
+                'plan_created_at' => date('Y-m-d H:i:s'),
+                'mode' => $Mode
+            ],
+            'hue_instructions' => $HueInstructions,
+            'other_instructions' => $OtherInstructions,
+            'validation' => [
+                'valid' => $Errors === [],
+                'errors' => $Errors,
+                'warnings' => $Warnings
+            ],
+            'execution' => [
+                'executed' => false,
+                'executed_at' => null,
+                'result' => null
+            ]
+        ];
+
+        $PlanJSON = json_encode(
+            $Plan,
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
+        if ($PlanJSON === false) {
+            $Result['message'] = 'Apply-Plan konnte nicht als JSON kodiert werden: ' . json_last_error_msg();
+            return $Result;
+        }
+
+        try {
+            SetValueString($InstructionVariableID, $PlanJSON);
+        } catch (Throwable $Exception) {
+            $Result['message'] = 'Apply-Plan konnte nicht in InstructionJson gespeichert werden: ' . $Exception->getMessage();
+            return $Result;
+        }
+
+        $Result['saved'] = true;
+        $Result['valid'] = $Errors === [];
+        $Result['ok'] = $Result['valid'];
+        $Result['plan'] = $Plan;
+        $Result['instruction_variable_id'] = $InstructionVariableID;
+        $Result['message'] = $Result['valid']
+            ? 'Dry-Run-Plan wurde erstellt und gespeichert. Es wurden keine Schaltbefehle ausgeführt.'
+            : 'Dry-Run-Plan wurde mit Validierungsfehlern gespeichert. Es wurden keine Schaltbefehle ausgeführt.';
+        $Result['errors'] = $Errors;
+        $Result['warnings'] = $Warnings;
+
+        return $Result;
+    }
+
     public function PrepareTeachParticipants(array $GroupIDs): array
     {
         $Result = $this->TeachGroups($GroupIDs);
