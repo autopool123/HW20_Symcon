@@ -1002,15 +1002,20 @@ class HW20_TeachManager
             return $Result;
         }
 
-        $HasName = $SceneName !== null && trim($SceneName) !== '';
+        $HasName = $SceneName !== null;
         $HasSlot = $Slot !== null;
+
+        if ($HasName && trim($SceneName) === '') {
+            $Result['message'] = 'scene_name darf nicht leer sein.';
+            return $Result;
+        }
 
         if (!$HasName && !$HasSlot) {
             $Result['message'] = 'Für Apply muss scene_name oder slot angegeben werden.';
             return $Result;
         }
 
-        if ($HasSlot && $Slot <= 0) {
+        if (!$HasName && $HasSlot && $Slot <= 0) {
             $Result['message'] = 'slot muss eine positive Integer-Zahl sein.';
             return $Result;
         }
@@ -1040,7 +1045,7 @@ class HW20_TeachManager
                 if (
                     isset($Scene['scene_name'])
                     && is_string($Scene['scene_name'])
-                    && $Scene['scene_name'] === trim((string)$SceneName)
+                    && $Scene['scene_name'] === (string)$SceneName
                 ) {
                     $Matches[] = ['index' => $Index, 'scene' => $Scene];
                 }
