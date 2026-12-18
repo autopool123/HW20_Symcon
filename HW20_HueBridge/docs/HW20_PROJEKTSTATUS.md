@@ -2810,6 +2810,8 @@ Die Vereinbarung ist freigegeben. Die Implementierung beginnt mit einer reinen P
 
 ### 47. Umsetzung Scene Apply – Dry-Run-Planer im TeachManager (18.12.2026)
 
+*Hinweis zur Fortschreibung: Die offenen Punkte in Abschnitt 47.2 beschreiben den damaligen Implementierungsstand. Die anschließende API-Integration und der erfolgreiche Symbox-Laufzeittest sind in Abschnitt 48 dokumentiert.*
+
 #### 47.1 Implementierungsstand
 
 - `HW20_TeachManager::ApplyScene(int $SceneVariableID, ?string $SceneName, ?int $Slot, string $Mode)` wurde auf `feature/dev-environment` ergänzt.
@@ -2846,3 +2848,68 @@ Die Vereinbarung ist freigegeben. Die Implementierung beginnt mit einer reinen P
 - Der Slot wird nur verwendet, wenn kein Name übergeben wurde.
 - Nach dieser Präzisierung wurde die Namensauswahl in `ApplyScene()` angepasst.
 - Zusätzlicher Commit: `987798ebdc5cc973a711315b7436ffca90355f03` – `Enforce exact Scene Apply name precedence`.
+
+### 48. Scene Apply – erfolgreicher Symbox-Dry-Run (18.12.2026)
+
+Der erste vollständige Lauf des Scene-Apply-Dry-Runs über den API-Einstieg wurde auf der aktualisierten Symbox erfolgreich durchgeführt.
+
+#### 48.1 Testaufruf
+
+Verwendeter APIRequest:
+
+```json
+{
+    "apply_scene": {
+        "scene_variable_id": 25905,
+        "scene_name": "WohnzimmerEin",
+        "slot": 1,
+        "mode": "dry_run"
+    }
+}
+```
+
+- Szenenvariable: `HW20_Szenen_Test`, Objekt-ID `25905`.
+- Ausgewählte Szene: `WohnzimmerEin`, Slot `1`.
+- Da Name und Slot gemeinsam angegeben wurden, galt die vereinbarte Namenspriorität: Der Szenenname war für die Auswahl maßgeblich.
+- Der API-Auftrag wurde vom Dispatcher an den TeachManager weitergegeben.
+- Die zugehörige String-Variable `InstructionJson` wurde unterhalb der Szenenvariable angelegt bzw. verwendet und mit dem erzeugten Plan beschrieben.
+
+#### 48.2 Ergebnis des erzeugten Plans
+
+Die gespeicherte `InstructionJson` enthält die vereinbarten Bereiche `meta`, `hue_instructions`, `other_instructions`, `validation` und `execution`.
+
+Die wesentlichen Daten wurden korrekt aufgelöst:
+
+- Metadaten: Szenenvariable `25905`, Slot `1`, Name `WohnzimmerEin`, Szenen-Speicherzeitpunkt `2026-12-16 08:43:33`, Planmodus `dry_run`.
+- Hue-Zonenanweisung: Symcon-Objekt `20904`, Name `Z-WziDeckeQLights`, Bridge `PENTHAUS`.
+- Die Zonen-`resource_id` und die separate `grouped_light_id` sind im Plan enthalten und nicht miteinander verwechselt.
+- Der gespeicherte Sollzustand wurde übernommen: Status `1`, Helligkeit `25`, Farbmodus `xy` mit den Koordinaten `x=0.4278` und `y=0.4011`.
+- Die aktuelle Versorgungszuordnung stammt aus HueData: Versorgungsobjekt `39812`, `switch_allowed=3`; für den gewünschten Hue-Einschaltzustand ist `supply_action=ensure_on` dokumentiert.
+- Das Ein-/Aus-Objekt `Wert` mit Symcon-ID `16972` wurde als eigene `other_instruction` mit Sollwert `true` übernommen.
+- Die Gesamtvalidierung lautet `valid=true`; Fehler und Warnungen sind leer.
+- Der Ausführungsstatus blieb unverändert auf `executed=false`, `executed_at=null` und `result=null`.
+
+#### 48.3 Bewertung und Aussagekraft
+
+Der Test bestätigt den erfolgreichen Ablauf vom APIRequest über den Dispatcher bis zur Planerstellung im TeachManager und zur persistenten Speicherung in `InstructionJson`.
+
+Die erzeugten Anweisungen stimmen für die geprüfte Testszene mit den gespeicherten Szenenwerten und den aktuellen technischen HueData-Zuordnungen überein. Die getrennte Behandlung von Zonenressource, Grouped-Light-Dienst und Stromversorgung ist im Ergebnis sichtbar bestätigt.
+
+Der Dry Run hat keine Hue-, KNX-, Versorgungs- oder sonstige Schaltaktion ausgeführt. Der Plan weist weiterhin ausdrücklich `executed=false` aus. Die Ausführungsroutine `execute` ist damit weder implementiert noch getestet oder freigegeben.
+
+#### 48.4 Abgrenzung und nächste Schritte
+
+Noch nicht durch diesen erfolgreichen Positivtest abgedeckt sind:
+
+- Fehlerfälle für eine ungültige Szenenvariablen-ID bzw. einen nicht vorhandenen oder mehrdeutigen Szenennamen;
+- gesonderte lokale PHP-Lint- und PHPUnit-Läufe für den aktuellen Stand;
+- die spätere Ausführung der Anweisungen über die vorhandenen Hue- und Versorgungssteuerungen.
+
+**Nächster konkreter Schritt:** Einen gezielten negativen Dry-Run-Test durchführen. Dabei prüfen wir, dass ein ungültiger Szenenname sauber abgewiesen wird und keine gültige Szene ersatzweise über den zusätzlich übergebenen Slot ausgewählt wird. Erst nach diesen Fehlerfallprüfungen wird die Execute-Architektur weiter abgestimmt.
+
+#### 48.5 Zugehöriger GitHub-Stand
+
+- Commit `698c4f8260d5e9bbf9d8b132390502f808c98d09` – `Integrate Scene Apply API dispatcher`.
+- Die Dokumentation wird auf `feature/dev-environment` fortgeschrieben. `main` bleibt unangetastet.
+- Im Rahmen dieses Dokumentationsschritts werden keine PHP-Dateien geändert.
+
