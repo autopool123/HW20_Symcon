@@ -3046,3 +3046,46 @@ Alle Änderungen liegen ausschließlich auf `feature/dev-environment`; `main` wu
 
 **Wichtig:** Die Änderungen sind committed, aber noch nicht lokal gepullt, statisch geprüft oder auf der Symbox getestet. Sie gelten daher noch nicht als laufzeitverifiziert.
 
+
+
+## 51. Festlegung – Connectivity und LastSeen für Hue-Devices und Zones
+
+**Festgelegt am 18.12.2026 – Grundlage für die Provisionierung**
+
+### 51.1 SSE-Ressourcen und Zuständigkeit
+
+Die Connectivity-Verarbeitung bleibt auf physische Hue-Geräte beschränkt:
+
+- `zigbee_connectivity` mit `owner.rtype = device` liefert den Connectivity-Status eines physischen Hue-Geräts.
+- `grouped_light` mit `owner.rtype = zone` liefert den aggregierten Lichtzustand einer Hue-Zone.
+- Eine eigene `zigbee_connectivity`-Ressource für eine Zone wird nicht angenommen. Eine aus den Connectivity-Zuständen ihrer Geräte abgeleitete Zonenverfügbarkeit wäre eine separate, eigene Aggregationslogik und ist nicht Bestandteil der aktuellen Umsetzung.
+
+### 51.2 Verbindliche Variablen je Objekttyp
+
+| Objekttyp | `Hue_Connectivity` | `Hue_LastSeen` |
+|---|---|---|
+| Physisches Hue-Device | Ja | Ja |
+| Hue-Zone | Nein | Ja |
+| Hue-Room | Kein eigenes Hue-Objekt | Kein eigenes Hue-Objekt |
+
+Bedeutung von `Hue_LastSeen`:
+
+- Beim physischen Device: Zeitpunkt der letzten per `zigbee_connectivity` bestätigten Verbindung (`connected`). Bei `disconnected` oder `connectivity_issue` bleibt der letzte bestätigte Zeitpunkt erhalten.
+- Bei einer Zone: Zeitpunkt des letzten empfangenen und erfolgreich verarbeiteten `grouped_light`-SSE-Zustandsereignisses.
+
+Rooms werden nicht als eigenständige Hue-Objekte provisioniert. Ihre interne Abbildung erfolgt weiterhin über HW20 Groups.
+
+### 51.3 Konsequenzen für die Provisionierung
+
+- Die Provisionierung muss physische Devices und Zones unterscheiden.
+- Connectivity und LastSeen für physische Devices sind Pflichtvariablen unabhängig von den Lampenfähigkeiten.
+- Zones erhalten LastSeen, jedoch keine Connectivity-Variable.
+- Die Verarbeitung von `grouped_light` für Zones aktualisiert den nativen Zeitstempel `Hue_LastSeen`.
+- Es wird keine abgeleitete Zonen-Connectivity implementiert.
+- Die Legacy-Dateien bleiben unverändert; sie dienen höchstens als fachliche Referenz.
+
+### 51.4 Status und nächster Schritt
+
+Diese fachliche Entscheidung ist verbindlich. Die Provisionierung von Devices und Zones ist als nächster Umsetzungsschritt freigegeben. Vor dem PHP-Eingriff werden die vorhandenen Objekt- und Variablen-Erzeugungspfade im aktuellen Modul vollständig abgeglichen und die Zuständigkeit zwischen Modul-Orchestrierung und DeviceManager festgelegt.
+
+Es wurden mit diesem Abschnitt keine PHP-Dateien geändert. Die Connectivity-Änderungen aus Abschnitt 50 sind weiterhin nicht lokal, statisch oder auf der Symbox laufzeitverifiziert.
