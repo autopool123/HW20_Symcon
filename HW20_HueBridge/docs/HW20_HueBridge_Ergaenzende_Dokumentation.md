@@ -582,3 +582,42 @@ Diese Prüfungen bleiben weitere Arbeitsschritte.
 
 Die Auslagerung betrifft den aktiven HTTP-Aufrufpfad. Sie ändert nicht
 den bereits bestehenden SSE-Ereignisweg.
+
+
+---
+
+# Ergänzung – Scene Apply: API-Planer und Symbox-Dry-Run (18.12.2026)
+
+**Zugehöriger Projektstatus:** `HW20_PROJEKTSTATUS.md`, Abschnitte 46–48  
+**Implementierungsbranch:** `feature/dev-environment`
+
+## 1. API-Einstieg
+
+Der API-Befehl `apply_scene` wird in `HW20_HueBridge/module.php` verarbeitet. Der Dispatcher validiert die Request-Struktur und die Felder `scene_variable_id`, `scene_name`, `slot` und `mode`. Anschließend delegiert er an `HW20_TeachManager::ApplyScene()`.
+
+Für den Dry Run wird der TeachManager ohne initialisierte HueApi erzeugt. Die Planerstellung ist damit von einer aktiven Hue-Bridge-Verbindung getrennt.
+
+## 2. Auswahlregeln
+
+- `scene_variable_id` ist verpflichtend.
+- Mindestens `scene_name` oder `slot` muss angegeben werden.
+- Sind Name und Slot angegeben, ist der Szenenname maßgeblich.
+- Der Szenenname wird exakt mit dem gespeicherten Namen verglichen.
+- Ein nicht gefundener Name wird nicht durch einen gültigen Slot ersetzt.
+- `execute` ist im aktuellen TeachManager noch nicht implementiert; unterstützt ist ausschließlich `dry_run`.
+
+## 3. Planablage
+
+Der Plan wird in einer Stringvariable `InstructionJson` direkt unterhalb der Szenenvariable abgelegt. Er umfasst Metadaten, Hue-Anweisungen, OtherObject-Anweisungen, Validierung und Ausführungsstatus. Im Dry Run wird ausschließlich der Plan erstellt und gespeichert; Schaltbefehle werden nicht gesendet.
+
+## 4. Symbox-Nachweise
+
+Der Positivtest mit `HW20_Szenen_Test` (ID `25905`), `WohnzimmerEin` (Slot `1`) war erfolgreich. Der Plan wurde gespeichert und als gültig bewertet.
+
+Der Negativtest verwendete den nicht vorhandenen Namen `DiesenNamenGibtEsNicht` zusammen mit Slot `1`. Die Symbox gab `ok=false`, `saved=false`, `valid=false`, die Meldung „Der angegebene Szenenname wurde nicht gefunden.“ und `plan=null` zurück. Damit ist der fehlende Fallback auf Slot 1 praktisch bestätigt.
+
+Die tatsächliche Szenenausführung ist nicht Bestandteil dieser Tests und bleibt nicht implementiert bzw. nicht freigegeben.
+
+## 5. Nächster geplanter Ablauf
+
+Als nächster fachlicher Test wird eine reale HW20-Funktionsgruppe angelegt. Über diese Gruppe wird eine neue Szenen-JSON per Teach erstellt. Nach Prüfung der erzeugten Szenendaten wird ein weiterer Dry Run mit dieser neuen Szene durchgeführt. Erst danach wird die Ausführungsarchitektur separat betrachtet.
