@@ -3136,3 +3136,61 @@ Die Provisionierung wurde aus dem laufenden `HW20_HueDeviceManager` herausgelös
 - Unverändert: `HW20_HueBridge/HW20_HueApi.php`, `libs/HW20_Definitions.php` und sämtliche Legacy-Dateien.
 
 Die Implementierung ist committed. PHP-Syntaxprüfung, PHPStan, PHPUnit sowie die praktische Prüfung auf der Symbox stehen noch aus. Insbesondere müssen die tatsächliche Hue-API-Antwortstruktur für `light` und `grouped_light`, die Objektanlage im bestehenden Symcon-Baum und die LastSeen-Aktualisierung für Zones geprüft werden.
+
+## 53. Abgleich Hue-Provisionierung mit den bewährten Legacy-Methoden
+
+**Stand: 18.12.2026 – Quellcodevergleich abgeschlossen; Korrektur noch nicht begonnen**
+
+Die neue Klasse `HW20_HueProvisioningManager.php` wurde mit den Legacy-Funktionen
+`HW20_CreateHueDeviceObject()`, `HW20_CreateHueGroupObject()` und der
+Legacy-Initialisierung des Hue Device Managers verglichen.
+
+### 53.1 Festgestellte Abweichungen
+
+- Die neue Klasse verwendet andere Device- und Zone-Idents als die bestehende
+  Objektstruktur. Die verbindlichen Legacy-Schemata lauten:
+  - Device: `HUE_<BRIDGEKEY>_<DEVICE_ID>`
+  - Zone: `HUE_<BRIDGEKEY>_ZONE_<RESOURCE_ID>`
+- Der Bridge-Ident muss aus der vorhandenen Definition
+  `HW20_HUE_DEVICES_BRIDGE_IDENT_PREFIX` gebildet werden. Der neue
+  `HUE_BRIDGE_`-Präfix ist nicht als Ersatz bestätigt.
+- Die neue Klasse legt die HueData- und HueDevices-Wurzelkategorien bei Bedarf
+  selbst an. Die Legacy-Initialisierung erwartet diese Wurzeln bereits und
+  prüft ihre Struktur.
+- Bei Devices fehlen gegenüber dem Legacy-Aufbau unter anderem die Ermittlung
+  und Übernahme der Legacy-IDs.
+- Die Zonenreferenz wird in der neuen Klasse nur gesetzt, wenn noch keine
+  `light_rid` vorhanden ist. Die vollständige Referenz muss konsistent
+  behandelt werden.
+- Die Variablenauswahl der neuen Klasse basiert auf aktuell vorhandenen
+  Zustandsfeldern. Die Legacy-Device-Funktion verwendet dagegen die
+  Capability-Auswertung; die Zone verwendet eine feste Standardmaske.
+
+### 53.2 Verbindliche Leitlinie
+
+Die getesteten Legacy-Methoden sind die fachliche Referenz für Objektidentität,
+Objektfindung, Variablenerzeugung und Referenzermittlung. Ihr Verhalten wird
+in die neue Klassenarchitektur übertragen; die Legacy-Dateien selbst bleiben
+unverändert.
+
+Dabei gelten weiterhin die aktuellen zentralen Definitionen und die
+weiterentwickelte Datenarchitektur:
+- Laufende Zustände und Connectivity gehören nicht in HueData.
+- Die zentralen Definitionen in `libs/HW20_Definitions.php` bleiben maßgeblich.
+- Rooms werden nicht als eigene Hue-Objekte provisioniert; provisioniert
+  werden physische Devices und Zones.
+- Die Trennung zwischen Provisionierung und laufender Zustandsverarbeitung
+  bleibt bestehen.
+
+### 53.3 Nächster konkreter Schritt
+
+Vor jeder Codeänderung wird der tatsächliche Bridge-Ident-Präfix sowie die
+bestehende HueData-/HueDevices-Wurzelstruktur anhand der aktuellen Definitionen
+und des aktiven Quellcodes verbindlich festgestellt. Danach werden zunächst
+nur Bridge-, Device- und Zone-Identbildung sowie die sichere Objektfindung
+korrigiert.
+
+Anschließend folgen HueData, Zonenreferenz und Capability-basierte
+Variablenauswahl. Jede Änderung wird einzeln abgestimmt. Es wurden bei diesem
+Vergleich keine PHP-Dateien geändert; die neue Provisionierung wurde noch
+nicht auf der Symbox ausgeführt.
