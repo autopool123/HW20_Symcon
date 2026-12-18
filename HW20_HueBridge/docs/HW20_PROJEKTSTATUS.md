@@ -2899,13 +2899,13 @@ Der Dry Run hat keine Hue-, KNX-, Versorgungs- oder sonstige Schaltaktion ausgef
 
 #### 48.4 Abgrenzung und nächste Schritte
 
-Noch nicht durch diesen erfolgreichen Positivtest abgedeckt sind:
+Noch nicht durch die bisherigen Dry-Run-Tests abgedeckt sind:
 
-- Fehlerfälle für eine ungültige Szenenvariablen-ID bzw. einen nicht vorhandenen oder mehrdeutigen Szenennamen;
+- Fehlerfälle für eine ungültige Szenenvariablen-ID bzw. einen mehrdeutigen Szenennamen;
 - gesonderte lokale PHP-Lint- und PHPUnit-Läufe für den aktuellen Stand;
 - die spätere Ausführung der Anweisungen über die vorhandenen Hue- und Versorgungssteuerungen.
 
-**Nächster konkreter Schritt:** Einen gezielten negativen Dry-Run-Test durchführen. Dabei prüfen wir, dass ein ungültiger Szenenname sauber abgewiesen wird und keine gültige Szene ersatzweise über den zusätzlich übergebenen Slot ausgewählt wird. Erst nach diesen Fehlerfallprüfungen wird die Execute-Architektur weiter abgestimmt.
+**Nächster konkreter Schritt:** Eine reale HW20-Funktionsgruppe anlegen und diese für den Teach einer neuen Szenen-JSON verwenden. Anschließend wird der erzeugte Szenenbestand zunächst geprüft und danach für einen weiteren Dry Run genutzt. Eine tatsächliche Ausführung bleibt bis zur gesonderten Abstimmung und Freigabe gesperrt.
 
 #### 48.5 Zugehöriger GitHub-Stand
 
@@ -2913,3 +2913,46 @@ Noch nicht durch diesen erfolgreichen Positivtest abgedeckt sind:
 - Die Dokumentation wird auf `feature/dev-environment` fortgeschrieben. `main` bleibt unangetastet.
 - Im Rahmen dieses Dokumentationsschritts werden keine PHP-Dateien geändert.
 
+
+
+#### 48.6 Negativtest – Szenenname hat Vorrang vor gültigem Slot
+
+Der negative Dry-Run-Test wurde am 18.12.2026 auf der Symbox über den API-Einstieg ausgeführt.
+
+Verwendeter Auftrag:
+
+```json
+{
+    "apply_scene": {
+        "scene_variable_id": 25905,
+        "scene_name": "DiesenNamenGibtEsNicht",
+        "slot": 1,
+        "mode": "dry_run"
+    }
+}
+```
+
+Rückgabe der Symbox:
+
+```json
+{
+    "ok": false,
+    "saved": false,
+    "valid": false,
+    "message": "Der angegebene Szenenname wurde nicht gefunden.",
+    "errors": [],
+    "warnings": [],
+    "plan": null
+}
+```
+
+Bewertung:
+
+- Der explizit angegebene Szenenname wurde gesucht und nicht gefunden.
+- Obwohl Slot `1` existiert, erfolgte kein Rückfall auf die Szene `WohnzimmerEin`.
+- Es wurde kein Apply-Plan erstellt (`plan=null`) und nichts in `InstructionJson` gespeichert (`saved=false`).
+- Der Auftrag wurde mit `ok=false` und `valid=false` sauber abgewiesen.
+
+Damit ist die Auswahlregel „expliziter Szenenname hat Vorrang; kein Fallback auf Slot“ neben dem erfolgreichen Positivtest auch für den Fehlerfall praktisch auf der Symbox bestätigt.
+
+**Nächster Arbeitsschritt:** Eine reale HW20-Funktionsgruppe erstellen und damit eine neue Szenen-JSON teachen. Der erzeugte Szenenbestand wird anschließend geprüft und für einen weiteren Dry Run verwendet. Die Execute-Funktion bleibt davon getrennt und ist weiterhin nicht implementiert bzw. nicht freigegeben.
