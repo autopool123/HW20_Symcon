@@ -3194,3 +3194,46 @@ Anschließend folgen HueData, Zonenreferenz und Capability-basierte
 Variablenauswahl. Jede Änderung wird einzeln abgestimmt. Es wurden bei diesem
 Vergleich keine PHP-Dateien geändert; die neue Provisionierung wurde noch
 nicht auf der Symbox ausgeführt.
+
+## 54. Korrektur der Hue-Provisionierungs-Ident-Struktur
+
+**Stand: 18.12.2026 – auf GitHub umgesetzt; lokale und Symbox-Prüfung offen**
+
+### 54.1 Änderungen
+
+- `libs/HW20_Definitions.php` enthält jetzt
+  `HW20_HUE_DEVICES_BRIDGE_IDENT_PREFIX = 'HW20_HueBridge_'`.
+  Der Wert wurde aus der geprüften Legacy-Definitionskopie übernommen.
+- `HW20_HueProvisioningManager::GetBridgeParentID()` verwendet die
+  vorhandenen Wurzelkategorien `HW20_HueData` und `HW20_HueDevices`.
+  Beide müssen bereits existieren und als Kategorien unter der erwarteten
+  Elternkategorie liegen. Sie werden nicht automatisch neu angelegt.
+- Bridge-Kategorien verwenden den bestehenden Ident
+  `HW20_HueBridge_<BRIDGEKEY>`.
+- Device-Ident:
+  `HUE_<BRIDGEKEY>_<DEVICE_ID>`.
+- Zone-Ident:
+  `HUE_<BRIDGEKEY>_ZONE_<RESOURCE_ID>`.
+
+### 54.2 Commits
+
+- `5afd2cb0f8e8fd932b342495014230bc6d59e9aa` – Bridge-Ident-Präfix in
+  den zentralen Definitionen ergänzt.
+- `2a9cb15a716580fe4183aa985d0e91dc05220e6a` – Bridge-, Device- und
+  Zone-Identbildung sowie Prüfung der bestehenden Wurzelkategorien an die
+  Legacy-Objektstruktur angepasst.
+
+Alle Änderungen liegen ausschließlich auf `feature/dev-environment`;
+`main` wurde nicht verändert. Die Legacy-Dateien blieben unverändert.
+
+### 54.3 Noch offen
+
+- Lokalen Pull/Synchronisierung durchführen.
+- PHP-Syntaxprüfung, PHPStan und PHPUnit ausführen.
+- Die Objekt- und Ident-Suche zunächst nur lesend auf der Symbox prüfen.
+- Erst nach erfolgreicher Prüfung die Provisionierung gesondert freigeben
+  und ausführen.
+
+**Wichtig:** Die Provisionierung wurde nach dieser Änderung noch nicht auf
+der Symbox ausgeführt. Die bisherigen statischen Tests beziehen sich auf
+den vorherigen Stand und gelten nicht als Prüfung dieser Änderung.
