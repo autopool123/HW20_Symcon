@@ -1515,12 +1515,13 @@ Die Zuordnung erfolgt anhand der tatsächlichen Verwendung und Verantwortung, ni
 
 ### 29.3 Umgang mit der Legacy-Definitionsdatei
 
-`HW20_HueBridge/docs/legacy/HW20_Visu_Definitions.php` ist ausschließlich historische Vorlage und Dokumentation des ursprünglichen Standes.
+`HW20_HueBridge/docs/legacy/HW20_Visu_Definitions.php` ist eine Repository-Kopie der Definitions-Scriptdatei, die der Nutzer in IP-Symcon weiterhin aktiv verwendet. Die Datei im Repository ist damit nicht bloß eine historische, inaktive Vorlage: Sie bildet den Stand einer parallel zur Modul-Definitionsdatei bestehenden Definitionsquelle ab.
 
-- Die Datei wird niemals geändert.
-- Sie wird nicht zur Laufzeit eingebunden oder anderweitig aktiv verwendet.
-- Definitionen dürfen bei konkretem Bedarf aus ihr gelesen und in den passenden aktiven Definitionsbereich unter `libs` oder `HW20_Core` übernommen werden.
-- Eine vollständige oder pauschale Migration der Legacy-Datei ist nicht vorgesehen.
+- Die aktive Scriptdatei in IP-Symcon wird ausschließlich vom Nutzer gepflegt; Änderungen daran können nicht durch die Repository-Arbeit vorgenommen werden.
+- `HW20_HueBridge/module.php` bindet unabhängig davon `../libs/HW20_Definitions.php` direkt ein.
+- Beide Definitionsbestände können sich überschneiden, sind aber nicht identisch. Bei Änderungen an `libs/HW20_Definitions.php` müssen deshalb die gleichnamigen Konstanten, Werte, Datenstrukturen und ihre Verwendungen in der Legacy-Kopie mitgeprüft werden.
+- Die Legacy-Datei im Repository bleibt als Abgleichs- und Referenzkopie unverändert. Eine vollständige oder pauschale Migration ist nicht vorgesehen.
+- Definitionen werden nur bei konkretem Bedarf und nach Prüfung ihrer Auswirkungen in den passenden aktiven Modul-/Bibliotheksbereich übernommen.
 
 ### 29.4 Verbindliche Arbeitsregel
 
@@ -2956,3 +2957,44 @@ Bewertung:
 Damit ist die Auswahlregel „expliziter Szenenname hat Vorrang; kein Fallback auf Slot“ neben dem erfolgreichen Positivtest auch für den Fehlerfall praktisch auf der Symbox bestätigt.
 
 **Nächster Arbeitsschritt:** Eine reale HW20-Funktionsgruppe erstellen und damit eine neue Szenen-JSON teachen. Der erzeugte Szenenbestand wird anschließend geprüft und für einen weiteren Dry Run verwendet. Die Execute-Funktion bleibt davon getrennt und ist weiterhin nicht implementiert bzw. nicht freigegeben.
+
+
+## 49. Parallele Definitionsquellen – Abgleich vor Änderungen (18.12.2026)
+
+### 49.1 Tatsächliche Situation
+
+Es bestehen zwei getrennte Definitionsquellen:
+
+1. Die vom Nutzer in IP-Symcon aktiv verwendete Definitions-Scriptdatei. Die Repository-Datei `HW20_HueBridge/docs/legacy/HW20_Visu_Definitions.php` ist eine Kopie dieses Scriptstands.
+2. Die Moduldatei `libs/HW20_Definitions.php`, die von `HW20_HueBridge/module.php` direkt eingebunden wird.
+
+Die beiden Quellen laufen parallel und enthalten teilweise gleiche Definitionen. Die Legacy-Kopie umfasst darüber hinaus weitere Framework-Bereiche, die das aktuelle HueBridge-Modul nicht vollständig benötigt. Die aktive Symcon-Scriptdatei kann ausschließlich vom Nutzer selbst geändert werden.
+
+### 49.2 Ergebnisse des Definitionsvergleichs
+
+Geprüft wurden die Repository-Kopie `HW20_HueBridge/docs/legacy/HW20_Visu_Definitions.php` und die aktive Moduldatei `libs/HW20_Definitions.php`.
+
+- Gemeinsame Hue-Ident-Konstanten und die Bitpositionen der Hue-Variablenauswahl überschneiden sich.
+- Die Legacy-Datei enthält zusätzlich unter anderem Visu-, Indicator-, Trigger-, Detailseiten- und Script-ID-Definitionen sowie die alten Hue-Variablen `Hue_Info` und `Hue_SceneRefs`.
+- Die Default-Bitmaske für Hue entspricht in beiden geprüften Dateien der Auswahl aus HueData, Ein/Aus, X/Y, Present und LastSeen.
+- Die HueData-Standardstrukturen unterscheiden sich: Die Legacy-Kopie enthält unter anderem alte `state`- und `presence`-Bereiche sowie `power_supply`; die aktuelle Bibliotheksdefinition verwendet eine weiterentwickelte Struktur ohne laufenden `state`-Bereich und mit `power_supplies`.
+- Auch außerhalb der Hue-Definitionen bestehen abweichende Werte. Beispiel: Die Legacy-Kopie ordnet `KNX_SWITCH` in `HW20_MEMBER_SYMCON_OBJECT_TYPES` dem Wert `HW20_SYMCON_OBJECTTYPE_INSTANCE` (1) zu; `libs/HW20_Definitions.php` verwendet dafür den Wert 2 (Symcon-Variable). Diese Abweichung darf nicht beiläufig vereinheitlicht werden.
+
+### 49.3 Verbindliche Vorgehensweise
+
+Vor jeder Änderung an `libs/HW20_Definitions.php`:
+
+1. Betroffene Konstanten, Profile, Ident-Strings, Bitmasken und Datenstrukturen in beiden Definitionsbeständen vergleichen.
+2. Verwendungen im aktuellen Modul und in den gemeinsamen Bibliotheken prüfen.
+3. Bewerten, ob eine Definition bereits durch HueData abgedeckt ist oder tatsächlich als native Symcon-Variable benötigt wird.
+4. Abweichungen bewusst erhalten, wenn sie für unterschiedliche Aufgaben oder Laufzeitkontexte erforderlich sind. Keine automatische Angleichung.
+5. Änderungen ausschließlich in den ausdrücklich freigegebenen Repository-Dateien vornehmen. Die aktive Symcon-Scriptdatei bleibt unverändert; eine dortige Anpassung übernimmt bei Bedarf der Nutzer selbst.
+
+Insbesondere dürfen Änderungen an `libs/HW20_Definitions.php` die bestehende HueBridge-/SSE-Verarbeitung und andere Nutzer der gemeinsamen Bibliothek nicht unbeabsichtigt beeinflussen.
+
+### 49.4 Umfang dieser Prüfung
+
+- Die beiden Definitionsdateien und die direkte Einbindung von `libs/HW20_Definitions.php` in `HW20_HueBridge/module.php` wurden geprüft.
+- Es wurden keine PHP-Dateien geändert.
+- Die aktive Definitions-Scriptdatei in IP-Symcon wurde nicht verändert und kann von hier aus nicht geprüft oder angepasst werden.
+- Der Vergleich ist eine Bestandsaufnahme; eine Bereinigung oder Vereinheitlichung der Definitionen ist ausdrücklich noch nicht beschlossen.
