@@ -101,7 +101,7 @@ $HW20HueIdents = [
     'HW20_HUE_IDENT_MIREK_VALID' => 'Hue_MirekValid',
     'HW20_HUE_IDENT_LAST_UPDATE' => 'Hue_LastUpdate',
     'HW20_HUE_IDENT_LAST_SOURCE' => 'Hue_LastSource',
-    'HW20_HUE_IDENT_PRESENT'     => 'Hue_Present',
+    'HW20_HUE_IDENT_CONNECTIVITY' => 'Hue_Connectivity',
     'HW20_HUE_IDENT_LAST_SEEN'   => 'Hue_LastSeen'
 ];
 foreach ($HW20HueIdents as $HW20HueIdent => $HW20HueValue) {
@@ -134,8 +134,8 @@ $HW20HueVariableBits = [
     'HW20_HUE_VAR_MIREK_VALID' => 1 << 10,
     'HW20_HUE_VAR_LAST_UPDATE' => 1 << 11,
     'HW20_HUE_VAR_LAST_SOURCE' => 1 << 12,
-    'HW20_HUE_VAR_PRESENT'     => 1 << 15,
-    'HW20_HUE_VAR_LAST_SEEN'   => 1 << 16
+    'HW20_HUE_VAR_LAST_SEEN'   => 1 << 16,
+    'HW20_HUE_VAR_CONNECTIVITY' => 1 << 17
 ];
 foreach ($HW20HueVariableBits as $HW20HueVariableBit => $HW20HueVariableValue) {
     if (!defined($HW20HueVariableBit)) {
@@ -152,14 +152,14 @@ if (!defined('HW20_HUE_VAR_DEFAULT')) {
         HW20_HUE_VAR_ON |
         HW20_HUE_VAR_COLOR_X |
         HW20_HUE_VAR_COLOR_Y |
-        HW20_HUE_VAR_PRESENT |
+        HW20_HUE_VAR_CONNECTIVITY |
         HW20_HUE_VAR_LAST_SEEN
     );
 }
 
 // Vollständige historische Bitmaske einschließlich der reservierten Bits 13/14.
 if (!defined('HW20_HUE_VAR_ALL')) {
-    define('HW20_HUE_VAR_ALL', 0x1FFFF);
+    define('HW20_HUE_VAR_ALL', 0x3FFFF);
 }
 
 // Zentrale Definition der aktuell unterstützten nativen Hue-Variablen.
@@ -258,12 +258,12 @@ if (!defined('HW20_HUE_VARIABLE_DEFINITIONS')) {
             'profile' => '',
             'default' => ''
         ],
-        HW20_HUE_VAR_PRESENT => [
-            'ident' => HW20_HUE_IDENT_PRESENT,
-            'name' => 'Gerät vorhanden',
-            'type' => 'boolean',
+        HW20_HUE_VAR_CONNECTIVITY => [
+            'ident' => HW20_HUE_IDENT_CONNECTIVITY,
+            'name' => 'Verbindungsstatus',
+            'type' => 'integer',
             'profile' => '',
-            'default' => true
+            'default' => 0
         ],
         HW20_HUE_VAR_LAST_SEEN => [
             'ident' => HW20_HUE_IDENT_LAST_SEEN,
@@ -291,12 +291,6 @@ if (!defined('HW20_HUE_DEVICE_DATA_DEFAULT')) {
             'zones' => []
         ],
         'power_supplies' => [],
-        'presence' => [
-            'present' => null,
-            'last_seen' => 0,
-            'status' => 'unknown',
-            'connectivity' => null
-        ],
         'last_update' => [
             'unix' => 0,
             'datetime' => ''
