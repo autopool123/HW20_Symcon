@@ -552,19 +552,27 @@ class HW20_HueProvisioningManager
     private function GetZoneReference(array $Zone, array $DeviceByLight, array $DeviceObjectIDs): array
     {
         foreach (($Zone['children'] ?? []) as $Child) {
-            if (strtolower((string)($Child['rtype'] ?? '')) !== 'light') {
+            $ResourceType = strtolower((string)($Child['rtype'] ?? ''));
+            if (!in_array($ResourceType, ['device', 'light'], true)) {
                 continue;
             }
-            $LightRID = trim((string)($Child['rid'] ?? ''));
-            if ($LightRID === '' || !isset($DeviceByLight[$LightRID])) {
+
+            $ChildRID = trim((string)($Child['rid'] ?? ''));
+            if ($ChildRID === '') {
                 continue;
             }
-            $Device = $DeviceByLight[$LightRID];
-            return [
-                'light_rid' => $LightRID,
-                'device_object_id' => $DeviceObjectIDs[$Device['id']] ?? null,
-                'name' => (string)($Device['name'] ?? '')
-            ];
+
+            foreach ($DeviceByLight as $LightRID => $Device) {
+                if ($ChildRID !== $LightRID && $ChildRID !== (string)($Device['id'] ?? '')) {
+                    continue;
+                }
+
+                return [
+                    'light_rid' => (string)$LightRID,
+                    'device_object_id' => $DeviceObjectIDs[$Device['id']] ?? null,
+                    'name' => (string)($Device['name'] ?? '')
+                ];
+            }
         }
         return [];
     }
