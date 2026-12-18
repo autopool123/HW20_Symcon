@@ -1110,6 +1110,7 @@ class HW20_TeachManager
 
         foreach ($Participants as $Index => $Participant) {
             $EntryErrors = [];
+            $EntryWarnings = [];
             if (!is_array($Participant)) {
                 $HueInstructions[] = [
                     'index' => $Index,
@@ -1186,8 +1187,6 @@ class HW20_TeachManager
             if (array_key_exists('transition', $Participant)) {
                 $DesiredState['transition'] = $Participant['transition'];
                 $EntryWarnings[] = 'transition ist gespeichert, wird vom aktuellen HueControlManager aber noch nicht unterstützt.';
-            } else {
-                $EntryWarnings = [];
             }
 
             $HueData = null;
@@ -1298,6 +1297,8 @@ class HW20_TeachManager
                 'uniqueRefId' => $UniqueRefID,
                 'desired_state' => $DesiredState,
                 'power' => [
+                    // Bei Hue AUS bleibt die Versorgung unverändert; bei Hue EIN wird sie nach switch_allowed orchestriert.
+                    'supply_action' => (($Status ?? null) === 1) ? 'ensure_on' : 'no_change',
                     'supplies' => $PowerSupplies,
                     'switch_allowed' => $SwitchAllowed
                 ],
