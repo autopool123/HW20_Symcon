@@ -2998,3 +2998,51 @@ Insbesondere dürfen Änderungen an `libs/HW20_Definitions.php` die bestehende H
 - Es wurden keine PHP-Dateien geändert.
 - Die aktive Definitions-Scriptdatei in IP-Symcon wurde nicht verändert und kann von hier aus nicht geprüft oder angepasst werden.
 - Der Vergleich ist eine Bestandsaufnahme; eine Bereinigung oder Vereinheitlichung der Definitionen ist ausdrücklich noch nicht beschlossen.
+
+## 50. Umsetzung Connectivity-Verarbeitung über SSE
+
+**Stand: 18.12.2026 – PHP-Änderungen auf `feature/dev-environment` vorgenommen; Laufzeitprüfung noch offen**
+
+Die beschlossene Connectivity-Architektur aus Abschnitt 30 wurde in den bestehenden SSE-Datenweg integriert. Der SSE-Empfang und die Normalisierung der Hue-Ereignisse bleiben unverändert.
+
+### 50.1 Geänderte Dateien
+
+- `libs/HW20_Definitions.php`
+  - `Hue_Present` durch `Hue_Connectivity` ersetzt.
+  - Neue Variable als Integer mit den Werten 0 (unknown), 1 (connected), 2 (disconnected), 3 (connectivity_issue).
+  - Bit 17 für Connectivity ergänzt; Bit 15 bleibt frei/reserviert.
+  - `Hue_LastSeen` bleibt auf Bit 16.
+  - Standardauswahl verwendet nun `Hue_Connectivity` und `Hue_LastSeen`.
+  - `HW20_HUE_VAR_ALL` auf die erweiterte Bitmaske `0x3FFFF` angepasst.
+  - Presence-Block aus `HW20_HUE_DEVICE_DATA_DEFAULT` entfernt.
+
+- `HW20_HueBridge/HW20_HueDeviceManager.php`
+  - `ApplyPresence()` durch `ApplyConnectivity()` ersetzt.
+  - Connectivity wird ausschließlich in der nativen Integer-Variable gespeichert.
+  - `Hue_LastSeen` wird nur bei `connected` aktualisiert.
+  - Connectivity-Verarbeitung schreibt keinen Presence-/Connectivity-Block mehr in HueData.
+  - Die Geräte-Normalisierung entfernt auch bei älteren Datensätzen den bisherigen `presence`-Block.
+
+- `HW20_HueBridge/module.php`
+  - Bestehende SSE-Zuordnung ruft nun `ApplyConnectivity()` auf.
+  - Empfang, EventProcessor und Gerätezuordnung wurden nicht umgebaut.
+
+### 50.2 Commits
+
+- `52b466800cef7aa92817d8261caf1fa6b249a858` – Replace Hue presence definitions with connectivity
+- `4670be387f25456a0f6960d7cb566f8220a55748` – Store Hue connectivity outside HueData
+- `e46974a159b64342678b494c65af9e0643fab93a` – Route SSE connectivity events to connectivity handler
+
+Alle Änderungen liegen ausschließlich auf `feature/dev-environment`; `main` wurde nicht verändert. Die Legacy-Definitionskopie blieb unverändert.
+
+### 50.3 Noch ausstehende Prüfungen
+
+- PHP-Syntaxprüfung der drei geänderten Dateien.
+- PHPStan und PHPUnit.
+- Symbox-Test der drei SSE-Statuswerte.
+- Prüfen, dass `Hue_Connectivity` und `Hue_LastSeen` vorhanden und korrekt aktualisiert werden.
+- Prüfen, dass `HueData` nach Connectivity-Ereignissen keinen `presence`-Block mehr enthält.
+- Prüfen, wie bestehende Symcon-Geräteobjekte die neue Variable erhalten; die Änderung der zentralen Definition allein legt sie in bereits bestehenden Objekten nicht automatisch an.
+
+**Wichtig:** Die Änderungen sind committed, aber noch nicht lokal gepullt, statisch geprüft oder auf der Symbox getestet. Sie gelten daher noch nicht als laufzeitverifiziert.
+
