@@ -1570,7 +1570,7 @@ $this->SendDebug(
 
                     if ($target === null) {
                         $this->SendDebug(
-                            'Hue Presence Zuordnung',
+                            'Hue Connectivity Zuordnung',
                             'Kein Symcon-Gerät gefunden für DeviceID: '
                                 . $NormalizedEvent['device_id'],
                             0
@@ -1584,14 +1584,14 @@ $this->SendDebug(
                     }
 
                     try {
-                        $this->DeviceManager->ApplyPresence(
+                        $this->DeviceManager->ApplyConnectivity(
                             (int)$target['symcon_id'],
                             $NormalizedEvent['presence_status'],
                             'Hue SSE'
                         );
 
                         $this->SendDebug(
-                            'Hue Presence Update',
+                            'Hue Connectivity Update',
                             'DeviceID: '
                                 . $NormalizedEvent['device_id']
                                 . "\nStatus: "
@@ -1605,7 +1605,7 @@ $this->SendDebug(
 
                     } catch (Throwable $e) {
                         $this->SendDebug(
-                            'Hue Presence Update',
+                            'Hue Connectivity Update',
                             'Fehler bei der Verfügbarkeitsaktualisierung: '
                                 . $e->getMessage(),
                             0
