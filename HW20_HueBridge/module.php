@@ -59,6 +59,8 @@ class HW20_HueBridge extends IPSModule
             '~TextBox',
             92
         );
+
+
     }
 
     public function Destroy()
@@ -1016,6 +1018,7 @@ $this->SendDebug(
                 'prepare_teach_participants',
                 'read_teach_states',
                 'teach_hue_scene',
+                'apply_scene',
                 'set_power_safe',
                 'set_zone_safe',
                 'set_light_safe',
@@ -1188,6 +1191,67 @@ $this->SendDebug(
                     $GroupIDs
                 );
 
+
+            // Erstellt einen Apply-Plan für eine gespeicherte Hue-Szene.
+            case 'apply_scene':
+                $ApplyRequest = $Request['apply_scene'];
+
+                if (!is_array($ApplyRequest)) {
+                    return [
+                        'ok' => false,
+                        'error' => 'apply_scene muss ein Objekt mit scene_variable_id, scene_name oder slot sowie mode enthalten.'
+                    ];
+                }
+
+                $SceneVariableID = $ApplyRequest['scene_variable_id'] ?? null;
+                $SceneName = $ApplyRequest['scene_name'] ?? null;
+                $Slot = $ApplyRequest['slot'] ?? null;
+                $Mode = $ApplyRequest['mode'] ?? null;
+
+                if (!is_int($SceneVariableID) || $SceneVariableID <= 0) {
+                    return [
+                        'ok' => false,
+                        'error' => 'scene_variable_id muss eine positive Integer-Objekt-ID sein.'
+                    ];
+                }
+
+                if ($SceneName !== null && (!is_string($SceneName) || trim($SceneName) === '')) {
+                    return [
+                        'ok' => false,
+                        'error' => 'scene_name muss ein nichtleerer String sein.'
+                    ];
+                }
+
+                if ($Slot !== null && (!is_int($Slot) || $Slot < 1)) {
+                    return [
+                        'ok' => false,
+                        'error' => 'slot muss eine positive Integer-Zahl sein.'
+                    ];
+                }
+
+                if ($SceneName === null && $Slot === null) {
+                    return [
+                        'ok' => false,
+                        'error' => 'Mindestens scene_name oder slot muss angegeben werden.'
+                    ];
+                }
+
+                if (!in_array($Mode, ['dry_run', 'execute'], true)) {
+                    return [
+                        'ok' => false,
+                        'error' => 'mode muss dry_run oder execute sein.'
+                    ];
+                }
+
+                // Dry Run benötigt keine initialisierte Hue API.
+                $TeachManager = new HW20_TeachManager();
+
+                return $TeachManager->ApplyScene(
+                    $SceneVariableID,
+                    $SceneName,
+                    $Slot,
+                    $Mode
+                );
 
             // Sichere Steuerung einer Hue-Zone über ihre Symcon-HueData.
             case 'set_zone_safe':
