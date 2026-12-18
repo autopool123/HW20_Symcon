@@ -87,6 +87,11 @@ if (!defined('HW20_HUE_DEVICES_IDENT')) {
     define('HW20_HUE_DEVICES_IDENT', 'HW20_HueDevices');
 }
 
+// Ident-Präfix der Hue-Bridge-Unterkategorien (Legacy-Objektstruktur).
+if (!defined('HW20_HUE_DEVICES_BRIDGE_IDENT_PREFIX')) {
+    define('HW20_HUE_DEVICES_BRIDGE_IDENT_PREFIX', 'HW20_HueBridge_');
+}
+
 // Hue-Identifikatoren der nativen Symcon-Variablen.
 $HW20HueIdents = [
     'HW20_HUE_IDENT_BRIDGE'      => 'HueBridge',
