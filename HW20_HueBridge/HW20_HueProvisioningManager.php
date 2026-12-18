@@ -173,17 +173,40 @@ class HW20_HueProvisioningManager
     private function GetBridgeParentID(string $BridgeKey): int
     {
         $FrameworkID = HW20_FRAMEWORK_CATEGORY_ID;
-        if (!IPS_ObjectExists($FrameworkID)) {
-            throw new RuntimeException('HW20-Framework-Kategorie existiert nicht: ' . $FrameworkID);
+        if (!IPS_ObjectExists($FrameworkID)
+            || IPS_GetObject($FrameworkID)['ObjectType'] !== OBJECTTYPE_CATEGORY) {
+            throw new RuntimeException('HW20-Framework-Kategorie fehlt oder ist keine Kategorie: ' . $FrameworkID);
         }
 
-        $HueDataID = $this->GetOrCreateCategory($FrameworkID, HW20_HUE_DATA_IDENT, 'HW20 HueData');
-        $HueDevicesID = $this->GetOrCreateCategory($HueDataID, HW20_HUE_DEVICES_IDENT, 'Hue Devices');
-        return $this->GetOrCreateCategory(
-            $HueDevicesID,
-            'HUE_BRIDGE_' . $this->SanitizeIdent($BridgeKey),
-            $BridgeKey
-        );
+        // Die bestehenden Hue-Wurzelkategorien werden vorausgesetzt und nicht
+        // automatisch neu angelegt. Das entspricht der Legacy-Initialisierung.
+        $HueDataID = @IPS_GetObjectIDByIdent(HW20_HUE_DATA_IDENT, $FrameworkID);
+        if ($HueDataID === false
+            || IPS_GetObject($HueDataID)['ObjectType'] !== OBJECTTYPE_CATEGORY) {
+            throw new RuntimeException('Hue-Datenwurzel fehlt oder ist keine Kategorie.');
+        }
+
+        $HueDevicesID = @IPS_GetObjectIDByIdent(HW20_HUE_DEVICES_IDENT, $HueDataID);
+        if ($HueDevicesID === false
+            || IPS_GetObject($HueDevicesID)['ObjectType'] !== OBJECTTYPE_CATEGORY
+            || IPS_GetParent($HueDevicesID) !== $HueDataID) {
+            throw new RuntimeException('Hue-Devices-Wurzel fehlt oder besitzt eine ungültige Eltern-Kind-Beziehung.');
+        }
+
+        $BridgeIdent = HW20_HUE_DEVICES_BRIDGE_IDENT_PREFIX . $BridgeKey;
+        $BridgeID = @IPS_GetObjectIDByIdent($BridgeIdent, $HueDevicesID);
+        if ($BridgeID === false) {
+            $BridgeID = IPS_CreateCategory();
+            IPS_SetParent($BridgeID, $HueDevicesID);
+            IPS_SetIdent($BridgeID, $BridgeIdent);
+            IPS_SetName($BridgeID, $BridgeKey);
+        } else {
+            if (IPS_GetObject($BridgeID)['ObjectType'] !== OBJECTTYPE_CATEGORY) {
+                throw new RuntimeException('Hue-Bridge-Objekt ist keine Kategorie: ' . $BridgeIdent);
+            }
+        }
+
+        return (int)$BridgeID;
     }
 
     private function GetOrCreateCategory(int $ParentID, string $Ident, string $Name): int
@@ -219,7 +242,7 @@ class HW20_HueProvisioningManager
             throw new RuntimeException('Hue-Device besitzt keinen Namen: ' . $DeviceID);
         }
 
-        $Ident = 'HUE_DEVICE_' . $this->SanitizeIdent($DeviceID);
+        $Ident = 'HUE_' . $BridgeKey . '_' . $this->SanitizeIdent($DeviceID);
         $ObjectID = @IPS_GetObjectIDByIdent($Ident, $ParentID);
         $this->WasCreated = ($ObjectID === false);
 
@@ -270,7 +293,7 @@ class HW20_HueProvisioningManager
             throw new RuntimeException('Hue-Zone besitzt keinen Namen: ' . $ResourceID);
         }
 
-        $Ident = 'HUE_ZONE_' . $this->SanitizeIdent($ResourceID);
+        $Ident = 'HUE_' . $BridgeKey . '_ZONE_' . $this->SanitizeIdent($ResourceID);
         $ObjectID = @IPS_GetObjectIDByIdent($Ident, $ParentID);
         $this->WasCreated = ($ObjectID === false);
 
