@@ -351,26 +351,19 @@ class HW20_HueDeviceManager
 
 
     /**
-     * Übernimmt den Konnektivitätsstatus eines Hue-Geräts.
+     * Übernimmt einen Hue-Connectivity-Status in die nativen Symcon-Variablen.
      *
-     * Die Methode ist unabhängig vom Light-Service.
-     * Sie kann daher auch Geräte ohne light_rid verarbeiten.
-     *
-     * Status:
-     * - connected          => present = true
-     * - disconnected       => present = false
-     * - connectivity_issue => present = null
-     *
-     * Bei connectivity_issue bleibt die native Boolean-Variable
-     * Hue_Present unverändert, da sie keinen unbekannten Zustand kennt.
+     * Connectivity ist kein Bestandteil der HueData-Stammdaten.
+     * Der Status wird ausschließlich in Hue_Connectivity gespeichert.
+     * Hue_LastSeen wird nur bei connected aktualisiert.
      *
      * @param int    $DeviceObjectID Symcon-ID des Geräteobjekts
-     * @param string $Status         Hue-Konnektivitätsstatus
+     * @param string $Status         connected, disconnected oder connectivity_issue
      * @param string $Source         Herkunft der Daten
      *
      * @return bool Erfolgreiche Übernahme bzw. Änderung
      */
-    public function ApplyPresence(
+    public function ApplyConnectivity(
         int $DeviceObjectID,
         string $Status,
         string $Source = 'Hue SSE'
@@ -378,198 +371,66 @@ class HW20_HueDeviceManager
 
         $Status = strtolower(trim($Status));
 
-        // --------------------------------------------------
-        // 1. Status prüfen und interpretieren
-        // --------------------------------------------------
+        $Connectivity = match ($Status) {
+            'connected' => 1,
+            'disconnected' => 2,
+            'connectivity_issue' => 3,
+            default => throw new InvalidArgumentException(
+                'Unbekannter Hue-Connectivity-Status: ' . $Status
+            )
+        };
 
-        switch ($Status) {
+        $Changed = false;
 
-            case 'connected':
-                $Present = true;
-                break;
-
-            case 'disconnected':
-                $Present = false;
-                break;
-
-            case 'connectivity_issue':
-                $Present = null;
-                break;
-
-            default:
-                throw new InvalidArgumentException(
-                    'Unbekannter Hue-Konnektivitätsstatus: ' . $Status
-                );
-        }
-
-        // --------------------------------------------------
-        // 2. HueData einlesen
-        // --------------------------------------------------
-
-        $HueDataID = @IPS_GetObjectIDByIdent(
-            'HueData',
+        $ConnectivityID = @IPS_GetObjectIDByIdent(
+            HW20_HUE_IDENT_CONNECTIVITY,
             $DeviceObjectID
         );
 
-        if ($HueDataID === false) {
-            throw new RuntimeException(
-                'HueData fehlt im Geräteobjekt ' . $DeviceObjectID
-            );
-        }
-
-        $DeviceData = json_decode(
-            GetValueString($HueDataID),
-            true
-        );
-
-        if (!is_array($DeviceData)) {
-            throw new RuntimeException(
-                'HueData enthält kein gültiges JSON.'
-            );
-        }
-
-        // --------------------------------------------------
-        // 3. Bisherigen Presence-Bereich übernehmen
-        // --------------------------------------------------
-
-        $OldPresence = $DeviceData['presence'] ?? [];
-
-        if (!is_array($OldPresence)) {
-            $OldPresence = [];
-        }
-
-        $OldPresent = $OldPresence['present'] ?? null;
-        $OldStatus = $OldPresence['status'] ?? 'unknown';
-        $OldConnectivity = $OldPresence['connectivity'] ?? null;
-        $OldLastSeen = (int)($OldPresence['last_seen'] ?? 0);
-
-        $Timestamp = time();
-
-        // Nur bei connected wird last_seen aktualisiert.
-        $LastSeen = $Present === true
-            ? $Timestamp
-            : $OldLastSeen;
-
-        // --------------------------------------------------
-        // 4. Änderungen ermitteln
-        // --------------------------------------------------
-
-        $PresenceChanged = (
-            $OldPresent !== $Present
-            || $OldStatus !== $Status
-            || $OldConnectivity !== $Status
-            || $OldLastSeen !== $LastSeen
-        );
-
-        if ($PresenceChanged) {
-
-            $DeviceData['presence'] = [
-                'present'      => $Present,
-                'last_seen'    => $LastSeen,
-                'status'       => $Status,
-                'connectivity' => $Status
-            ];
-
-            $DeviceData['last_update'] = [
-                'unix'     => $Timestamp,
-                'datetime' => date('d.m.Y H:i:s', $Timestamp)
-            ];
-
-            $DeviceData['last_source'] = $Source;
-
-            $DeviceData = $this->CreateDeviceData($DeviceData);
-
-            // --------------------------------------------------
-            // 5. JSON speichern
-            // --------------------------------------------------
-
-            $JSON = json_encode(
-                $DeviceData,
-                JSON_PRETTY_PRINT |
-                JSON_UNESCAPED_UNICODE |
-                JSON_UNESCAPED_SLASHES
-            );
-
-            if ($JSON === false) {
-                throw new RuntimeException(
-                    'HueData konnte nicht kodiert werden.'
-                );
-            }
-
-            SetValueString($HueDataID, $JSON);
-        }
-
-        // --------------------------------------------------
-        // 6. Native Variablen aktualisieren
-        // --------------------------------------------------
-
-        $Changed = $PresenceChanged;
-
-        // Boolean nur setzen, wenn der Status eindeutig ist.
-        if ($Present !== null) {
-
-            $ID = @IPS_GetObjectIDByIdent(
-                HW20_HUE_IDENT_PRESENT,
-                $DeviceObjectID
-            );
-
-            if ($ID !== false) {
-
-                $OldValue = GetValueBoolean($ID);
-
-                if ($OldValue !== $Present) {
-                    SetValueBoolean($ID, $Present);
-                    $Changed = true;
-                }
+        if ($ConnectivityID !== false) {
+            if (GetValueInteger($ConnectivityID) !== $Connectivity) {
+                SetValueInteger($ConnectivityID, $Connectivity);
+                $Changed = true;
             }
         }
 
-        // LastSeen nur bei connected aktualisieren.
-        if ($Present === true) {
-
-            $ID = @IPS_GetObjectIDByIdent(
+        // Nur eine bestätigte Verbindung setzt den letzten Kontaktzeitpunkt.
+        if ($Status === 'connected') {
+            $LastSeenID = @IPS_GetObjectIDByIdent(
                 HW20_HUE_IDENT_LAST_SEEN,
                 $DeviceObjectID
             );
 
-            if ($ID !== false) {
-
-                $OldValue = GetValueInteger($ID);
-
-                if ($OldValue !== $LastSeen) {
-                    SetValueInteger($ID, $LastSeen);
+            if ($LastSeenID !== false) {
+                $Timestamp = time();
+                if (GetValueInteger($LastSeenID) !== $Timestamp) {
+                    SetValueInteger($LastSeenID, $Timestamp);
                     $Changed = true;
                 }
             }
         }
 
-        // Aktualisierungszeitpunkt und Datenquelle.
-        if ($PresenceChanged) {
-
-            $ID = @IPS_GetObjectIDByIdent(
+        // Diagnose-Metadaten bleiben native Variablen; HueData wird nicht verändert.
+        if ($Changed) {
+            $LastUpdateID = @IPS_GetObjectIDByIdent(
                 HW20_HUE_IDENT_LAST_UPDATE,
                 $DeviceObjectID
             );
-
-            if ($ID !== false) {
-                SetValueInteger($ID, $Timestamp);
+            if ($LastUpdateID !== false) {
+                SetValueInteger($LastUpdateID, time());
             }
 
-            $ID = @IPS_GetObjectIDByIdent(
+            $LastSourceID = @IPS_GetObjectIDByIdent(
                 HW20_HUE_IDENT_LAST_SOURCE,
                 $DeviceObjectID
             );
-
-            if ($ID !== false) {
-                SetValueString($ID, $Source);
+            if ($LastSourceID !== false) {
+                SetValueString($LastSourceID, $Source);
             }
         }
 
         return $Changed;
     }
-
-
-
 
 
     /**
@@ -970,7 +831,7 @@ class HW20_HueDeviceManager
         }
 
         // Definierte assoziative Datenbereiche rekursiv vervollständigen.
-        foreach (['groups', 'presence', 'last_update'] as $Section) {
+        foreach (['groups', 'last_update'] as $Section) {
             if (!array_key_exists($Section, $Definition)) {
                 continue;
             }
@@ -1004,8 +865,8 @@ class HW20_HueDeviceManager
             $Data['power_supplies'] ?? $Definition['power_supplies']
         );
 
-        // Laufende Zustände sind ausschließlich in nativen Symcon-Variablen.
-        unset($Result['state']);
+        // Laufende Zustände und Connectivity gehören nicht in HueData.
+        unset($Result['state'], $Result['presence']);
 
         foreach (['bridge', 'device_id'] as $Field) {
             if (
