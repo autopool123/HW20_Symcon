@@ -677,6 +677,18 @@ class HW20_HueDeviceManager
             }
         }
 
+        // Für Zones markiert LastSeen den zuletzt erfolgreich verarbeiteten SSE-Zustand.
+        if ($ResourceType === 'zone') {
+            $LastSeenID = @IPS_GetObjectIDByIdent(
+                HW20_HUE_IDENT_LAST_SEEN,
+                $GroupObjectID
+            );
+
+            if ($LastSeenID !== false) {
+                SetValueInteger($LastSeenID, time());
+            }
+        }
+
         return true;
     }
 
