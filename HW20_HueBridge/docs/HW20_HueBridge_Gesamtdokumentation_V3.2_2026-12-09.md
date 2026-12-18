@@ -2958,3 +2958,116 @@ Besonders wichtig ist die Kombination aus DEVSENSE, den offiziellen Symcon-Stubs
 Composer sorgt für reproduzierbare Abhängigkeiten. PHPUnit bildet die Grundlage für künftig automatisierte Funktionstests.
 
 Die lokale Umgebung und die Tests auf der Symbox bilden gemeinsam den vorgesehenen Entwicklungs- und Prüfprozess.
+
+
+# 20. Scene Apply – Planer, API-Einstieg und Symbox-Nachweise
+
+**Dokumentationsstand:** 18.12.2026  
+**Maßgeblicher Projektstatus:** `HW20_PROJEKTSTATUS.md`, Abschnitte 46–48  
+**Implementierungsbranch:** `feature/dev-environment`
+
+## 20.1 Architektur und Zuständigkeiten
+
+Scene Apply ist derzeit als zweistufiger Ablauf angelegt:
+
+1. Der API-Einstieg in `HW20_HueBridge/module.php` erkennt den Befehl `apply_scene`, prüft die Eingabeparameter und delegiert an den TeachManager.
+2. `HW20_TeachManager::ApplyScene()` liest die ausgewählte gespeicherte Szene, löst die technischen Zuordnungen aus den aktuellen HueData-Daten auf, erstellt einen strukturierten Anweisungsplan und speichert diesen in `InstructionJson`.
+
+Der API-Dispatcher erzeugt für diesen Pfad einen `HW20_TeachManager` ohne HueApi-Initialisierung. Der Dry Run benötigt keine aktive Hue-Verbindung und darf keine Steueraktion auslösen.
+
+## 20.2 API-Vertrag
+
+Beispiel eines Dry-Run-Auftrags:
+
+```json
+{
+    "apply_scene": {
+        "scene_variable_id": 25905,
+        "scene_name": "WohnzimmerEin",
+        "slot": 1,
+        "mode": "dry_run"
+    }
+}
+```
+
+Parameter:
+
+| Feld | Bedeutung |
+|---|---|
+| `scene_variable_id` | Pflichtfeld: positive Symcon-ID einer Szenen-Stringvariable |
+| `scene_name` | Optionaler, exakt zu vergleichender Szenenname |
+| `slot` | Optionaler positiver Szenen-Slot |
+| `mode` | API-seitig `dry_run` oder `execute`; die TeachManager-Implementierung unterstützt aktuell ausschließlich `dry_run` |
+
+Mindestens eines der Auswahlfelder `scene_name` oder `slot` muss angegeben werden. Sind beide vorhanden, hat `scene_name` Vorrang. Der Name wird exakt verglichen. Ein nicht gefundener oder mehrfach vorkommender Name führt zum Abbruch; es erfolgt kein Rückfall auf den zusätzlich angegebenen Slot. Der Slot wird nur ausgewertet, wenn kein Szenenname übergeben wurde.
+
+**Wichtige Abgrenzung:** Dass der Dispatcher den Wert `execute` als zulässigen Moduswert entgegennimmt, bedeutet nicht, dass die Ausführung implementiert ist. `ApplyScene()` weist diesen Modus derzeit ausdrücklich zurück.
+
+## 20.3 InstructionJson und Planstruktur
+
+Unterhalb der Szenen-Stringvariable wird bei Bedarf eine Stringvariable mit Ident `InstructionJson` angelegt:
+
+- Anzeigename: `Last Scene Apply Instructions`
+- Variablenprofil: `~TextBox`
+
+Der gespeicherte Plan enthält:
+
+| Bereich | Inhalt |
+|---|---|
+| `meta` | Szenenvariablen-ID, ausgewählter Slot und Name, `scene_last_save`, `plan_created_at`, Modus |
+| `hue_instructions` | Geplante Sollzustände und technische Hue-Zuordnungen |
+| `other_instructions` | Ein-/Aus-Anweisungen für `otherObjects` |
+| `validation` | Gesamtstatus, Fehler und Warnungen |
+| `execution` | Ausführungsstatus und Ergebnisfelder |
+
+Die Sollzustände stammen aus dem ausgewählten Szenen-Slot. Technische Hue-Adressen und Versorgungszuordnungen werden aus der aktuellen HueData des jeweiligen Symcon-Objekts bezogen. Bei Zonen werden die Zonen-`resource_id` und die `grouped_light_id` als unterschiedliche Ressourcenrollen geführt. Hue-Räume sind von Teach und Apply ausgeschlossen; unterstützt werden Einzellichter und Zonen. `otherObjects` werden als Ein-/Aus-Anweisungen behandelt.
+
+Im Dry Run bleibt der Ausführungsstatus auf `executed=false` und `executed_at=null`. Die Planerstellung sendet keine Hue-, KNX-, Versorgungs- oder sonstigen Schaltbefehle.
+
+## 20.4 Symbox-Testnachweise
+
+### Positivtest
+
+Am 18.12.2026 wurde der API-Auftrag mit Szenenvariable `25905`, Szenenname `WohnzimmerEin`, Slot `1` und Modus `dry_run` auf der Symbox ausgeführt.
+
+Der Plan wurde in `InstructionJson` gespeichert. Die Gesamtvalidierung war `valid=true`. Der Plan enthielt die Hue-Zonenanweisung für Symcon-Objekt `20904`, die aktuelle Versorgungszuordnung `39812` sowie die Ein-/Aus-Anweisung für das OtherObject `16972`. Die getrennte Zuordnung von Zonen-`resource_id` und `grouped_light_id` war im erzeugten Plan sichtbar. Es wurden keine Schaltaktionen ausgeführt.
+
+### Negativtest – exakter Szenenname vor Slot
+
+Am 18.12.2026 wurde absichtlich ein nicht existierender Name zusammen mit dem gültigen Slot `1` übergeben:
+
+```json
+{
+    "apply_scene": {
+        "scene_variable_id": 25905,
+        "scene_name": "DiesenNamenGibtEsNicht",
+        "slot": 1,
+        "mode": "dry_run"
+    }
+}
+```
+
+Die Symbox antwortete:
+
+```json
+{
+    "ok": false,
+    "saved": false,
+    "valid": false,
+    "message": "Der angegebene Szenenname wurde nicht gefunden.",
+    "errors": [],
+    "warnings": [],
+    "plan": null
+}
+```
+
+Damit ist bestätigt, dass bei einem ausdrücklich angegebenen, nicht vorhandenen Namen kein Rückfall auf den gültigen Slot erfolgt. Es wurde kein Plan erzeugt und nichts gespeichert.
+
+## 20.5 Noch nicht implementiert bzw. noch offen
+
+- Die tatsächliche Ausführung der Hue- und OtherObject-Anweisungen ist nicht implementiert und nicht freigegeben.
+- Die konkrete Ausführungsorchestrierung über die vorhandenen sicheren Steuerpfade, einschließlich Versorgungslogik und Transition-Behandlung, muss vor einer Implementierung geprüft und abgestimmt werden.
+- Weitere Fehlerfalltests, insbesondere ungültige Szenenvariablen-ID und mehrdeutige Szenennamen, stehen aus.
+- Die neuen Szenendaten aus einer realen HW20-Funktionsgruppe sollen zunächst durch Teach erstellt und geprüft werden. Anschließend wird diese neue Szenen-JSON als Grundlage eines weiteren Dry Runs verwendet.
+
+Für die chronologische Umsetzung, vollständigen Testdaten und die Sitzungsentscheidungen bleibt `HW20_PROJEKTSTATUS.md` die maßgebliche Quelle.
