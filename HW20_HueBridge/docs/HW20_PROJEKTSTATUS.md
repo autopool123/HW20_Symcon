@@ -3237,3 +3237,75 @@ Alle Änderungen liegen ausschließlich auf `feature/dev-environment`;
 **Wichtig:** Die Provisionierung wurde nach dieser Änderung noch nicht auf
 der Symbox ausgeführt. Die bisherigen statischen Tests beziehen sich auf
 den vorherigen Stand und gelten nicht als Prüfung dieser Änderung.
+
+
+## 55. Verifikation der Hue-Ident-Struktur und Vorbereitung des Provisionierungstests
+
+**Stand: 18.12.2026 – lokale Prüfungen und lesende Symbox-Bestandsprüfung erfolgreich**
+
+### 55.1 Lokale Prüfungen
+
+Nach dem Pull des korrigierten Stands wurden folgende Prüfungen lokal erfolgreich ausgeführt:
+
+- `php -l .\\libs\\HW20_Definitions.php` – keine Syntaxfehler.
+- `php -l .\\HW20_HueBridge\\HW20_HueProvisioningManager.php` – keine Syntaxfehler.
+- `vendor\\bin\\phpstan analyse` – keine Fehler.
+- `vendor\\bin\\phpunit` – 9 Tests, 32 Assertions erfolgreich.
+
+### 55.2 Lesende Bestandsprüfung auf der Symbox
+
+Die vorhandene Objektstruktur wurde ausschließlich lesend geprüft. Es wurde keine Provisionierung ausgeführt und es wurden keine Objekte verändert.
+
+Bestätigte Hierarchie:
+
+- Framework-Kategorie: ID 30961, Ident `HW20_Framework`.
+- HueData-Wurzel: ID 51757, Ident `HW20_HueData`.
+- HueDevices-Wurzel: ID 20369, Ident `HW20_HueDevices`.
+- Bridge-Kategorie PENTHAUS: ID 35328, Ident `HW20_HueBridge_PENTHAUS`.
+
+Bestätigtes physisches Gerät:
+
+- Name: `Wzi-Lichtband Ost Nemo 01`.
+- Objekt-ID: 55412.
+- Ident: `HUE_PENTHAUS_1E0A5904_30CC_41B5_8449_5D8A3FACB245`.
+- HueData-Variable: ID 51984.
+- HueData enthält passende Werte für `symcon_id`, `bridge` und `device_id`; die Device-ID stimmt mit dem Ident überein.
+- Light-RID und Gruppenreferenzen sind vorhanden.
+
+Bestätigte Zone:
+
+- Name: `Z-WziDeckeQLights`.
+- Objekt-ID: 20904.
+- Ident: `HUE_PENTHAUS_ZONE_D48835AA_435E_495E_AF5C_AA482549C895`.
+- HueData-Variable: ID 10711.
+- HueData enthält passende Werte für `symcon_id`, `bridge`, `resource_type = zone` und `resource_id`; die Resource-ID stimmt mit dem Ident überein.
+- `grouped_light_id` ist vorhanden.
+- Die gespeicherte Referenz zeigt auf das geprüfte Gerät 55412 und dessen Light-RID.
+
+Damit sind die Elternstruktur, die Bridge-Kategorie, die vollständigen Idents und die Identitätsdaten der beiden geprüften Bestandsobjekte konsistent.
+
+### 55.3 Bewertung des aktuellen ProvisioningManager-Codes
+
+Der aktuelle Code auf `feature/dev-environment` wurde erneut geprüft:
+
+- `CreateOrUpdateDevice()` sucht das Gerät anhand des vollständigen Device-Idents innerhalb der Bridge-Kategorie.
+- `CreateOrUpdateZone()` sucht die Zone anhand des vollständigen Zone-Idents innerhalb der Bridge-Kategorie.
+- Bei Treffer wird das vorhandene Objekt verwendet; eine neue Kategorie wird nur bei fehlendem Ident angelegt.
+- `AssertExistingIdentity()` weist widersprüchliche, bereits vorhandene Identitätswerte in HueData zurück.
+
+Hinweis für die weitere Bewertung: Fehlende Identitätsfelder in einer vorhandenen HueData werden von `AssertExistingIdentity()` aktuell nicht als Konflikt behandelt. Dieses Verhalten ist vor einem späteren Lauf gegebenenfalls gesondert zu bewerten; es wurde noch keine Codeänderung vereinbart.
+
+### 55.4 Nächster Arbeitsschritt
+
+Die eigentliche Provisionierung wurde weiterhin nicht ausgeführt.
+
+Für die nächste Arbeitssitzung ist geplant:
+
+1. Vor dem Lauf eine geeignete Sicherung der betroffenen Bestandsdaten erstellen.
+2. Den Provisionierungslauf kontrolliert vorbereiten und die vorhandenen Geräte-/Zonenobjekte vor und nach dem Lauf vergleichen.
+3. Danach gezielt mehrere neue Hue-Geräte provisionieren.
+4. Zusätzlich eine vollständig neue HW20-Gruppe anlegen und deren Struktur, Referenzen und Zusammenspiel mit den Hue-Geräten prüfen.
+
+Die Auswahl der neuen Geräte und die genaue Definition der neuen HW20-Gruppe werden zu Beginn der nächsten Sitzung gemeinsam festgelegt. Die Provisionierung und Gruppenanlage benötigen eine ausdrückliche Freigabe vor der Ausführung.
+
+Es wurden in dieser Sitzung keine PHP-Dateien geändert und keine Symcon-Objekte angelegt oder verändert. Alle bisherigen Arbeiten und Dokumentationsänderungen bleiben auf `feature/dev-environment`; `main` und die Legacy-Dateien bleiben unverändert.
