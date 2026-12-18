@@ -14,6 +14,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../libs/HW20_Definitions.php';
 //einbinden weiterer Modulklassen
 require_once __DIR__ . '/HW20_HueDeviceManager.php';
+require_once __DIR__ . '/HW20_HueProvisioningManager.php';
 require_once __DIR__ . '/HW20_HueEventProcessor.php';
 require_once __DIR__ . '/HW20_HueApi.php';
 require_once __DIR__ . '/HW20_TeachManager.php';
@@ -910,12 +911,41 @@ $this->SendDebug(
             return $Failure(['HueInventory konnte nicht in die Symcon-Variable geschrieben werden.']);
         }
 
+        // Nach erfolgreichem Inventory-Speichern die betroffenen Bridges provisionieren.
+        // Ein Provisionierungsfehler macht das gespeicherte Inventory nicht rückgängig.
+        $ProvisioningResults = [];
+        $ProvisioningManager = new HW20_HueProvisioningManager();
+
+        foreach ($BridgeKeys as $BridgeKey) {
+            try {
+                $ProvisioningResults[$BridgeKey] = $ProvisioningManager->ProvisionBridge(
+                    $BridgeKey,
+                    $NewBridges[$BridgeKey],
+                    fn(string $Key, array $Paths): array => $this->HueRequestMultiple($Key, $Paths)
+                );
+            } catch (Throwable $Exception) {
+                $ProvisioningResults[$BridgeKey] = [
+                    'ok' => false,
+                    'bridge' => $BridgeKey,
+                    'errors' => [$Exception->getMessage()]
+                ];
+                $this->SendDebug('Hue Provisioning', $BridgeKey . ': ' . $Exception->getMessage(), 0);
+            }
+        }
+
+        $ProvisioningOK = count(array_filter(
+            $ProvisioningResults,
+            static fn(array $Result): bool => !empty($Result['ok'])
+        )) === count($ProvisioningResults);
+
         return [
             'ok' => true,
             'saved' => true,
             'updated' => $Inventory['updated'],
             'bridges' => $Counts,
-            'bridge_count' => count($NewBridges)
+            'bridge_count' => count($NewBridges),
+            'provisioning_ok' => $ProvisioningOK,
+            'provisioning' => $ProvisioningResults
         ];
     }
 
