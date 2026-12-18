@@ -111,6 +111,170 @@ foreach ($HW20HueIdents as $HW20HueIdent => $HW20HueValue) {
 }
 unset($HW20HueIdents, $HW20HueIdent, $HW20HueValue);
 
+
+// ==================================================
+// HUE VARIABLE SELECTION / VARIABLE DEFINITIONS
+// ==================================================
+
+// Die Bitpositionen entsprechen der bisherigen HW20-Hue-Variablenauswahl.
+// Die früheren Bits 13 (Hue_Info) und 14 (Hue_SceneRefs) bleiben reserviert,
+// werden aber nicht mehr als Variablen angeboten: In der aktuellen Architektur
+// gibt es dafür keine Verwendung in den Hue-Modulklassen.
+$HW20HueVariableBits = [
+    'HW20_HUE_VAR_JSON'        => 1 << 0,
+    'HW20_HUE_VAR_BRIDGE'      => 1 << 1,
+    'HW20_HUE_VAR_DEVICE_ID'   => 1 << 2,
+    'HW20_HUE_VAR_LIGHT_RID'   => 1 << 3,
+    'HW20_HUE_VAR_GROUP_REFS'  => 1 << 4,
+    'HW20_HUE_VAR_ON'          => 1 << 5,
+    'HW20_HUE_VAR_BRIGHTNESS'  => 1 << 6,
+    'HW20_HUE_VAR_COLOR_X'     => 1 << 7,
+    'HW20_HUE_VAR_COLOR_Y'     => 1 << 8,
+    'HW20_HUE_VAR_MIREK'       => 1 << 9,
+    'HW20_HUE_VAR_MIREK_VALID' => 1 << 10,
+    'HW20_HUE_VAR_LAST_UPDATE' => 1 << 11,
+    'HW20_HUE_VAR_LAST_SOURCE' => 1 << 12,
+    'HW20_HUE_VAR_PRESENT'     => 1 << 15,
+    'HW20_HUE_VAR_LAST_SEEN'   => 1 << 16
+];
+foreach ($HW20HueVariableBits as $HW20HueVariableBit => $HW20HueVariableValue) {
+    if (!defined($HW20HueVariableBit)) {
+        define($HW20HueVariableBit, $HW20HueVariableValue);
+    }
+}
+unset($HW20HueVariableBits, $HW20HueVariableBit, $HW20HueVariableValue);
+
+// Standardauswahl: HueData, Ein/Aus, XY-Farbe und Geräteverfügbarkeit.
+if (!defined('HW20_HUE_VAR_DEFAULT')) {
+    define(
+        'HW20_HUE_VAR_DEFAULT',
+        HW20_HUE_VAR_JSON |
+        HW20_HUE_VAR_ON |
+        HW20_HUE_VAR_COLOR_X |
+        HW20_HUE_VAR_COLOR_Y |
+        HW20_HUE_VAR_PRESENT |
+        HW20_HUE_VAR_LAST_SEEN
+    );
+}
+
+// Vollständige historische Bitmaske einschließlich der reservierten Bits 13/14.
+if (!defined('HW20_HUE_VAR_ALL')) {
+    define('HW20_HUE_VAR_ALL', 0x1FFFF);
+}
+
+// Zentrale Definition der aktuell unterstützten nativen Hue-Variablen.
+// Der Typ ist bewusst als semantischer String angegeben; die Übersetzung in
+// VARIABLETYPE_* erfolgt später zentral bei der Symcon-Objekterstellung.
+if (!defined('HW20_HUE_VARIABLE_DEFINITIONS')) {
+    define('HW20_HUE_VARIABLE_DEFINITIONS', [
+        HW20_HUE_VAR_JSON => [
+            'ident' => 'HueData',
+            'name' => 'HueData',
+            'type' => 'string',
+            'profile' => '~String',
+            'default' => '{}'
+        ],
+        HW20_HUE_VAR_BRIDGE => [
+            'ident' => HW20_HUE_IDENT_BRIDGE,
+            'name' => 'Hue Bridge',
+            'type' => 'string',
+            'profile' => '',
+            'default' => ''
+        ],
+        HW20_HUE_VAR_DEVICE_ID => [
+            'ident' => HW20_HUE_IDENT_DEVICE_ID,
+            'name' => 'Hue Device ID',
+            'type' => 'string',
+            'profile' => '',
+            'default' => ''
+        ],
+        HW20_HUE_VAR_LIGHT_RID => [
+            'ident' => HW20_HUE_IDENT_LIGHT_RID,
+            'name' => 'Hue Light RID',
+            'type' => 'string',
+            'profile' => '',
+            'default' => ''
+        ],
+        HW20_HUE_VAR_GROUP_REFS => [
+            'ident' => HW20_HUE_IDENT_GROUP_REFS,
+            'name' => 'Hue Group References',
+            'type' => 'string',
+            'profile' => '~String',
+            'default' => '{"rooms":[],"zones":[]}'
+        ],
+        HW20_HUE_VAR_ON => [
+            'ident' => HW20_HUE_IDENT_ON,
+            'name' => 'Ein/Aus',
+            'type' => 'boolean',
+            'profile' => '',
+            'default' => false
+        ],
+        HW20_HUE_VAR_BRIGHTNESS => [
+            'ident' => HW20_HUE_IDENT_BRIGHTNESS,
+            'name' => 'Helligkeit',
+            'type' => 'float',
+            'profile' => '',
+            'default' => 0.0
+        ],
+        HW20_HUE_VAR_COLOR_X => [
+            'ident' => HW20_HUE_IDENT_COLOR_X,
+            'name' => 'Farbwert X',
+            'type' => 'float',
+            'profile' => '',
+            'default' => 0.0
+        ],
+        HW20_HUE_VAR_COLOR_Y => [
+            'ident' => HW20_HUE_IDENT_COLOR_Y,
+            'name' => 'Farbwert Y',
+            'type' => 'float',
+            'profile' => '',
+            'default' => 0.0
+        ],
+        HW20_HUE_VAR_MIREK => [
+            'ident' => HW20_HUE_IDENT_MIREK,
+            'name' => 'Farbtemperatur Mirek',
+            'type' => 'integer',
+            'profile' => '',
+            'default' => 0
+        ],
+        HW20_HUE_VAR_MIREK_VALID => [
+            'ident' => HW20_HUE_IDENT_MIREK_VALID,
+            'name' => 'Farbtemperatur gültig',
+            'type' => 'boolean',
+            'profile' => '',
+            'default' => false
+        ],
+        HW20_HUE_VAR_LAST_UPDATE => [
+            'ident' => HW20_HUE_IDENT_LAST_UPDATE,
+            'name' => 'Letzte Aktualisierung',
+            'type' => 'integer',
+            'profile' => '~UnixTimestamp',
+            'default' => 0
+        ],
+        HW20_HUE_VAR_LAST_SOURCE => [
+            'ident' => HW20_HUE_IDENT_LAST_SOURCE,
+            'name' => 'Letzte Datenquelle',
+            'type' => 'string',
+            'profile' => '',
+            'default' => ''
+        ],
+        HW20_HUE_VAR_PRESENT => [
+            'ident' => HW20_HUE_IDENT_PRESENT,
+            'name' => 'Gerät vorhanden',
+            'type' => 'boolean',
+            'profile' => '',
+            'default' => true
+        ],
+        HW20_HUE_VAR_LAST_SEEN => [
+            'ident' => HW20_HUE_IDENT_LAST_SEEN,
+            'name' => 'Zuletzt gesehen',
+            'type' => 'integer',
+            'profile' => '~UnixTimestamp',
+            'default' => 0
+        ]
+    ]);
+}
+
 // Standardstruktur der Hue-Geräte-HueData.
 // Laufende Gerätezustände gehören ausschließlich in native Symcon-Variablen.
 if (!defined('HW20_HUE_DEVICE_DATA_DEFAULT')) {
