@@ -2753,3 +2753,57 @@ Die Bitmaskenbedeutung ist gemäß Abschnitt 42 bestätigt: 0 = keine Schaltung,
 5. `execute` erst nach gemeinsamer Prüfung und Freigabe des erzeugten Plans implementieren.
 
 **Status zum Sitzungsende:** API-Einstieg und `InstructionJson`-Registrierung sind lokal begonnen, aber noch nicht als vollständig getestet oder in GitHub eingecheckt bestätigt. Die Datenquellen für Szenenzielwerte, Hue-Zuordnung und Versorgungskonfiguration sind anhand konkreter Testdaten geklärt. `ApplyScene()`, das endgültige JSON-Schema und der Dry-Run-Test sind noch offen. Keine PHP-Datei wurde im Rahmen dieser Dokumentationsaktualisierung geändert.
+
+### 46. Architekturvereinbarung – Scene Apply Auswahl und InstructionJson (18.12.2026)
+
+Die Schnittstelle und Auswahlregeln für Scene Apply wurden verbindlich festgelegt.
+
+#### 46.1 API-Vertrag
+
+Der API-Auftrag enthält:
+- `scene_variable_id`: Pflichtfeld, positive Symcon-Objekt-ID einer String-Szenenvariable.
+- Mindestens eines der Felder `scene_name` oder `slot`.
+- `mode`: Pflichtfeld, derzeit `dry_run` oder `execute`.
+
+Auswahlregeln:
+- Nur `scene_name`: exakte Suche nach dem Szenennamen.
+- Nur `slot`: exakte Suche nach der Slot-Nummer.
+- Beide Angaben: `scene_name` hat Vorrang; der Slot wird für die Auswahl ignoriert.
+- Ein ausdrücklich angegebener, aber nicht vorhandener/falscher Name führt zum Abbruch. Es erfolgt kein Rückfall auf den zusätzlich angegebenen Slot.
+- Ein ausdrücklich angegebener, aber nicht vorhandener/falscher Slot führt zum Abbruch.
+- Fehlen Name und Slot, wird der Auftrag abgewiesen.
+- Apply legt keine Szene an, benennt keine Szene um und verändert die Quelldaten der Szene nicht.
+
+#### 46.2 InstructionJson
+
+- Zu jeder Szenen-Stringvariable wird bei Bedarf eine String-Variable mit Ident `InstructionJson` direkt darunter angelegt.
+- Anzeigename: `Last Scene Apply Instructions`; Profil: `~TextBox`.
+- Die Objekt-ID wird intern über die Szenenvariable ermittelt; sie ist kein zusätzlicher API-Parameter.
+- Der Plan wird in dieser Variable persistiert.
+- Die Plan-Metadaten halten mindestens Szenenvariablen-ID, Slot, Szenenname, Szenen-Speicherzeitpunkt (`last_save`), Plan-Erstellungszeitpunkt und Modus fest.
+- Der Ausführungsbereich enthält `executed`, `executed_at` und das Ausführungsergebnis. Im Dry Run bleibt `executed=false` und `executed_at=null`.
+
+#### 46.3 Datenherkunft und Hue-Zuordnung
+
+- Gewünschte Zustände stammen ausschließlich aus dem ausgewählten gespeicherten Szenen-Slot.
+- Technische Zuordnungen und Stromversorgungsdaten stammen aus der aktuellen HueData des jeweiligen `id_Symcon`-Objekts.
+- Einzellicht: `light_rid` ist die Steuerungsressource; im Plan werden `resource_type=light`, `resource_id=light_rid`, `grouped_light_id=null`, `uniqueid=light_rid` und `uniqueRefId=light_rid` geführt.
+- Zone: `resource_id` identifiziert die Zone selbst (Lesen/Ermitteln ihrer Teilnehmer); `grouped_light_id` identifiziert den gemeinsamen Steuerungsdienst zum Schalten. Beide IDs sind erforderlich und werden im Plan getrennt dokumentiert. `uniqueid=resource_id`; `uniqueRefId` stammt aus `reference.light_rid`.
+- Kurzkommentare im Code sollen die unterschiedlichen Rollen dieser IDs erläutern.
+- `power_supplies` und `switch_allowed` stammen aus aktueller HueData.
+- Hue-Räume bleiben ausgeschlossen; unterstützt werden Einzellichter und Zonen.
+- `otherObjects` bleiben auf Ein-/Aus-Anweisungen beschränkt.
+
+#### 46.4 Sollwerte, Transition und Sicherheit
+
+- Der Szenen-Sollzustand wird unverändert aus dem Slot übernommen; Live-Zustände werden im Dry Run nicht gelesen.
+- `transition` wird optional aus dem gespeicherten Slot übernommen. Fehlt das Feld, bleibt es weg. Die aktuelle Steuerung unterstützt Transition in `BuildChanges()` noch nicht; bis zur abgestimmten Umsetzung wird dies als Validierungshinweis bzw. nicht ausführbare Einstellung ausgewiesen.
+- Hue-Zielstatus 0 darf ausschließlich Hue ausschalten und niemals eine Versorgung ausschalten.
+- Hue-Zielstatus 1 berücksichtigt die vorhandene Versorgungsorchestrierung und `switch_allowed`.
+- `InhibitLimits` bleibt Aufgabe der vorhandenen Zonensteuerung.
+- Dry Run führt keinerlei Hue-, KNX-, Versorgungs- oder sonstige Schaltaktionen aus.
+- Fehlerhafte oder nicht eindeutig auflösbare Teilnehmer werden nicht stillschweigend ausgelassen; sie werden im Plan mit Validierungsfehlern dokumentiert. Ein solcher Plan darf nicht als vollständig gültig gelten.
+
+#### 46.5 Umsetzung
+
+Die Vereinbarung ist freigegeben. Die Implementierung beginnt mit einer reinen Planerstellung in `HW20_TeachManager::ApplyScene()`. Die automatische Anlage der `InstructionJson`-Variable erfolgt unterhalb der Szenenvariable. Die lokale Arbeit an `module.php` muss erhalten bleiben; insbesondere darf die lokale, noch nicht in GitHub enthaltene Änderung nicht durch einen GitHub-Stand überschrieben werden. `main` bleibt unangetastet.
