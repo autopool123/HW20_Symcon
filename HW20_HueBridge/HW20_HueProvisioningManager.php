@@ -259,7 +259,7 @@ class HW20_HueProvisioningManager
 
         IPS_SetName((int)$ObjectID, $Name);
         $Variables = $this->CreateVariables((int)$ObjectID, $Mask);
-        $Existing = $this->ReadHueData($Variables['HueData']);
+        $Existing = $this->ReadHueData($Variables[HW20_HUE_OBJECT_DATA_IDENT]);
         $Data = array_replace(HW20_HUE_DEVICE_DATA_DEFAULT, $Existing, [
             'name' => $Name,
             'symcon_id' => (int)$ObjectID,
@@ -274,7 +274,7 @@ class HW20_HueProvisioningManager
                 $Data[$Field] = $Device[$Field];
             }
         }
-        $this->WriteHueData($Variables['HueData'], $Data);
+        $this->WriteHueData($Variables[HW20_HUE_OBJECT_DATA_IDENT], $Data);
         $this->SetNativeValues((int)$ObjectID, $Variables, $State, $BridgeKey, $DeviceID, $LightRID, $Groups);
         return (int)$ObjectID;
     }
@@ -311,7 +311,7 @@ class HW20_HueProvisioningManager
 
         IPS_SetName((int)$ObjectID, $Name);
         $Variables = $this->CreateVariables((int)$ObjectID, $Mask);
-        $Existing = $this->ReadHueData($Variables['HueData']);
+        $Existing = $this->ReadHueData($Variables[HW20_HUE_OBJECT_DATA_IDENT]);
         $Data = array_replace(HW20_HUE_GROUP_DATA_DEFAULT, $Existing, [
             'name' => $Name,
             'symcon_id' => (int)$ObjectID,
@@ -324,7 +324,7 @@ class HW20_HueProvisioningManager
         if (($Data['reference']['light_rid'] ?? null) === null && $Reference !== []) {
             $Data['reference'] = $Reference;
         }
-        $this->WriteHueData($Variables['HueData'], $Data);
+        $this->WriteHueData($Variables[HW20_HUE_OBJECT_DATA_IDENT], $Data);
         $this->SetNativeValues((int)$ObjectID, $Variables, $State, $BridgeKey, null, null, []);
         return (int)$ObjectID;
     }
@@ -365,7 +365,7 @@ class HW20_HueProvisioningManager
             $Created[$Ident] = (int)$VariableID;
         }
 
-        if (!isset($Created['HueData'])) {
+        if (!isset($Created[HW20_HUE_OBJECT_DATA_IDENT])) {
             throw new RuntimeException('HueData wurde bei der Provisionierung nicht angelegt.');
         }
         return $Created;
@@ -463,7 +463,7 @@ class HW20_HueProvisioningManager
 
     private function AssertExistingIdentity(int $ObjectID, array $Expected): void
     {
-        $HueDataID = @IPS_GetObjectIDByIdent('HueData', $ObjectID);
+        $HueDataID = @IPS_GetObjectIDByIdent(HW20_HUE_OBJECT_DATA_IDENT, $ObjectID);
         if ($HueDataID === false) {
             if (count(IPS_GetChildrenIDs($ObjectID)) !== 0) {
                 throw new RuntimeException('Vorhandenes Hue-Objekt besitzt Kinder, aber keine HueData. Provisionierung abgebrochen.');
