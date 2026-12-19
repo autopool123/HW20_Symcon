@@ -990,13 +990,6 @@ class HW20_HueDeviceManager
                                     'message' => 'Dieselbe logische Hue-Identität ist bereits unter Symcon-ID '
                                         . $FirstID . ' vorhanden.'
                                 ];
-                                $Issues[] = [
-                                    'severity' => 'ERROR',
-                                    'code' => 'DUPLICATE_HUE_IDENTITY',
-                                    'message' => 'Doppelte Hue-Identität bei Symcon-ID '
-                                        . $FirstID . ' und ' . $HueObjectID . '.',
-                                    'symcon_id' => $HueObjectID
-                                ];
                             } else {
                                 $IdentityIndex[$IdentityKey] = $HueObjectID;
                             }
