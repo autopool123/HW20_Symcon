@@ -1848,7 +1848,7 @@ $this->SendDebug(
                 }
 
                 $HueDataID = @IPS_GetObjectIDByIdent(
-                    'HueData',
+                    HW20_HUE_OBJECT_DATA_IDENT,
                     $ChildID
                 );
 
@@ -2002,7 +2002,7 @@ $this->SendDebug(
                 }
 
                 $HueDataID = @IPS_GetObjectIDByIdent(
-                    'HueData',
+                    HW20_HUE_OBJECT_DATA_IDENT,
                     $ChildID
                 );
 
