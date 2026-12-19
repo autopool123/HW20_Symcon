@@ -696,6 +696,375 @@ class HW20_HueDeviceManager
     
 
     /**
+     * Erstellt eine rein lesende Bestandsaufnahme der vom HW20-Hue-Modul
+     * verwalteten Symcon-Geräte sowie Hue-Räume und -Zonen.
+     *
+     * Berücksichtigt ausschließlich Objekte innerhalb der bekannten
+     * HW20-Struktur, die eine direkte HueData-Variable besitzen.
+     * Es werden keine Symcon-Objekte oder Variablen verändert.
+     *
+     * @return array JSON-fähiger Prüfbericht
+     */
+    public function ScanSymconInventory(): array
+    {
+        $Timestamp = time();
+        $Objects = [];
+        $Issues = [];
+        $IdentityIndex = [];
+
+        $AddIssue = static function (
+            string $Severity,
+            string $Code,
+            string $Message,
+            ?int $ObjectID = null
+        ) use (&$Issues): void {
+            $Issues[] = [
+                'severity' => $Severity,
+                'code' => $Code,
+                'message' => $Message,
+                'symcon_id' => $ObjectID
+            ];
+        };
+
+        // Die Suche beginnt ausschließlich an der definierten HW20-Wurzel.
+        $FrameworkID = HW20_FRAMEWORK_CATEGORY_ID;
+        if (
+            !IPS_ObjectExists($FrameworkID)
+            || IPS_GetObject($FrameworkID)['ObjectType'] !== OBJECTTYPE_CATEGORY
+        ) {
+            $AddIssue(
+                'ERROR',
+                'FRAMEWORK_MISSING',
+                'Die definierte HW20-Framework-Kategorie ist nicht vorhanden.',
+                $FrameworkID
+            );
+
+            return [
+                'metadata' => [
+                    'timestamp' => $Timestamp,
+                    'datetime' => date('c', $Timestamp),
+                    'mode' => 'READ_ONLY',
+                    'scope' => 'HW20_HUE_STRUCTURE'
+                ],
+                'hue_objects' => [],
+                'issues' => $Issues,
+                'summary' => [
+                    'total' => 0,
+                    'valid' => 0,
+                    'warnings' => 0,
+                    'errors' => 1,
+                    'duplicates' => 0
+                ]
+            ];
+        }
+
+        $HueDataCategoryID = @IPS_GetObjectIDByIdent(
+            HW20_HUE_DATA_IDENT,
+            $FrameworkID
+        );
+
+        if ($HueDataCategoryID === false) {
+            $AddIssue(
+                'ERROR',
+                'HUE_DATA_CATEGORY_MISSING',
+                'Die HW20-HueData-Kategorie fehlt.',
+                $FrameworkID
+            );
+        } else {
+            $HueDevicesID = @IPS_GetObjectIDByIdent(
+                HW20_HUE_DEVICES_IDENT,
+                $HueDataCategoryID
+            );
+
+            if ($HueDevicesID === false) {
+                $AddIssue(
+                    'ERROR',
+                    'HUE_DEVICES_CATEGORY_MISSING',
+                    'Die HW20-HueDevices-Kategorie fehlt.',
+                    $HueDataCategoryID
+                );
+            } else {
+                foreach (IPS_GetChildrenIDs($HueDevicesID) as $BridgeID) {
+                    $BridgeObject = IPS_GetObject($BridgeID);
+
+                    if (
+                        $BridgeObject['ObjectType'] !== OBJECTTYPE_CATEGORY
+                        || !str_starts_with(
+                            (string)$BridgeObject['ObjectIdent'],
+                            HW20_HUE_DEVICES_BRIDGE_IDENT_PREFIX
+                        )
+                    ) {
+                        continue;
+                    }
+
+                    $BridgeIdent = (string)$BridgeObject['ObjectIdent'];
+                    $BridgeIdentKey = substr(
+                        $BridgeIdent,
+                        strlen(HW20_HUE_DEVICES_BRIDGE_IDENT_PREFIX)
+                    );
+
+                    foreach (IPS_GetChildrenIDs($BridgeID) as $HueObjectID) {
+                        $HueObject = IPS_GetObject($HueObjectID);
+
+                        if ($HueObject['ObjectType'] !== OBJECTTYPE_CATEGORY) {
+                            continue;
+                        }
+
+                        $HueDataID = @IPS_GetObjectIDByIdent(
+                            HW20_HUE_OBJECT_DATA_IDENT,
+                            $HueObjectID
+                        );
+
+                        // Nur tatsächlich provisionierte Hue-Objekte prüfen.
+                        if ($HueDataID === false) {
+                            continue;
+                        }
+
+                        $Entry = [
+                            'symcon_id' => $HueObjectID,
+                            'parent_id' => $BridgeID,
+                            'name' => $HueObject['ObjectName'],
+                            'ident' => $HueObject['ObjectIdent'],
+                            'bridge_ident' => $BridgeIdent,
+                            'hue_data_id' => $HueDataID,
+                            'object_type' => 'unknown',
+                            'identity' => [],
+                            'status' => 'VALID'
+                        ];
+
+                        $ObjectIssues = [];
+
+                        $HueDataObject = IPS_GetObject($HueDataID);
+                        if (
+                            $HueDataObject['ObjectType'] !== OBJECTTYPE_VARIABLE
+                            || IPS_GetVariable($HueDataID)['VariableType'] !== 3
+                        ) {
+                            $ObjectIssues[] = [
+                                'severity' => 'ERROR',
+                                'code' => 'HUE_DATA_TYPE_INVALID',
+                                'message' => 'Die direkte HueData-Variable ist keine String-Variable.'
+                            ];
+                            $HueData = null;
+                        } else {
+                            $HueDataJSON = GetValueString($HueDataID);
+                            $HueData = json_decode($HueDataJSON, true);
+
+                            if (
+                                json_last_error() !== JSON_ERROR_NONE
+                                || !is_array($HueData)
+                            ) {
+                                $ObjectIssues[] = [
+                                    'severity' => 'ERROR',
+                                    'code' => 'HUE_DATA_JSON_INVALID',
+                                    'message' => 'HueData enthält kein gültiges JSON-Objekt.'
+                                ];
+                                $HueData = null;
+                            }
+                        }
+
+                        if (is_array($HueData)) {
+                            $Entry['identity'] = [
+                                'bridge' => $HueData['bridge'] ?? null,
+                                'device_id' => $HueData['device_id'] ?? null,
+                                'resource_type' => $HueData['resource_type'] ?? null,
+                                'resource_id' => $HueData['resource_id'] ?? null,
+                                'grouped_light_id' => $HueData['grouped_light_id'] ?? null,
+                                'light_rid' => $HueData['light_rid'] ?? null
+                            ];
+
+                            $Bridge = $HueData['bridge'] ?? null;
+                            if (
+                                !is_string($Bridge)
+                                || trim($Bridge) === ''
+                            ) {
+                                $ObjectIssues[] = [
+                                    'severity' => 'ERROR',
+                                    'code' => 'BRIDGE_MISSING',
+                                    'message' => 'HueData enthält keine gültige Bridge-Kennung.'
+                                ];
+                            } elseif (
+                                strtoupper(trim($Bridge))
+                                !== strtoupper($BridgeIdentKey)
+                            ) {
+                                $ObjectIssues[] = [
+                                    'severity' => 'ERROR',
+                                    'code' => 'BRIDGE_MISMATCH',
+                                    'message' => 'Die Bridge-Kennung in HueData stimmt nicht mit der übergeordneten Bridge-Kategorie überein.'
+                                ];
+                            }
+
+                            if (
+                                array_key_exists('symcon_id', $HueData)
+                                && (string)$HueData['symcon_id'] !== (string)$HueObjectID
+                            ) {
+                                $ObjectIssues[] = [
+                                    'severity' => 'ERROR',
+                                    'code' => 'SYMCON_ID_MISMATCH',
+                                    'message' => 'Die symcon_id in HueData stimmt nicht mit der tatsächlichen Objekt-ID überein.'
+                                ];
+                            }
+
+                            $IsDevice = array_key_exists('device_id', $HueData);
+                            $IsGroup = array_key_exists('resource_type', $HueData);
+
+                            if ($IsDevice && $IsGroup) {
+                                $ObjectIssues[] = [
+                                    'severity' => 'ERROR',
+                                    'code' => 'IDENTITY_TYPE_AMBIGUOUS',
+                                    'message' => 'HueData enthält gleichzeitig Geräte- und Gruppenidentität.'
+                                ];
+                            } elseif ($IsDevice) {
+                                $Entry['object_type'] = 'device';
+                                $DeviceID = $HueData['device_id'];
+
+                                if (
+                                    !is_string($DeviceID)
+                                    || trim($DeviceID) === ''
+                                ) {
+                                    $ObjectIssues[] = [
+                                        'severity' => 'ERROR',
+                                        'code' => 'DEVICE_ID_INVALID',
+                                        'message' => 'HueData enthält keine gültige device_id.'
+                                    ];
+                                } else {
+                                    $IdentityKey = 'device|'
+                                        . strtoupper(trim((string)$Bridge))
+                                        . '|' . trim($DeviceID);
+                                }
+                            } elseif ($IsGroup) {
+                                $Entry['object_type'] = 'group';
+                                $ResourceType = $HueData['resource_type'];
+                                $ResourceID = $HueData['resource_id'] ?? null;
+                                $GroupedLightID = $HueData['grouped_light_id'] ?? null;
+
+                                if (
+                                    !is_string($ResourceType)
+                                    || !in_array(strtolower(trim($ResourceType)), ['room', 'zone'], true)
+                                    || !is_string($ResourceID)
+                                    || trim($ResourceID) === ''
+                                    || !is_string($GroupedLightID)
+                                    || trim($GroupedLightID) === ''
+                                ) {
+                                    $ObjectIssues[] = [
+                                        'severity' => 'ERROR',
+                                        'code' => 'GROUP_IDENTITY_INVALID',
+                                        'message' => 'HueData benötigt resource_type (room/zone), resource_id und grouped_light_id.'
+                                    ];
+                                } else {
+                                    $Entry['object_type'] = strtolower(trim($ResourceType));
+                                    $IdentityKey = 'group|'
+                                        . strtoupper(trim((string)$Bridge))
+                                        . '|' . strtolower(trim($ResourceType))
+                                        . '|' . trim($ResourceID);
+                                }
+                            } else {
+                                $ObjectIssues[] = [
+                                    'severity' => 'ERROR',
+                                    'code' => 'HUE_IDENTITY_MISSING',
+                                    'message' => 'HueData enthält weder eine Geräte- noch eine Raum-/Zonenidentität.'
+                                ];
+                            }
+
+                            if (
+                                array_key_exists('light_rid', $HueData)
+                                && $HueData['light_rid'] !== null
+                                && (
+                                    !is_string($HueData['light_rid'])
+                                    || trim($HueData['light_rid']) === ''
+                                )
+                            ) {
+                                $ObjectIssues[] = [
+                                    'severity' => 'ERROR',
+                                    'code' => 'LIGHT_RID_INVALID',
+                                    'message' => 'light_rid muss eine nichtleere Zeichenkette oder null sein.'
+                                ];
+                            }
+                        }
+
+                        if (isset($IdentityKey)) {
+                            if (isset($IdentityIndex[$IdentityKey])) {
+                                $FirstID = $IdentityIndex[$IdentityKey];
+                                $ObjectIssues[] = [
+                                    'severity' => 'ERROR',
+                                    'code' => 'DUPLICATE_HUE_IDENTITY',
+                                    'message' => 'Dieselbe logische Hue-Identität ist bereits unter Symcon-ID '
+                                        . $FirstID . ' vorhanden.'
+                                ];
+                                $Issues[] = [
+                                    'severity' => 'ERROR',
+                                    'code' => 'DUPLICATE_HUE_IDENTITY',
+                                    'message' => 'Doppelte Hue-Identität bei Symcon-ID '
+                                        . $FirstID . ' und ' . $HueObjectID . '.',
+                                    'symcon_id' => $HueObjectID
+                                ];
+                            } else {
+                                $IdentityIndex[$IdentityKey] = $HueObjectID;
+                            }
+                            unset($IdentityKey);
+                        }
+
+                        foreach ($ObjectIssues as $ObjectIssue) {
+                            $AddIssue(
+                                $ObjectIssue['severity'],
+                                $ObjectIssue['code'],
+                                $ObjectIssue['message'],
+                                $HueObjectID
+                            );
+                        }
+
+                        if ($ObjectIssues !== []) {
+                            $Entry['status'] = 'ERROR';
+                        }
+
+                        $Entry['issues'] = $ObjectIssues;
+                        $Objects[] = $Entry;
+                    }
+                }
+            }
+        }
+
+        $ValidCount = 0;
+        $WarningCount = 0;
+        $ErrorCount = 0;
+        $DuplicateCount = 0;
+
+        foreach ($Objects as $Object) {
+            if ($Object['status'] === 'VALID') {
+                $ValidCount++;
+            } elseif ($Object['status'] === 'WARNING') {
+                $WarningCount++;
+            } else {
+                $ErrorCount++;
+            }
+        }
+
+        foreach ($Issues as $Issue) {
+            if ($Issue['code'] === 'DUPLICATE_HUE_IDENTITY') {
+                $DuplicateCount++;
+            }
+        }
+
+        return [
+            'metadata' => [
+                'timestamp' => $Timestamp,
+                'datetime' => date('c', $Timestamp),
+                'mode' => 'READ_ONLY',
+                'scope' => 'HW20_HUE_STRUCTURE'
+            ],
+            'hue_objects' => $Objects,
+            'issues' => $Issues,
+            'summary' => [
+                'total' => count($Objects),
+                'valid' => $ValidCount,
+                'warnings' => $WarningCount,
+                'errors' => $ErrorCount,
+                'duplicates' => $DuplicateCount
+            ]
+        ];
+    }
+
+
+    /**
      * Prüft und normalisiert übergebene Hue-Zustandsdaten.
      *
      * Die Funktion ist unabhängig von Symcon-Objekten.
