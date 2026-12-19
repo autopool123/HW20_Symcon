@@ -3309,3 +3309,96 @@ Für die nächste Arbeitssitzung ist geplant:
 Die Auswahl der neuen Geräte und die genaue Definition der neuen HW20-Gruppe werden zu Beginn der nächsten Sitzung gemeinsam festgelegt. Die Provisionierung und Gruppenanlage benötigen eine ausdrückliche Freigabe vor der Ausführung.
 
 Es wurden in dieser Sitzung keine PHP-Dateien geändert und keine Symcon-Objekte angelegt oder verändert. Alle bisherigen Arbeiten und Dokumentationsänderungen bleiben auf `feature/dev-environment`; `main` und die Legacy-Dateien bleiben unverändert.
+
+## 56. Read-only-Scanner für den HW20-Symcon-Bestand vorbereitet
+
+**Stand: 19.12.2026 – Implementierung auf GitHub, lokale Prüfungen erfolgreich; Symbox-Laufzeittest noch offen**
+
+### 56.1 Ziel und Abgrenzung
+
+Für die Prüfung der bereits provisionierten Hue-Objekte wurde
+`HW20_HueDeviceManager::ScanSymconInventory(): array` ergänzt.
+
+Der Scanner untersucht ausschließlich die verwaltete HW20-Hue-Struktur
+unterhalb der zentralen Framework-Kategorie. Er beginnt bei
+`HW20_FRAMEWORK_CATEGORY_ID`, folgt den Kategorien
+`HW20_HUE_DATA_IDENT` und `HW20_HUE_DEVICES_IDENT`, berücksichtigt
+Bridge-Kategorien mit dem Präfix
+`HW20_HUE_DEVICES_BRIDGE_IDENT_PREFIX` und prüft deren direkte
+Hue-Objektkategorien mit einer direkten `HueData`-Variable.
+
+Objekte außerhalb dieser HW20-Struktur sind ausdrücklich nicht Teil des
+Prüfumfangs. Die unabhängigen HW20-Funktionsgruppen des GroupManagers
+werden in diesem Scanner ebenfalls nicht untersucht.
+
+### 56.2 Prüfinhalte und Rückgabe
+
+Der Scanner liest die Symcon-Struktur und HueData-Daten. Er legt keine
+Objekte oder Variablen an, verändert keine Eigenschaften und schreibt keine
+Werte.
+
+Die Rückgabe enthält:
+- Metadaten mit Zeitstempel, Modus `READ_ONLY` und Scope
+  `HW20_HUE_STRUCTURE`.
+- Eine Liste der gefundenen Hue-Objekte mit Symcon-IDs, Eltern-ID, Name,
+  Ident, HueData-ID, erkannter Objektart und Identitätsdaten.
+- Objektbezogene und zusammengefasste Fehler.
+- Eine Zusammenfassung mit Gesamtzahl, gültigen Objekten, Warnungen,
+  Fehlern und erkannten Duplikaten.
+
+Geprüft werden unter anderem die vorhandenen HW20-Wurzelkategorien, der
+Typ und das JSON-Format der HueData-Variable, Bridge-Zuordnung,
+Symcon-ID, Geräte- bzw. Gruppenidentität, Light-RID und doppelte logische
+Hue-Identitäten.
+
+Die logische Duplikatprüfung verwendet bei Geräten Bridge-Key plus
+`device_id`; bei Gruppen Bridge-Key plus `resource_type` und
+`resource_id`. Das zugehörige `grouped_light_id` wird als erforderliches
+Identitätsfeld validiert.
+
+### 56.3 Umsetzung und lokale Prüfungen
+
+- Geänderte PHP-Datei: `HW20_HueBridge/HW20_HueDeviceManager.php`.
+- Die Methode ist Bestandteil der bestehenden Klasse; es wurde keine neue
+  Klasse angelegt.
+- `HW20_HueBridge/module.php` wurde nicht geändert. Die Klasse ist dort
+  bereits eingebunden.
+- Die Implementierung liegt auf `feature/dev-environment`; `main`
+  wurde nicht verändert.
+- Die Legacy-Dateien blieben unverändert.
+
+Nach der Synchronisierung des lokalen Klons wurden folgende Prüfungen
+erfolgreich ausgeführt:
+
+- `php -l .\\HW20_HueBridge\\HW20_HueDeviceManager.php` –
+  keine Syntaxfehler.
+- `vendor\\bin\\phpstan analyse` – `[OK] No errors`.
+
+Diese Ergebnisse bestätigen Syntax und statische Analyse. Ein Aufruf der
+Methode im IP-Symcon-Laufzeitkontext ist damit noch nicht nachgewiesen.
+
+### 56.4 Sicherungs- und Laufzeitstatus
+
+Der Nutzer hat bestätigt, dass die Symbox bereits gesichert ist.
+
+Der Scanner wurde noch nicht auf der Symbox ausgeführt. Es wurden im Rahmen
+dieses Arbeitsschritts keine Symcon-Objekte oder -Werte verändert.
+
+### 56.5 Nächster konkreter Schritt
+
+Den Scanner zunächst über ein separates temporäres IP-Symcon-Testskript
+aufrufen. Dafür wird die vorhandene Klasse direkt instanziiert und das
+Ergebnis von `ScanSymconInventory()` als JSON ausgegeben.
+
+- Keine Änderung an `module.php`.
+- Keine Änderung an produktiven Hue-Objekten oder Variablen.
+- Zunächst den tatsächlichen Installationspfad des Moduls und die
+  Verfügbarkeit der Klasse im Symcon-Kontext feststellen.
+- Danach den reinen Leseaufruf durchführen und die Rückgabe gemeinsam
+  prüfen.
+
+Erst nach Auswertung des Ergebnisses wird entschieden, ob Anpassungen am
+Scanner erforderlich sind oder eine spätere Integration in eine Modulaktion
+sinnvoll ist. Eine solche Integration ist derzeit nicht umgesetzt und nicht
+freigegeben.
+
