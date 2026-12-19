@@ -70,7 +70,7 @@ class HW20_HueDeviceManager
         // --------------------------------------------------
 
         $HueDataID = @IPS_GetObjectIDByIdent(
-            'HueData',
+            HW20_HUE_OBJECT_DATA_IDENT,
             $DeviceObjectID
         );
 
@@ -486,7 +486,7 @@ class HW20_HueDeviceManager
         // --------------------------------------------------
 
         $HueDataID = @IPS_GetObjectIDByIdent(
-            'HueData',
+            HW20_HUE_OBJECT_DATA_IDENT,
             $GroupObjectID
         );
 
