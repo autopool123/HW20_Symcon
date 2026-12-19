@@ -178,7 +178,7 @@ if (!defined('HW20_HUE_VAR_ALL')) {
 if (!defined('HW20_HUE_VARIABLE_DEFINITIONS')) {
     define('HW20_HUE_VARIABLE_DEFINITIONS', [
         HW20_HUE_VAR_JSON => [
-            'ident' => 'HueData',
+            'ident' => HW20_HUE_OBJECT_DATA_IDENT,
             'name' => 'HueData',
             'type' => 'string',
             'profile' => '~String',
