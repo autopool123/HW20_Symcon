@@ -87,6 +87,11 @@ if (!defined('HW20_HUE_DEVICES_IDENT')) {
     define('HW20_HUE_DEVICES_IDENT', 'HW20_HueDevices');
 }
 
+// Ident der HueData-JSON-Variable innerhalb eines provisionierten Hue-Objekts.
+if (!defined('HW20_HUE_OBJECT_DATA_IDENT')) {
+    define('HW20_HUE_OBJECT_DATA_IDENT', 'HueData');
+}
+
 // Ident-Präfix der Hue-Bridge-Unterkategorien (Legacy-Objektstruktur).
 if (!defined('HW20_HUE_DEVICES_BRIDGE_IDENT_PREFIX')) {
     define('HW20_HUE_DEVICES_BRIDGE_IDENT_PREFIX', 'HW20_HueBridge_');
