@@ -45,6 +45,9 @@ class HW20_HueProvisioningManager
             if (empty($Device['symcon_category_exists'])) {
                 continue;
             }
+            if ($BridgeParentID === null) {
+                throw new RuntimeException('Bridge-Kategorie fehlt trotz ausgewählter Device-Kategorie.');
+            }
 
             $LightRID = $Device['light_rid'];
             $LightResource = $LightRID !== null
@@ -74,6 +77,9 @@ class HW20_HueProvisioningManager
         foreach ($ZoneRecords as $Zone) {
             if (empty($Zone['symcon_category_exists'])) {
                 continue;
+            }
+            if ($BridgeParentID === null) {
+                throw new RuntimeException('Bridge-Kategorie fehlt trotz ausgewählter Zone-Kategorie.');
             }
 
             $GroupedResource = $ApiResources['grouped_light/' . $Zone['grouped_light_id']]['data'][0];
