@@ -1062,6 +1062,7 @@ $this->SendDebug(
                 'set_zone_safe',
                 'set_light_safe',
                 'test_fetch_inventory',
+                'test_normalize_inventory',
                 'update_inventory',
                 'resources'
             ] as $Candidate
@@ -1389,6 +1390,62 @@ $this->SendDebug(
                 }
 
                 return $this->FetchBridgeInventory($BridgeKey);
+            // Lesender Test: Rohdaten abrufen und mit der produktiven Normalisierung aufbereiten.
+            // Es werden weder HueInventory noch Symcon-Objekte verändert oder provisioniert.
+            case 'test_normalize_inventory':
+                if (($Request['test_normalize_inventory'] ?? null) !== true) {
+                    return [
+                        'ok' => false,
+                        'bridge' => strtoupper(trim($BridgeKey)),
+                        'errors' => ['test_normalize_inventory muss true sein.']
+                    ];
+                }
+
+                $BridgeKey = strtoupper(trim($BridgeKey));
+                if ($BridgeKey === '') {
+                    return [
+                        'ok' => false,
+                        'bridge' => '',
+                        'errors' => ['bridge muss einen gültigen BridgeKey enthalten.']
+                    ];
+                }
+
+                $BridgeConfig = $this->ResolveBridgeConfig($BridgeKey);
+                if ($BridgeConfig === null) {
+                    return [
+                        'ok' => false,
+                        'bridge' => $BridgeKey,
+                        'errors' => ['Bridge-Konfiguration konnte nicht aufgelöst werden.']
+                    ];
+                }
+
+                $Raw = $this->FetchBridgeInventory($BridgeKey);
+                if (empty($Raw['ok'])) {
+                    return [
+                        'ok' => false,
+                        'bridge' => $BridgeKey,
+                        'errors' => $Raw['errors'] ?? ['Hue-Rohdaten konnten nicht abgerufen werden.']
+                    ];
+                }
+
+                $Normalized = $this->NormalizeBridgeInventory($Raw, $BridgeConfig);
+                if (empty($Normalized['ok'])) {
+                    return [
+                        'ok' => false,
+                        'bridge' => $BridgeKey,
+                        'errors' => $Normalized['errors'] ?? ['Hue-Inventarisierung konnte nicht normalisiert werden.']
+                    ];
+                }
+
+                return [
+                    'ok' => true,
+                    'bridge' => $BridgeKey,
+                    'data' => $Normalized['data'],
+                    'errors' => []
+                ];
+
+
+
 
 
             // Normalisiert, validiert und speichert das Multi-Bridge-Inventory.
