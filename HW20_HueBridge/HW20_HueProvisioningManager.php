@@ -475,45 +475,6 @@ class HW20_HueProvisioningManager
         return (int)$BridgeID;
     }
 
-    /**
-     * Stellt die Bridge-Kategorie während der eigentlichen Provisionierung sicher.
-     */
-    private function GetOrCreateBridgeParentID(string $BridgeKey): int
-    {
-        $BridgeID = $this->FindBridgeParentID($BridgeKey);
-        if ($BridgeID !== null) {
-            return $BridgeID;
-        }
-
-        $HueDevicesID = $this->GetHueDevicesParentID();
-        $BridgeIdent = HW20_HUE_DEVICES_BRIDGE_IDENT_PREFIX . $BridgeKey;
-
-        $BridgeID = IPS_CreateCategory();
-        IPS_SetParent($BridgeID, $HueDevicesID);
-        IPS_SetIdent($BridgeID, $BridgeIdent);
-        IPS_SetName($BridgeID, $BridgeKey);
-
-        return (int)$BridgeID;
-    }
-
-    private function GetOrCreateCategory(int $ParentID, string $Ident, string $Name): int
-    {
-        $ObjectID = @IPS_GetObjectIDByIdent($Ident, $ParentID);
-        if ($ObjectID !== false) {
-            if (IPS_GetObject($ObjectID)['ObjectType'] !== OBJECTTYPE_CATEGORY) {
-                throw new RuntimeException('Objekt mit Kategorie-Ident existiert bereits: ' . $Ident);
-            }
-            IPS_SetName($ObjectID, $Name);
-            return $ObjectID;
-        }
-
-        $ObjectID = IPS_CreateCategory();
-        IPS_SetParent($ObjectID, $ParentID);
-        IPS_SetIdent($ObjectID, $Ident);
-        IPS_SetName($ObjectID, $Name);
-        return $ObjectID;
-    }
-
     private function CreateOrUpdateDevice(
         int $ParentID,
         string $BridgeKey,
@@ -608,16 +569,17 @@ class HW20_HueProvisioningManager
             : [];
         $ExistingReferenceRID = $ExistingReference['light_rid'] ?? null;
 
-        if (
+        if ($Reference !== []) {
+            // Die aktuelle Zuordnung hat Vorrang. Insbesondere wird eine
+            // veraltete Symcon-Objekt-ID entfernt, wenn das Device nicht
+            // provisioniert/ausgewählt ist.
+            $Data['reference'] = array_replace($ExistingReference, $Reference);
+        } elseif (
             is_string($ExistingReferenceRID)
             && trim($ExistingReferenceRID) !== ''
             && isset($DeviceByLight[$ExistingReferenceRID])
         ) {
             $Data['reference'] = $ExistingReference;
-        } elseif ($Reference !== []) {
-            // Fehlende oder nicht mehr vorhandene Referenz durch die erste
-            // geeignete aktuelle Leuchte aus den Zone-Kindern ersetzen.
-            $Data['reference'] = $Reference;
         } else {
             // Keine gültige bisherige und keine geeignete neue Referenz.
             $Data['reference'] = HW20_HUE_GROUP_DATA_DEFAULT['reference'];
