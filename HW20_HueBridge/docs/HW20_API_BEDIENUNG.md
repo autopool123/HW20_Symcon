@@ -226,7 +226,112 @@ Die vollständigen Hue-IDs sind Bestandteil der technischen Identität. Die best
 - Bei einer Zone, deren einzelne gespeicherte Referenz auf das gelöschte Device zeigt, bleibt die Hue-Light-ID und der Name erhalten; device_object_id wird auf null gesetzt.
 - Wird die Kategorie später mit identischem Namen, korrektem Elternobjekt und exakt gleichem Ident leer neu angelegt, wird sie beim nächsten Lauf wieder erkannt. Die Provisionierung erstellt die erforderlichen Variablen und HueData neu. Die Zonenreferenz erhält die neue Symcon-Objekt-ID.
 
-## 4. Ergebnis der Symbox-Verifikation am 20.12.2026
+## 4. Anlage und Verwaltung einer HW20-Gruppe
+
+Eine HW20-Gruppe ist eine frei im Symcon-Objektbaum platzierbare Funktionsgruppe. Sie fasst Symcon-Objekte unterschiedlicher HW20-Bereiche zusammen. Die Gruppenmitglieder werden ausschließlich über ihre Symcon-ObjectIDs und einen HW20-Mitgliedertyp referenziert; Geräte- oder Hue-Daten werden nicht in die Gruppe kopiert.
+
+Die Anlage und Verwaltung erfolgt über die Klasse `HW20_GroupManager` aus `libs/HW20_GroupManager.php`. Dafür gibt es derzeit kein APIRequest-Kommando.
+
+### 4.1 Aufbau einer Gruppe
+
+`CreateGroup($ParentID, $GroupName, $Members = [])` erstellt:
+
+- ein Kategorieobjekt unterhalb von `$ParentID`,
+- eine String-Variable `GroupData` mit dem festen Ident `HW20_GroupData`,
+- die JSON-Gruppendaten in dieser Variablen.
+
+Die Position im Symcon-Objektbaum wird ausschließlich durch `$ParentID` bestimmt. Als Elternobjekt muss eine vorhandene Symcon-Kategorie angegeben werden. Der Gruppenname darf nicht leer sein.
+
+Die gespeicherten Gruppendaten haben diese Struktur:
+
+~~~json
+{
+  "group_name": "Wohnbereich",
+  "members": [
+    {
+      "object_id": 12345,
+      "type": "HUE_LIGHT"
+    }
+  ]
+}
+~~~
+
+### 4.2 Unterstützte Mitgliedertypen
+
+Die Typen sind zentral in `libs/HW20_Definitions.php` festgelegt:
+
+| HW20-Typ | Erwarteter Symcon-Objekttyp |
+|---|---|
+| `HUE_LIGHT` | Kategorie |
+| `HUE_SENSOR` | Kategorie |
+| `KNX_SWITCH` | Variable |
+
+Beim Hinzufügen eines Mitglieds prüft der Manager, ob die ObjectID existiert und zum angegebenen Typ passt. Dieselbe ObjectID darf innerhalb einer Gruppe nicht mehrfach vorkommen.
+
+### 4.3 Gruppe über ein Symcon-Skript anlegen
+
+Beispiel für eine zunächst leere Gruppe:
+
+~~~php
+$GroupManager = new HW20_GroupManager();
+
+$ParentID = 12345; // Vorhandene Symcon-Kategorie
+$GroupName = 'Wohnbereich';
+
+$GroupID = $GroupManager->CreateGroup(
+    $ParentID,
+    $GroupName
+);
+
+echo 'HW20-Gruppe angelegt. ObjectID: ' . $GroupID;
+~~~
+
+Die Klasse muss im ausführenden Skript verfügbar sein. Die Datei liegt im Repository unter `libs/HW20_GroupManager.php`; sie bindet `HW20_Definitions.php` selbst ein.
+
+### 4.4 Mitglieder beim Anlegen mitgeben oder später ergänzen
+
+Mitglieder können bereits bei `CreateGroup()` als Array aus Datensätzen mit `object_id` und `type` übergeben werden:
+
+~~~php
+$Members = [
+    [
+        'object_id' => 23456,
+        'type' => 'HUE_LIGHT'
+    ],
+    [
+        'object_id' => 34567,
+        'type' => 'KNX_SWITCH'
+    ]
+];
+
+$GroupID = $GroupManager->CreateGroup(
+    $ParentID,
+    'Wohnbereich',
+    $Members
+);
+~~~
+
+Alternativ werden Mitglieder nachträglich hinzugefügt:
+
+~~~php
+$GroupManager->AddMember($GroupID, 23456, 'HUE_LIGHT');
+$GroupManager->AddMember($GroupID, 34567, 'KNX_SWITCH');
+~~~
+
+Ein bereits vorhandenes Mitglied gleichen Typs wird nicht doppelt eingetragen; `AddMember()` liefert dann `false`. Ist dieselbe ObjectID bereits mit einem anderen Typ eingetragen, wird ein Fehler ausgelöst.
+
+### 4.5 Weitere Verwaltungsfunktionen
+
+- `GetGroupData($GroupID)`: Gruppendaten lesen und validieren.
+- `SetGroupName($GroupID, $Name)`: Gruppenname ändern; Mitglieder bleiben erhalten.
+- `RemoveMember($GroupID, $ObjectID)`: Mitglied entfernen.
+- `SetMembers($GroupID, $Members)`: Mitgliederliste vollständig ersetzen.
+- `GroupExists($GroupID)`: prüfen, ob eine gültige HW20-Gruppe existiert.
+- `GroupNameExists($ParentID, $Name)`: gleichnamige HW20-Gruppe unter demselben Elternobjekt suchen.
+- `GetAllGroups()`: alle HW20-Gruppen im Symcon-Objektbaum ermitteln.
+- `DeleteGroup($GroupID)`: Gruppe löschen. Das ist nur möglich, wenn die Kategorie ausschließlich die zugehörige `GroupData`-Variable enthält; zusätzliche Unterobjekte verhindern das Löschen.
+
+## 5. Ergebnis der Symbox-Verifikation am 20.12.2026
 
 Die folgenden Abläufe wurden auf der Symbox mit PENTHAUS praktisch getestet:
 
@@ -236,6 +341,6 @@ Die folgenden Abläufe wurden auf der Symbox mit PENTHAUS praktisch getestet:
 
 Damit sind Auswahl, Überspringen, Löschen, Wiederherstellen und die Aktualisierung der einzelnen Zonenreferenz auf der Symbox nachgewiesen.
 
-## 5. Pflegehinweis
+## 6. Pflegehinweis
 
 Diese Anleitung bildet die im Quellcode vorhandenen Kommandos ab. Vor jeder Erweiterung oder Änderung von ProcessAPIRequest() muss diese Datei mitgeprüft und aktualisiert werden. Nicht dokumentierte oder nur temporär verwendete Testzweige dürfen nicht als dauerhaft unterstützte API-Kommandos dargestellt werden.
