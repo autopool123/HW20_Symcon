@@ -3402,3 +3402,25 @@ Scanner erforderlich sind oder eine spätere Integration in eine Modulaktion
 sinnvoll ist. Eine solche Integration ist derzeit nicht umgesetzt und nicht
 freigegeben.
 
+### 56.6 Erfolgreicher Symbox-Laufzeittest (20.12.2026)
+
+Der Scanner wurde auf der Symbox über ein separates temporäres IP-Symcon-Testskript direkt aufgerufen. Die gemeinsame Definitionsdatei und die Klasse `HW20_HueDeviceManager` wurden dafür explizit eingebunden. Die Methode `ScanSymconInventory()` war vorhanden und wurde erfolgreich ausgeführt.
+
+Ergebnis des rein lesenden Scans:
+- 8 Hue-Objekte gefunden.
+- 8 Objekte mit Status `VALID`.
+- 0 Warnungen, 0 Fehler und 0 Duplikate.
+- PENTHAUS: 1 Zone, 1 Raum und 4 Devices.
+- SPA: 2 Devices.
+- Die bekannten Objekte `Z-WziDeckeQLights` (Symcon-ID 20904, HueData-ID 10711) und `Wzi-Lichtband Ost Nemo 01` (Symcon-ID 55412, HueData-ID 51984) wurden korrekt erkannt.
+
+Der Scan hat keine Symcon-Objekte, Variablen oder Werte angelegt oder verändert. Das Ergebnis wurde ausschließlich in der Skriptausgabe ausgegeben. Eine automatische Ablage in einer Symcon-Variable oder JSON-Datei ist ausdrücklich nicht vorgesehen. Aufrufende Skripte können das zurückgegebene Array bei Bedarf selbst weiterverarbeiten oder speichern.
+
+**Bewertung:** Der Read-only-Scanner ist damit auch im realen Symbox-Laufzeitkontext erfolgreich verifiziert.
+
+### 56.7 Weiteres Vorgehen
+
+- Keine zusätzliche Integration in `module.php` und keine automatische Speicherung des Scan-Ergebnisses.
+- Der vollständige HueInventory-Fehlerfalltest mit einer vorübergehend nicht erreichbaren Bridge wird zunächst zurückgestellt und nicht als erledigt betrachtet.
+- Die spätere DeviceManager-Synchronisierung aus dem HueInventory bleibt ein separat abzustimmender Entwicklungsschritt.
+
