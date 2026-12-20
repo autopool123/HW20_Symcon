@@ -271,10 +271,6 @@ class HW20_HueProvisioningManager
         // später nur für die aktuelle Maske angelegt werden.
         if ($BridgeParentID !== null) {
             foreach ($DeviceRecords as $Device) {
-                $LightRID = $Device['light_rid'];
-                $LightResource = $LightRID !== null
-                    ? $ApiResources['light/' . $LightRID]['data'][0]
-                    : [];
                 $Ident = 'HUE_' . $BridgeKey . '_' . $this->SanitizeIdent($Device['id']);
                 $this->ValidateExistingProvisioningObject(
                     $BridgeParentID,
@@ -284,7 +280,6 @@ class HW20_HueProvisioningManager
             }
 
             foreach ($ZoneRecords as $Zone) {
-                $GroupedResource = $ApiResources['grouped_light/' . $Zone['grouped_light_id']]['data'][0];
                 $Ident = 'HUE_' . $BridgeKey . '_ZONE_' . $this->SanitizeIdent($Zone['id']);
                 $this->ValidateExistingProvisioningObject(
                     $BridgeParentID,
