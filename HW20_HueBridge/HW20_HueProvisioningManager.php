@@ -203,16 +203,20 @@ class HW20_HueProvisioningManager
                 throw new InvalidArgumentException('Zone children ist kein Array: ' . $ZoneID);
             }
 
+            if (!is_array($Zone['services'] ?? null)) {
+                throw new InvalidArgumentException('Zone services ist kein Array: ' . $ZoneID);
+            }
+
             $GroupedLightID = null;
-            foreach ($Zone['children'] as $Child) {
-                if (!is_array($Child)
-                    || !is_string($Child['rtype'] ?? null)
-                    || !is_string($Child['rid'] ?? null)
-                    || trim($Child['rid']) === '') {
-                    throw new InvalidArgumentException('Ungültiger Child-Eintrag in Zone: ' . $ZoneID);
+            foreach ($Zone['services'] as $Service) {
+                if (!is_array($Service)
+                    || !is_string($Service['rtype'] ?? null)
+                    || !is_string($Service['rid'] ?? null)
+                    || trim($Service['rid']) === '') {
+                    throw new InvalidArgumentException('Ungültiger Service-Eintrag in Zone: ' . $ZoneID);
                 }
-                if (strtolower(trim($Child['rtype'])) === 'grouped_light') {
-                    $CandidateID = trim($Child['rid']);
+                if (strtolower(trim($Service['rtype'])) === 'grouped_light') {
+                    $CandidateID = trim($Service['rid']);
                     if ($GroupedLightID !== null && $GroupedLightID !== $CandidateID) {
                         throw new InvalidArgumentException('Zone besitzt mehrere unterschiedliche grouped_light-Referenzen: ' . $ZoneID);
                     }
@@ -221,7 +225,7 @@ class HW20_HueProvisioningManager
             }
 
             if ($GroupedLightID === null) {
-                throw new RuntimeException('Zone besitzt keine grouped_light-Referenz: ' . $ZoneID);
+                throw new RuntimeException('Zone besitzt keine grouped_light-Referenz in services: ' . $ZoneID);
             }
             if (isset($SeenGroupedLightIDs[$GroupedLightID])) {
                 throw new InvalidArgumentException('Grouped-Light-RID ist mehreren Zones zugeordnet: ' . $GroupedLightID);
