@@ -78,7 +78,8 @@ class HW20_HueProvisioningManager
                 $Zone,
                 $Mask,
                 $State,
-                $Reference
+                $Reference,
+                $DeviceByLight
             );
             $CreatedZones += $this->WasCreated ? 1 : 0;
             $UpdatedZones += $this->WasCreated ? 0 : 1;
@@ -514,7 +515,8 @@ class HW20_HueProvisioningManager
         array $Zone,
         int $Mask,
         array $State,
-        array $Reference
+        array $Reference,
+        array $DeviceByLight
     ): int {
         $ResourceID = trim((string)$Zone['id']);
         $Name = trim((string)($Zone['name'] ?? ''));
@@ -550,8 +552,26 @@ class HW20_HueProvisioningManager
             'grouped_light_id' => $Zone['grouped_light_id']
         ]);
 
-        if (($Data['reference']['light_rid'] ?? null) === null && $Reference !== []) {
+        // Eine bestehende Referenz bleibt erhalten, solange ihre Light-RID
+        // weiterhin zu einem Device des aktuellen HueInventory gehört.
+        $ExistingReference = is_array($Existing['reference'] ?? null)
+            ? $Existing['reference']
+            : [];
+        $ExistingReferenceRID = $ExistingReference['light_rid'] ?? null;
+
+        if (
+            is_string($ExistingReferenceRID)
+            && trim($ExistingReferenceRID) !== ''
+            && isset($DeviceByLight[$ExistingReferenceRID])
+        ) {
+            $Data['reference'] = $ExistingReference;
+        } elseif ($Reference !== []) {
+            // Fehlende oder nicht mehr vorhandene Referenz durch die erste
+            // geeignete aktuelle Leuchte aus den Zone-Kindern ersetzen.
             $Data['reference'] = $Reference;
+        } else {
+            // Keine gültige bisherige und keine geeignete neue Referenz.
+            $Data['reference'] = HW20_HUE_GROUP_DATA_DEFAULT['reference'];
         }
         $this->WriteHueData($Variables[HW20_HUE_OBJECT_DATA_IDENT], $Data);
         $this->SetNativeValues((int)$ObjectID, $Variables, $State, $BridgeKey, null, null, []);
