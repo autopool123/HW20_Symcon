@@ -266,27 +266,25 @@ class HW20_HueProvisioningManager
             }
         }
 
-        // Vorhandene Symcon-Objekte und alle für die aktuelle Maske benötigten
-        // Variablen werden geprüft, ohne Objekte oder Werte zu verändern.
+        // Alle bereits vorhandenen, zentral definierten Hue-Variablen werden
+        // unabhängig von der aktuellen Maske geprüft. Fehlende Variablen dürfen
+        // später nur für die aktuelle Maske angelegt werden.
         if ($BridgeParentID !== null) {
             foreach ($DeviceRecords as $Device) {
                 $LightRID = $Device['light_rid'];
                 $LightResource = $LightRID !== null
                     ? $ApiResources['light/' . $LightRID]['data'][0]
                     : [];
-                $Mask = $this->GetDeviceMask($LightResource, $LightRID !== null);
                 $Ident = 'HUE_' . $BridgeKey . '_' . $this->SanitizeIdent($Device['id']);
                 $this->ValidateExistingProvisioningObject(
                     $BridgeParentID,
                     $Ident,
-                    ['bridge' => $BridgeKey, 'device_id' => $Device['id']],
-                    $Mask
+                    ['bridge' => $BridgeKey, 'device_id' => $Device['id']]
                 );
             }
 
             foreach ($ZoneRecords as $Zone) {
                 $GroupedResource = $ApiResources['grouped_light/' . $Zone['grouped_light_id']]['data'][0];
-                $Mask = $this->GetZoneMask($GroupedResource);
                 $Ident = 'HUE_' . $BridgeKey . '_ZONE_' . $this->SanitizeIdent($Zone['id']);
                 $this->ValidateExistingProvisioningObject(
                     $BridgeParentID,
@@ -295,8 +293,7 @@ class HW20_HueProvisioningManager
                         'bridge' => $BridgeKey,
                         'resource_type' => 'zone',
                         'resource_id' => $Zone['id']
-                    ],
-                    $Mask
+                    ]
                 );
             }
         }
@@ -313,14 +310,14 @@ class HW20_HueProvisioningManager
     }
 
     /**
-     * Prüft ein bereits vorhandenes Hue-Objekt und seine benötigten Variablen.
+     * Prüft ein vorhandenes Hue-Objekt und alle bereits angelegten zentral
+     * definierten Hue-Variablen, unabhängig von der aktuellen Variablenmaske.
      * Es erfolgen ausschließlich lesende Symcon-Aufrufe.
      */
     private function ValidateExistingProvisioningObject(
         int $ParentID,
         string $Ident,
-        array $ExpectedIdentity,
-        int $Mask
+        array $ExpectedIdentity
     ): void {
         $ObjectID = @IPS_GetObjectIDByIdent($Ident, $ParentID);
         if ($ObjectID === false) {
@@ -350,11 +347,7 @@ class HW20_HueProvisioningManager
             }
         }
 
-        foreach (HW20_HUE_VARIABLE_DEFINITIONS as $Bit => $Definition) {
-            if (($Mask & (int)$Bit) === 0) {
-                continue;
-            }
-
+        foreach (HW20_HUE_VARIABLE_DEFINITIONS as $Definition) {
             $VariableIdent = (string)$Definition['ident'];
             $VariableID = @IPS_GetObjectIDByIdent($VariableIdent, $ObjectID);
             if ($VariableID === false) {
