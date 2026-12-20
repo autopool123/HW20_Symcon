@@ -107,7 +107,7 @@ class HW20_HueProvisioningManager
             }
         }
 
-        $BridgeParentID = $this->GetBridgeParentID($BridgeKey);
+        $BridgeParentID = $this->GetOrCreateBridgeParentID($BridgeKey);
         $DeviceObjectIDs = [];
         $CreatedDevices = 0;
         $UpdatedDevices = 0;
@@ -170,7 +170,11 @@ class HW20_HueProvisioningManager
 
     private bool $WasCreated = false;
 
-    private function GetBridgeParentID(string $BridgeKey): int
+    /**
+     * Ermittelt die vorhandene Hue-Devices-Wurzel und validiert ihre Struktur.
+     * Diese Methode verändert keine Symcon-Objekte.
+     */
+    private function GetHueDevicesParentID(): int
     {
         $FrameworkID = HW20_FRAMEWORK_CATEGORY_ID;
         if (!IPS_ObjectExists($FrameworkID)
@@ -193,18 +197,48 @@ class HW20_HueProvisioningManager
             throw new RuntimeException('Hue-Devices-Wurzel fehlt oder besitzt eine ungültige Eltern-Kind-Beziehung.');
         }
 
+        return (int)$HueDevicesID;
+    }
+
+    /**
+     * Sucht die Bridge-Kategorie innerhalb der verwalteten Hue-Devices-Wurzel.
+     * Liefert null, wenn sie noch nicht existiert. Keine Symcon-Schreibzugriffe.
+     */
+    private function FindBridgeParentID(string $BridgeKey): ?int
+    {
+        $HueDevicesID = $this->GetHueDevicesParentID();
         $BridgeIdent = HW20_HUE_DEVICES_BRIDGE_IDENT_PREFIX . $BridgeKey;
         $BridgeID = @IPS_GetObjectIDByIdent($BridgeIdent, $HueDevicesID);
+
         if ($BridgeID === false) {
-            $BridgeID = IPS_CreateCategory();
-            IPS_SetParent($BridgeID, $HueDevicesID);
-            IPS_SetIdent($BridgeID, $BridgeIdent);
-            IPS_SetName($BridgeID, $BridgeKey);
-        } else {
-            if (IPS_GetObject($BridgeID)['ObjectType'] !== OBJECTTYPE_CATEGORY) {
-                throw new RuntimeException('Hue-Bridge-Objekt ist keine Kategorie: ' . $BridgeIdent);
-            }
+            return null;
         }
+
+        if (IPS_GetObject($BridgeID)['ObjectType'] !== OBJECTTYPE_CATEGORY
+            || IPS_GetParent($BridgeID) !== $HueDevicesID) {
+            throw new RuntimeException('Hue-Bridge-Objekt ist keine gültige Kategorie: ' . $BridgeIdent);
+        }
+
+        return (int)$BridgeID;
+    }
+
+    /**
+     * Stellt die Bridge-Kategorie während der eigentlichen Provisionierung sicher.
+     */
+    private function GetOrCreateBridgeParentID(string $BridgeKey): int
+    {
+        $BridgeID = $this->FindBridgeParentID($BridgeKey);
+        if ($BridgeID !== null) {
+            return $BridgeID;
+        }
+
+        $HueDevicesID = $this->GetHueDevicesParentID();
+        $BridgeIdent = HW20_HUE_DEVICES_BRIDGE_IDENT_PREFIX . $BridgeKey;
+
+        $BridgeID = IPS_CreateCategory();
+        IPS_SetParent($BridgeID, $HueDevicesID);
+        IPS_SetIdent($BridgeID, $BridgeIdent);
+        IPS_SetName($BridgeID, $BridgeKey);
 
         return (int)$BridgeID;
     }
