@@ -655,6 +655,15 @@ $this->SendDebug(
                         )
                     ];
 
+                    // Hue liefert die Service-Referenzen von Rooms und Zones
+                    // getrennt von den Child-Referenzen.
+                    if (array_key_exists('services', $Resource)) {
+                        $Entry['services'] = $NormalizeReferences(
+                            $Resource['services'],
+                            $ResourceName . ' ' . $ID . ' services'
+                        );
+                    }
+
                     if (isset($Resource['id_v1']) && is_string($Resource['id_v1']) && trim($Resource['id_v1']) !== '') {
                         $Entry['id_v1'] = trim($Resource['id_v1']);
                     }
