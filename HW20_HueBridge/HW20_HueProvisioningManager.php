@@ -21,92 +21,18 @@ class HW20_HueProvisioningManager
         array $BridgeData,
         callable $RequestMultiple
     ): array {
-        $BridgeKey = strtoupper(trim($BridgeKey));
-        if ($BridgeKey === '') {
-            throw new InvalidArgumentException('BridgeKey darf nicht leer sein.');
-        }
+        $Context = $this->PrepareBridgeProvisioning(
+            $BridgeKey,
+            $BridgeData,
+            $RequestMultiple
+        );
 
-        foreach (['devices', 'zones'] as $Field) {
-            if (!isset($BridgeData[$Field]) || !is_array($BridgeData[$Field])) {
-                throw new InvalidArgumentException('BridgeInventory enthält kein gültiges Feld: ' . $Field);
-            }
-        }
-
-        $DeviceRecords = [];
-        $LightPaths = [];
-        $DeviceByLight = [];
-
-        foreach ($BridgeData['devices'] as $Device) {
-            if (!is_array($Device) || !is_string($Device['id'] ?? null) || trim($Device['id']) === '') {
-                throw new InvalidArgumentException('Ungültiger Device-Eintrag im HueInventory.');
-            }
-
-            $LightRID = null;
-            foreach (($Device['services'] ?? []) as $Service) {
-                if (strtolower((string)($Service['rtype'] ?? '')) === 'light') {
-                    $LightRID = trim((string)($Service['rid'] ?? ''));
-                    if ($LightRID !== '') {
-                        break;
-                    }
-                }
-            }
-
-            $Device['light_rid'] = $LightRID;
-            $DeviceRecords[] = $Device;
-
-            if ($LightRID !== null) {
-                $LightPaths[] = 'light/' . $LightRID;
-                $DeviceByLight[$LightRID] = $Device;
-            }
-        }
-
-        $ZoneRecords = [];
-        $GroupedLightPaths = [];
-        foreach ($BridgeData['zones'] as $Zone) {
-            if (!is_array($Zone) || !is_string($Zone['id'] ?? null) || trim($Zone['id']) === '') {
-                throw new InvalidArgumentException('Ungültiger Zone-Eintrag im HueInventory.');
-            }
-
-            $GroupedLightID = null;
-            foreach (($Zone['children'] ?? []) as $Child) {
-                if (strtolower((string)($Child['rtype'] ?? '')) === 'grouped_light') {
-                    $GroupedLightID = trim((string)($Child['rid'] ?? ''));
-                    if ($GroupedLightID !== '') {
-                        break;
-                    }
-                }
-            }
-
-            if ($GroupedLightID === null) {
-                throw new RuntimeException('Zone besitzt keine grouped_light-Referenz: ' . ($Zone['name'] ?? $Zone['id']));
-            }
-
-            $Zone['grouped_light_id'] = $GroupedLightID;
-            $ZoneRecords[] = $Zone;
-            $GroupedLightPaths[] = 'grouped_light/' . $GroupedLightID;
-        }
-
-        $Paths = array_values(array_unique(array_merge($LightPaths, $GroupedLightPaths)));
-        $ApiResources = [];
-        if ($Paths !== []) {
-            $ApiResult = $RequestMultiple($BridgeKey, $Paths);
-            if (empty($ApiResult['ok']) || !is_array($ApiResult['resources'] ?? null)) {
-                throw new RuntimeException(
-                    'Hue-Ressourcen für die Provisionierung konnten nicht vollständig gelesen werden: '
-                    . implode('; ', $ApiResult['errors'] ?? [])
-                );
-            }
-            $ApiResources = $ApiResult['resources'];
-        }
-
-        // Vor dem ersten Symcon-Eingriff alle benötigten API-Antworten prüfen.
-        foreach ($Paths as $Path) {
-            $Response = $ApiResources[$Path] ?? null;
-            if (!is_array($Response) || empty($Response['ok']) || !is_array($Response['data'] ?? null) || !isset($Response['data'][0]) || !is_array($Response['data'][0])) {
-                throw new RuntimeException('Ungültige Hue-API-Antwort für ' . $Path . '.');
-            }
-        }
-
+        $BridgeKey = $Context['bridge_key'];
+        $BridgeData = $Context['bridge_data'];
+        $DeviceRecords = $Context['devices'];
+        $ZoneRecords = $Context['zones'];
+        $DeviceByLight = $Context['device_by_light'];
+        $ApiResources = $Context['api_resources'];
         $BridgeParentID = $this->GetOrCreateBridgeParentID($BridgeKey);
         $DeviceObjectIDs = [];
         $CreatedDevices = 0;
@@ -166,6 +92,277 @@ class HW20_HueProvisioningManager
             'zones_created' => $CreatedZones,
             'zones_updated' => $UpdatedZones
         ];
+    }
+
+    /**
+     * Bereitet die Provisionierung vollständig vor, ohne Symcon-Objekte zu verändern.
+     *
+     * Inventar, Identitäten, vorhandene Objektstruktur und benötigte Hue-API-
+     * Ressourcen werden geprüft. Der zurückgegebene Kontext wird anschließend
+     * von den schreibenden Provisionierungsphasen verwendet.
+     */
+    public function PrepareBridgeProvisioning(
+        string $BridgeKey,
+        array $BridgeData,
+        callable $RequestMultiple
+    ): array {
+        $BridgeKey = strtoupper(trim($BridgeKey));
+        if ($BridgeKey === '') {
+            throw new InvalidArgumentException('BridgeKey darf nicht leer sein.');
+        }
+
+        foreach (['devices', 'zones'] as $Field) {
+            if (!isset($BridgeData[$Field]) || !is_array($BridgeData[$Field])) {
+                throw new InvalidArgumentException('BridgeInventory enthält kein gültiges Feld: ' . $Field);
+            }
+        }
+
+        $BridgeParentID = $this->FindBridgeParentID($BridgeKey);
+        $DeviceRecords = [];
+        $ZoneRecords = [];
+        $LightPaths = [];
+        $GroupedLightPaths = [];
+        $DeviceByLight = [];
+        $SeenDeviceIDs = [];
+        $SeenDeviceIdents = [];
+        $SeenLightRIDs = [];
+        $SeenZoneIDs = [];
+        $SeenZoneIdents = [];
+        $SeenGroupedLightIDs = [];
+
+        foreach ($BridgeData['devices'] as $Device) {
+            if (!is_array($Device)
+                || !is_string($Device['id'] ?? null)
+                || trim($Device['id']) === ''
+                || !is_string($Device['name'] ?? null)
+                || trim($Device['name']) === '') {
+                throw new InvalidArgumentException('Ungültiger Device-Eintrag oder leerer Device-Name im HueInventory.');
+            }
+
+            $DeviceID = trim($Device['id']);
+            $DeviceIdent = 'HUE_' . $BridgeKey . '_' . $this->SanitizeIdent($DeviceID);
+            if (isset($SeenDeviceIDs[$DeviceID]) || isset($SeenDeviceIdents[$DeviceIdent])) {
+                throw new InvalidArgumentException('Doppelte Device-ID oder Ident-Kollision im HueInventory: ' . $DeviceID);
+            }
+            $SeenDeviceIDs[$DeviceID] = true;
+            $SeenDeviceIdents[$DeviceIdent] = true;
+
+            if (!is_array($Device['services'] ?? null)) {
+                throw new InvalidArgumentException('Device services ist kein Array: ' . $DeviceID);
+            }
+
+            $LightRID = null;
+            foreach ($Device['services'] as $Service) {
+                if (!is_array($Service)
+                    || !is_string($Service['rtype'] ?? null)
+                    || !is_string($Service['rid'] ?? null)
+                    || trim($Service['rid']) === '') {
+                    throw new InvalidArgumentException('Ungültiger Service-Eintrag beim Device: ' . $DeviceID);
+                }
+                if (strtolower(trim($Service['rtype'])) === 'light') {
+                    $CandidateRID = trim($Service['rid']);
+                    if ($LightRID !== null && $LightRID !== $CandidateRID) {
+                        throw new InvalidArgumentException('Device besitzt mehrere unterschiedliche Light-Services: ' . $DeviceID);
+                    }
+                    $LightRID = $CandidateRID;
+                }
+            }
+
+            if ($LightRID !== null) {
+                if (isset($SeenLightRIDs[$LightRID])) {
+                    throw new InvalidArgumentException('Light-RID ist mehreren Devices zugeordnet: ' . $LightRID);
+                }
+                $SeenLightRIDs[$LightRID] = true;
+                $LightPaths[] = 'light/' . $LightRID;
+                $DeviceByLight[$LightRID] = $Device;
+            }
+
+            $Device['light_rid'] = $LightRID;
+            $DeviceRecords[] = $Device;
+        }
+
+        foreach ($BridgeData['zones'] as $Zone) {
+            if (!is_array($Zone)
+                || !is_string($Zone['id'] ?? null)
+                || trim($Zone['id']) === ''
+                || !is_string($Zone['name'] ?? null)
+                || trim($Zone['name']) === '') {
+                throw new InvalidArgumentException('Ungültiger Zone-Eintrag oder leerer Zone-Name im HueInventory.');
+            }
+
+            $ZoneID = trim($Zone['id']);
+            $ZoneIdent = 'HUE_' . $BridgeKey . '_ZONE_' . $this->SanitizeIdent($ZoneID);
+            if (isset($SeenZoneIDs[$ZoneID]) || isset($SeenZoneIdents[$ZoneIdent])) {
+                throw new InvalidArgumentException('Doppelte Zone-ID oder Ident-Kollision im HueInventory: ' . $ZoneID);
+            }
+            $SeenZoneIDs[$ZoneID] = true;
+            $SeenZoneIdents[$ZoneIdent] = true;
+
+            if (!is_array($Zone['children'] ?? null)) {
+                throw new InvalidArgumentException('Zone children ist kein Array: ' . $ZoneID);
+            }
+
+            $GroupedLightID = null;
+            foreach ($Zone['children'] as $Child) {
+                if (!is_array($Child)
+                    || !is_string($Child['rtype'] ?? null)
+                    || !is_string($Child['rid'] ?? null)
+                    || trim($Child['rid']) === '') {
+                    throw new InvalidArgumentException('Ungültiger Child-Eintrag in Zone: ' . $ZoneID);
+                }
+                if (strtolower(trim($Child['rtype'])) === 'grouped_light') {
+                    $CandidateID = trim($Child['rid']);
+                    if ($GroupedLightID !== null && $GroupedLightID !== $CandidateID) {
+                        throw new InvalidArgumentException('Zone besitzt mehrere unterschiedliche grouped_light-Referenzen: ' . $ZoneID);
+                    }
+                    $GroupedLightID = $CandidateID;
+                }
+            }
+
+            if ($GroupedLightID === null) {
+                throw new RuntimeException('Zone besitzt keine grouped_light-Referenz: ' . $ZoneID);
+            }
+            if (isset($SeenGroupedLightIDs[$GroupedLightID])) {
+                throw new InvalidArgumentException('Grouped-Light-RID ist mehreren Zones zugeordnet: ' . $GroupedLightID);
+            }
+            $SeenGroupedLightIDs[$GroupedLightID] = true;
+
+            $Zone['grouped_light_id'] = $GroupedLightID;
+            $ZoneRecords[] = $Zone;
+            $GroupedLightPaths[] = 'grouped_light/' . $GroupedLightID;
+        }
+
+        $Paths = array_values(array_unique(array_merge($LightPaths, $GroupedLightPaths)));
+        $ApiResources = [];
+        if ($Paths !== []) {
+            $ApiResult = $RequestMultiple($BridgeKey, $Paths);
+            if (empty($ApiResult['ok']) || !is_array($ApiResult['resources'] ?? null)) {
+                throw new RuntimeException(
+                    'Hue-Ressourcen für die Provisionierung konnten nicht vollständig gelesen werden: '
+                    . implode('; ', is_array($ApiResult['errors'] ?? null) ? $ApiResult['errors'] : [])
+                );
+            }
+            $ApiResources = $ApiResult['resources'];
+        }
+
+        foreach ($Paths as $Path) {
+            $Response = $ApiResources[$Path] ?? null;
+            if (!is_array($Response)
+                || empty($Response['ok'])
+                || !is_array($Response['data'] ?? null)
+                || !isset($Response['data'][0])
+                || !is_array($Response['data'][0])) {
+                throw new RuntimeException('Ungültige Hue-API-Antwort für ' . $Path . '.');
+            }
+        }
+
+        // Vorhandene Symcon-Objekte und alle für die aktuelle Maske benötigten
+        // Variablen werden geprüft, ohne Objekte oder Werte zu verändern.
+        if ($BridgeParentID !== null) {
+            foreach ($DeviceRecords as $Device) {
+                $LightRID = $Device['light_rid'];
+                $LightResource = $LightRID !== null
+                    ? $ApiResources['light/' . $LightRID]['data'][0]
+                    : [];
+                $Mask = $this->GetDeviceMask($LightResource, $LightRID !== null);
+                $Ident = 'HUE_' . $BridgeKey . '_' . $this->SanitizeIdent($Device['id']);
+                $this->ValidateExistingProvisioningObject(
+                    $BridgeParentID,
+                    $Ident,
+                    ['bridge' => $BridgeKey, 'device_id' => $Device['id']],
+                    $Mask
+                );
+            }
+
+            foreach ($ZoneRecords as $Zone) {
+                $GroupedResource = $ApiResources['grouped_light/' . $Zone['grouped_light_id']]['data'][0];
+                $Mask = $this->GetZoneMask($GroupedResource);
+                $Ident = 'HUE_' . $BridgeKey . '_ZONE_' . $this->SanitizeIdent($Zone['id']);
+                $this->ValidateExistingProvisioningObject(
+                    $BridgeParentID,
+                    $Ident,
+                    [
+                        'bridge' => $BridgeKey,
+                        'resource_type' => 'zone',
+                        'resource_id' => $Zone['id']
+                    ],
+                    $Mask
+                );
+            }
+        }
+
+        return [
+            'bridge_key' => $BridgeKey,
+            'bridge_data' => $BridgeData,
+            'bridge_parent_id' => $BridgeParentID,
+            'devices' => $DeviceRecords,
+            'zones' => $ZoneRecords,
+            'device_by_light' => $DeviceByLight,
+            'api_resources' => $ApiResources
+        ];
+    }
+
+    /**
+     * Prüft ein bereits vorhandenes Hue-Objekt und seine benötigten Variablen.
+     * Es erfolgen ausschließlich lesende Symcon-Aufrufe.
+     */
+    private function ValidateExistingProvisioningObject(
+        int $ParentID,
+        string $Ident,
+        array $ExpectedIdentity,
+        int $Mask
+    ): void {
+        $ObjectID = @IPS_GetObjectIDByIdent($Ident, $ParentID);
+        if ($ObjectID === false) {
+            return;
+        }
+
+        if (IPS_GetObject($ObjectID)['ObjectType'] !== OBJECTTYPE_CATEGORY
+            || IPS_GetParent($ObjectID) !== $ParentID) {
+            throw new RuntimeException('Vorhandenes Hue-Objekt besitzt einen inkompatiblen Objekttyp oder Parent: ' . $Ident);
+        }
+
+        $HueDataID = @IPS_GetObjectIDByIdent(HW20_HUE_OBJECT_DATA_IDENT, $ObjectID);
+        if ($HueDataID === false) {
+            if (count(IPS_GetChildrenIDs($ObjectID)) !== 0) {
+                throw new RuntimeException('Vorhandenes Hue-Objekt besitzt Kinder, aber keine HueData: ' . $Ident);
+            }
+        } else {
+            if (IPS_GetObject($HueDataID)['ObjectType'] !== OBJECTTYPE_VARIABLE
+                || IPS_GetVariable($HueDataID)['VariableType'] !== VARIABLETYPE_STRING) {
+                throw new RuntimeException('HueData besitzt einen inkompatiblen Typ: ' . $Ident);
+            }
+            $Existing = $this->ReadHueData($HueDataID);
+            foreach ($ExpectedIdentity as $Field => $Value) {
+                if (isset($Existing[$Field]) && $Existing[$Field] !== '' && $Existing[$Field] !== $Value) {
+                    throw new RuntimeException('Hue-Identität stimmt beim vorhandenen Objekt nicht überein: ' . $Field . ' (' . $Ident . ')');
+                }
+            }
+        }
+
+        foreach (HW20_HUE_VARIABLE_DEFINITIONS as $Bit => $Definition) {
+            if (($Mask & (int)$Bit) === 0) {
+                continue;
+            }
+
+            $VariableIdent = (string)$Definition['ident'];
+            $VariableID = @IPS_GetObjectIDByIdent($VariableIdent, $ObjectID);
+            if ($VariableID === false) {
+                continue;
+            }
+
+            $ExpectedType = match ($Definition['type']) {
+                'boolean' => VARIABLETYPE_BOOLEAN,
+                'integer' => VARIABLETYPE_INTEGER,
+                'float' => VARIABLETYPE_FLOAT,
+                'string' => VARIABLETYPE_STRING,
+                default => throw new RuntimeException('Unbekannter Variablentyp: ' . $Definition['type'])
+            };
+            if (IPS_GetObject($VariableID)['ObjectType'] !== OBJECTTYPE_VARIABLE
+                || IPS_GetVariable($VariableID)['VariableType'] !== $ExpectedType) {
+                throw new RuntimeException('Vorhandene Hue-Variable hat einen inkompatiblen Typ: ' . $VariableIdent);
+            }
+        }
     }
 
     private bool $WasCreated = false;
