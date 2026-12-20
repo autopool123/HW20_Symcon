@@ -646,8 +646,15 @@ class HW20_HueProvisioningManager
         if ($DeviceID !== null && isset($Variables[HW20_HUE_IDENT_DEVICE_ID])) {
             SetValueString($Variables[HW20_HUE_IDENT_DEVICE_ID], $DeviceID);
         }
-        if ($LightRID !== null && isset($Variables[HW20_HUE_IDENT_LIGHT_RID])) {
-            SetValueString($Variables[HW20_HUE_IDENT_LIGHT_RID], $LightRID);
+        // Die native Light-RID bleibt als Variable bestehen, auch wenn
+        // der Light-Service vorübergehend aus dem Inventory verschwunden ist.
+        // In diesem Fall wird ihr alter Wert ausdrücklich geleert.
+        $LightRIDVariableID = @IPS_GetObjectIDByIdent(
+            HW20_HUE_IDENT_LIGHT_RID,
+            $ObjectID
+        );
+        if ($LightRIDVariableID !== false) {
+            SetValueString($LightRIDVariableID, $LightRID ?? '');
         }
         if (isset($Variables[HW20_HUE_IDENT_GROUP_REFS])) {
             $JSON = json_encode($Groups, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
