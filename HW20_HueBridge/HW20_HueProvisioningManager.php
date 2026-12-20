@@ -33,7 +33,8 @@ class HW20_HueProvisioningManager
         $ZoneRecords = $Context['zones'];
         $DeviceByLight = $Context['device_by_light'];
         $ApiResources = $Context['api_resources'];
-        $BridgeParentID = $this->GetOrCreateBridgeParentID($BridgeKey);
+        $BridgeParentID = $Context['bridge_parent_id'];
+        $InventoryList = $Context['inventory_list'];
         $DeviceObjectIDs = [];
         $CreatedDevices = 0;
         $UpdatedDevices = 0;
@@ -41,6 +42,10 @@ class HW20_HueProvisioningManager
         $UpdatedZones = 0;
 
         foreach ($DeviceRecords as $Device) {
+            if (empty($Device['symcon_category_exists'])) {
+                continue;
+            }
+
             $LightRID = $Device['light_rid'];
             $LightResource = $LightRID !== null
                 ? $ApiResources['light/' . $LightRID]['data'][0]
@@ -67,6 +72,10 @@ class HW20_HueProvisioningManager
         }
 
         foreach ($ZoneRecords as $Zone) {
+            if (empty($Zone['symcon_category_exists'])) {
+                continue;
+            }
+
             $GroupedResource = $ApiResources['grouped_light/' . $Zone['grouped_light_id']]['data'][0];
             $State = $this->ExtractState($GroupedResource);
             $Mask = $this->GetZoneMask($GroupedResource);
@@ -85,13 +94,21 @@ class HW20_HueProvisioningManager
             $UpdatedZones += $this->WasCreated ? 0 : 1;
         }
 
+        foreach ($InventoryList as &$Entry) {
+            $Entry['action'] = $Entry['category_exists'] ? 'updated' : 'skipped';
+        }
+        unset($Entry);
+
         return [
             'ok' => true,
             'bridge' => $BridgeKey,
-            'devices_created' => $CreatedDevices,
+            'devices_created' => 0,
             'devices_updated' => $UpdatedDevices,
-            'zones_created' => $CreatedZones,
-            'zones_updated' => $UpdatedZones
+            'devices_skipped' => count($DeviceRecords) - $UpdatedDevices,
+            'zones_created' => 0,
+            'zones_updated' => $UpdatedZones,
+            'zones_skipped' => count($ZoneRecords) - $UpdatedZones,
+            'inventory' => $InventoryList
         ];
     }
 
@@ -130,6 +147,7 @@ class HW20_HueProvisioningManager
         $SeenZoneIDs = [];
         $SeenZoneIdents = [];
         $SeenGroupedLightIDs = [];
+        $InventoryList = [];
 
         foreach ($BridgeData['devices'] as $Device) {
             if (!is_array($Device)
@@ -147,6 +165,18 @@ class HW20_HueProvisioningManager
             }
             $SeenDeviceIDs[$DeviceID] = true;
             $SeenDeviceIdents[$DeviceIdent] = true;
+
+            $DeviceObjectID = $BridgeParentID !== null
+                ? @IPS_GetObjectIDByIdent($DeviceIdent, $BridgeParentID)
+                : false;
+            $Device['symcon_category_exists'] = $DeviceObjectID !== false;
+            $InventoryList[] = [
+                'name' => trim($Device['name']),
+                'resource_type' => 'device',
+                'hue_id' => $DeviceID,
+                'ident' => $DeviceIdent,
+                'category_exists' => $DeviceObjectID !== false
+            ];
 
             if (!is_array($Device['services'] ?? null)) {
                 throw new InvalidArgumentException('Device services ist kein Array: ' . $DeviceID);
@@ -174,7 +204,9 @@ class HW20_HueProvisioningManager
                     throw new InvalidArgumentException('Light-RID ist mehreren Devices zugeordnet: ' . $LightRID);
                 }
                 $SeenLightRIDs[$LightRID] = true;
-                $LightPaths[] = 'light/' . $LightRID;
+                if ($Device['symcon_category_exists']) {
+                    $LightPaths[] = 'light/' . $LightRID;
+                }
                 $DeviceByLight[$LightRID] = $Device;
             }
 
@@ -198,6 +230,18 @@ class HW20_HueProvisioningManager
             }
             $SeenZoneIDs[$ZoneID] = true;
             $SeenZoneIdents[$ZoneIdent] = true;
+
+            $ZoneObjectID = $BridgeParentID !== null
+                ? @IPS_GetObjectIDByIdent($ZoneIdent, $BridgeParentID)
+                : false;
+            $Zone['symcon_category_exists'] = $ZoneObjectID !== false;
+            $InventoryList[] = [
+                'name' => trim($Zone['name']),
+                'resource_type' => 'zone',
+                'hue_id' => $ZoneID,
+                'ident' => $ZoneIdent,
+                'category_exists' => $ZoneObjectID !== false
+            ];
 
             if (!is_array($Zone['children'] ?? null)) {
                 throw new InvalidArgumentException('Zone children ist kein Array: ' . $ZoneID);
@@ -234,7 +278,9 @@ class HW20_HueProvisioningManager
 
             $Zone['grouped_light_id'] = $GroupedLightID;
             $ZoneRecords[] = $Zone;
-            $GroupedLightPaths[] = 'grouped_light/' . $GroupedLightID;
+            if ($Zone['symcon_category_exists']) {
+                $GroupedLightPaths[] = 'grouped_light/' . $GroupedLightID;
+            }
         }
 
         $Paths = array_values(array_unique(array_merge($LightPaths, $GroupedLightPaths)));
@@ -276,6 +322,9 @@ class HW20_HueProvisioningManager
         // später nur für die aktuelle Maske angelegt werden.
         if ($BridgeParentID !== null) {
             foreach ($DeviceRecords as $Device) {
+                if (empty($Device['symcon_category_exists'])) {
+                    continue;
+                }
                 $Ident = 'HUE_' . $BridgeKey . '_' . $this->SanitizeIdent($Device['id']);
                 $this->ValidateExistingProvisioningObject(
                     $BridgeParentID,
@@ -285,6 +334,9 @@ class HW20_HueProvisioningManager
             }
 
             foreach ($ZoneRecords as $Zone) {
+                if (empty($Zone['symcon_category_exists'])) {
+                    continue;
+                }
                 $Ident = 'HUE_' . $BridgeKey . '_ZONE_' . $this->SanitizeIdent($Zone['id']);
                 $this->ValidateExistingProvisioningObject(
                     $BridgeParentID,
@@ -305,7 +357,8 @@ class HW20_HueProvisioningManager
             'devices' => $DeviceRecords,
             'zones' => $ZoneRecords,
             'device_by_light' => $DeviceByLight,
-            'api_resources' => $ApiResources
+            'api_resources' => $ApiResources,
+            'inventory_list' => $InventoryList
         ];
     }
 
@@ -478,18 +531,14 @@ class HW20_HueProvisioningManager
 
         $Ident = 'HUE_' . $BridgeKey . '_' . $this->SanitizeIdent($DeviceID);
         $ObjectID = @IPS_GetObjectIDByIdent($Ident, $ParentID);
-        $this->WasCreated = ($ObjectID === false);
-
-        if ($this->WasCreated) {
-            $ObjectID = IPS_CreateCategory();
-            IPS_SetParent($ObjectID, $ParentID);
-            IPS_SetIdent($ObjectID, $Ident);
-        } else {
-            $this->AssertExistingIdentity((int)$ObjectID, [
-                'bridge' => $BridgeKey,
-                'device_id' => $DeviceID
-            ]);
+        if ($ObjectID === false) {
+            throw new RuntimeException('Device-Kategorie fehlt trotz Auswahl zur Provisionierung: ' . $Ident);
         }
+        $this->WasCreated = false;
+        $this->AssertExistingIdentity((int)$ObjectID, [
+            'bridge' => $BridgeKey,
+            'device_id' => $DeviceID
+        ]);
 
         IPS_SetName((int)$ObjectID, $Name);
         $Variables = $this->CreateVariables((int)$ObjectID, $Mask);
@@ -530,19 +579,15 @@ class HW20_HueProvisioningManager
 
         $Ident = 'HUE_' . $BridgeKey . '_ZONE_' . $this->SanitizeIdent($ResourceID);
         $ObjectID = @IPS_GetObjectIDByIdent($Ident, $ParentID);
-        $this->WasCreated = ($ObjectID === false);
-
-        if ($this->WasCreated) {
-            $ObjectID = IPS_CreateCategory();
-            IPS_SetParent($ObjectID, $ParentID);
-            IPS_SetIdent($ObjectID, $Ident);
-        } else {
-            $this->AssertExistingIdentity((int)$ObjectID, [
-                'bridge' => $BridgeKey,
-                'resource_type' => 'zone',
-                'resource_id' => $ResourceID
-            ]);
+        if ($ObjectID === false) {
+            throw new RuntimeException('Zone-Kategorie fehlt trotz Auswahl zur Provisionierung: ' . $Ident);
         }
+        $this->WasCreated = false;
+        $this->AssertExistingIdentity((int)$ObjectID, [
+            'bridge' => $BridgeKey,
+            'resource_type' => 'zone',
+            'resource_id' => $ResourceID
+        ]);
 
         IPS_SetName((int)$ObjectID, $Name);
         $Variables = $this->CreateVariables((int)$ObjectID, $Mask);
