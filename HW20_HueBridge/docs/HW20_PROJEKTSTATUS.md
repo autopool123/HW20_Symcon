@@ -3424,3 +3424,94 @@ Der Scan hat keine Symcon-Objekte, Variablen oder Werte angelegt oder verändert
 - Der vollständige HueInventory-Fehlerfalltest mit einer vorübergehend nicht erreichbaren Bridge wird zunächst zurückgestellt und nicht als erledigt betrachtet.
 - Die spätere DeviceManager-Synchronisierung aus dem HueInventory bleibt ein separat abzustimmender Entwicklungsschritt.
 
+
+
+## 57. Hue-Provisionierung: manuelle Kategorieauswahl und APIRequest-Dokumentation
+
+**Stand: 20.12.2026 – Implementierung und Symbox-Verifikation erfolgreich**
+
+### 57.1 Verbindliches Provisionierungsverhalten
+
+Die Provisionierung von Hue-Devices und Hue-Zones arbeitet mit einer bewussten manuellen Auswahl über die vorhandene Symcon-Objektstruktur:
+
+- Device- und Zone-Kategorien werden nicht automatisch angelegt.
+- Eine Ressource wird nur provisioniert, wenn unter der passenden Bridge-Kategorie bereits eine Kategorie mit dem vollständigen erwarteten Ident existiert.
+- Vorhandene Kategorien werden aktualisiert; nicht vorhandene Kategorien werden übersprungen.
+- Das HueInventory enthält weiterhin alle Devices, Rooms und Zones der Bridge. Die Auswahl der Symcon-Objekte verändert nicht den Hue-Bestand.
+- Die Provisionierungsantwort enthält unter provisioning[BRIDGE].inventory die vollständige Liste der Devices und Zones mit Name, Ressourcentyp, vollständiger Hue-ID, erwartetem Symcon-Ident, category_exists und action.
+
+### 57.2 Symbox-Test 1 – ausgewählte Kategorien provisionieren
+
+Der Aufruf über APIRequest lautete:
+
+```json
+{
+  "bridge": "PENTHAUS",
+  "update_inventory": true
+}
+```
+
+Ergebnis:
+- Inventory gespeichert: ok=true, saved=true.
+- Provisionierung erfolgreich: provisioning_ok=true.
+- 35 Devices aktualisiert, 6 Devices übersprungen.
+- 3 Zones aktualisiert, 17 Zones übersprungen.
+- Keine Device- oder Zone-Kategorien neu angelegt (devices_created=0, zones_created=0).
+
+Damit wurde die manuelle Auswahl vorhandener Kategorien bestätigt.
+
+### 57.3 Symbox-Test 2 – Device-Kategorie löschen und Referenz bereinigen
+
+Die Symcon-Kategorie O-LS-Außen wurde gelöscht, nicht das physische Hue-Gerät auf der Bridge. Anschließend wurde derselbe update_inventory-Aufruf erneut ausgeführt.
+
+Ergebnis:
+- 34 Devices aktualisiert, 7 Devices übersprungen.
+- O-LS-Außen wurde mit category_exists=false und action=skipped ausgegeben.
+- Die HueData der weiterhin vorhandenen Zone z-schwimmbadterrasse behielt light_rid und name O-LS-Außen.
+- device_object_id wurde korrekt auf null gesetzt. Eine veraltete Symcon-Objekt-ID blieb nicht bestehen.
+
+### 57.4 Symbox-Test 3 – leere Kategorie wiederherstellen
+
+Unter der vorhandenen Bridge-Kategorie PENTHAUS wurde O-LS-Außen manuell als leere Kategorie wieder angelegt. Dabei wurden der ursprüngliche Kategoriename und der vollständige Ident verwendet:
+
+```text
+HUE_PENTHAUS_788174F7_9393_499E_9A22_6DFC166BB70B
+```
+
+Es wurden ausdrücklich keine Variablen und keine HueData manuell angelegt. Danach wurde update_inventory erneut ausgeführt.
+
+Ergebnis:
+- 35 Devices aktualisiert, 6 Devices übersprungen.
+- O-LS-Außen wurde wieder mit category_exists=true und action=updated erkannt.
+- Die Provisionierung baute die Device-HueData einschließlich Stammdaten und Gruppenmitgliedschaften neu auf.
+- Neue Symcon-Objekt-ID von O-LS-Außen: 30578.
+- Die Referenz in z-schwimmbadterrasse wurde wiederhergestellt und enthält device_object_id=30578; light_rid und name stimmen weiterhin.
+
+### 57.5 Technische Bedienungsdokumentation
+
+Neu angelegt wurde:
+
+- `HW20_HueBridge/docs/HW20_API_BEDIENUNG.md`
+
+Die Datei dokumentiert die Bedienung der Variablen APIRequest und APIResponse, die im aktuellen ProcessAPIRequest vorhandenen Kommandogruppen, Beispiele für JSON-Aufträge sowie die manuelle Anlage ausgewählter Device- und Zone-Kategorien anhand des Feldes ident aus der APIResponse.
+
+Besonders festgehalten ist der wiederholbare Ablauf:
+1. update_inventory ausführen.
+2. In APIResponse unter provisioning[BRIDGE].inventory den gewünschten Eintrag suchen.
+3. name und ident exakt übernehmen.
+4. Eine leere Kategorie direkt unter der passenden Bridge-Kategorie anlegen.
+5. Keine Variablen oder HueData manuell erstellen.
+6. update_inventory erneut ausführen; die Provisionierung legt die benötigten Variablen und HueData an.
+
+Die verbindlichen Ident-Konventionen bleiben unverändert:
+- Bridge: HW20_HueBridge_<BRIDGEKEY>
+- Device: HUE_<BRIDGEKEY>_<DEVICE_ID>
+- Zone: HUE_<BRIDGEKEY>_ZONE_<RESOURCE_ID>
+
+### 57.6 Bewertung
+
+Die manuelle Auswahl, das Überspringen nicht ausgewählter Kategorien, die Bereinigung einer nicht mehr gültigen Symcon-Referenz und die vollständige Wiederherstellung einer leeren Kategorie wurden auf der Symbox erfolgreich nachgewiesen.
+
+Die lokale PHPStan-Prüfung lief nach der Synchronisierung mit `[OK] No errors`. PHPUnit wurde bewusst nicht erneut ausgeführt, da im Repository keine dedizierten Tests für HW20_HueProvisioningManager vorhanden sind und der Lauf daher für diese Änderung keinen zusätzlichen Erkenntnisgewinn versprach.
+
+Es wurden für diese Dokumentationsaktualisierung keine PHP-Dateien geändert. Alle Änderungen erfolgen ausschließlich auf `feature/dev-environment`; `main` und die Legacy-Dateien bleiben unverändert.
