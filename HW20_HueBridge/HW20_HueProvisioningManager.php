@@ -250,9 +250,19 @@ class HW20_HueProvisioningManager
             if (!is_array($Response)
                 || empty($Response['ok'])
                 || !is_array($Response['data'] ?? null)
-                || !isset($Response['data'][0])
+                || count($Response['data']) !== 1
                 || !is_array($Response['data'][0])) {
                 throw new RuntimeException('Ungültige Hue-API-Antwort für ' . $Path . '.');
+            }
+
+            [$ExpectedType, $ExpectedRID] = array_pad(explode('/', $Path, 2), 2, '');
+            $Resource = $Response['data'][0];
+            if (($Resource['type'] ?? null) !== $ExpectedType
+                || ($Resource['id'] ?? null) !== $ExpectedRID) {
+                throw new RuntimeException(
+                    'Hue-API-Antwort stimmt nicht mit der angefragten Ressource überein: '
+                    . $Path . '.'
+                );
             }
         }
 
