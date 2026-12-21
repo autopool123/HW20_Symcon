@@ -178,6 +178,16 @@ class HW20_HueBridge extends IPSModule
             return false;
         }
 
+        // Bridge-Definitionen erst nach dem separaten Laden der Secrets initialisieren.
+        if (!HW20_InitializeHueBridgeDefinitions()) {
+            $this->SendDebug(
+                'LoadSecrets',
+                'Bridge-Konfiguration konnte nicht initialisiert werden. Prüfe die benötigten Konstanten in HW20_Secrets.',
+                0
+            );
+            return false;
+        }
+
         $Loaded =
             defined('HW20_HUE_BRIDGES')
             && is_array(HW20_HUE_BRIDGES)
