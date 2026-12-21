@@ -79,6 +79,11 @@ if (!defined('HW20_FRAMEWORK_CATEGORY_ID')) {
     define('HW20_FRAMEWORK_CATEGORY_ID', 30961);
 }
 
+// Ident der bestehenden zentralen Framework-Kategorie.
+if (!defined('HW20_FRAMEWORK_CATEGORY_IDENT')) {
+    define('HW20_FRAMEWORK_CATEGORY_IDENT', 'HW20_FRAMEWORK');
+}
+
 // Zentrale Ablage für globale HW20-Framework-Scripts.
 if (!defined('HW20_FRAMEWORK_SCRIPTS_CATEGORY_ID')) {
     define('HW20_FRAMEWORK_SCRIPTS_CATEGORY_ID', 15084);
