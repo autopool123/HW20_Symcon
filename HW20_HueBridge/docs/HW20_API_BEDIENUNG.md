@@ -270,7 +270,11 @@ Beim Hinzufügen eines Mitglieds prüft der Manager, ob die ObjectID existiert u
 
 ### 4.3 Gruppe über ein Symcon-Skript anlegen
 
-Beispiel für eine zunächst leere Gruppe:
+**Wichtiger Hinweis zum Ausführungskontext:** Die Klasse `HW20_GroupManager` liegt im Repository unter `libs/HW20_GroupManager.php`. Dass `HW20_Core/module.php` diese Datei per `require_once` einbindet, macht die Klasse nicht automatisch in einem eigenständigen Symcon-Skript verfügbar. Der Include gilt zunächst im Modul-Ladekontext. Ein Skript, das die Klasse direkt instanziiert, muss sie selbst explizit laden; andernfalls entsteht der Fehler „Class HW20_GroupManager not found“.
+
+Die bevorzugte, noch nicht implementierte Lösung ist eine öffentliche Core-Fassade: `HW20_Core/module.json` besitzt bereits den Prefix `HWCORE`; öffentliche Wrapper-Methoden in `HW20_Core/module.php` könnten intern an den GroupManager delegieren. Diese Wrapper und die zugehörigen Aufrufe sind derzeit **noch nicht vorhanden**. Bis zur Implementierung darf kein `HWCORE_CreateGroup()`- oder `HWCORE_AddMembers()`-Aufruf als bereits verfügbar vorausgesetzt werden.
+
+Das folgende Beispiel funktioniert nur in einem PHP-Kontext, in dem `HW20_GroupManager` bereits geladen wurde:
 
 ~~~php
 $GroupManager = new HW20_GroupManager();
@@ -285,9 +289,6 @@ $GroupID = $GroupManager->CreateGroup(
 
 echo 'HW20-Gruppe angelegt. ObjectID: ' . $GroupID;
 ~~~
-
-Die Klasse muss im ausführenden Skript verfügbar sein. Die Datei liegt im Repository unter `libs/HW20_GroupManager.php`; sie bindet `HW20_Definitions.php` selbst ein.
-
 ### 4.4 Mitglieder beim Anlegen mitgeben oder später ergänzen
 
 Mitglieder können bereits bei `CreateGroup()` als Array aus Datensätzen mit `object_id` und `type` übergeben werden:
