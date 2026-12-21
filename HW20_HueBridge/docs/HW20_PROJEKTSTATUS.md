@@ -3517,28 +3517,20 @@ Die lokale PHPStan-Prüfung lief nach der Synchronisierung mit `[OK] No errors`.
 Es wurden für diese Dokumentationsaktualisierung keine PHP-Dateien geändert. Alle Änderungen erfolgen ausschließlich auf `feature/dev-environment`; `main` und die Legacy-Dateien bleiben unverändert.
 
 
-## 58. Arbeitssitzung – 21.12.2026: Gruppen-API und Teach/Apply-Ablauf geplant
+## 58. Arbeitssitzung – 21.12.2026: Teach/Apply-Ablauf und Gruppenverwaltung
 
 ### 58.1 Geprüfter Ausgangsstand
 
 - Arbeitsbranch: `feature/dev-environment`; `main` bleibt unangetastet.
-- Die Gruppenverwaltung liegt als gemeinsame Bibliotheksklasse `libs/HW20_GroupManager.php` vor. Die Klasse enthält unter anderem `CreateGroup()`, `AddMember()` und `SetMembers()`; eine Batch-Methode `AddMembers()` ist im geprüften Quellcode noch nicht vorhanden.
-- `HW20_Core/module.json` definiert bereits den öffentlichen Funktionsprefix `HWCORE`.
-- `HW20_Core/module.php` bindet `../libs/HW20_GroupManager.php` ein, enthält derzeit aber noch keine öffentlichen Wrapper-Methoden für die Gruppenverwaltung. Die Nutzung der Klasse aus einem eigenständigen Symcon-Skript ist deshalb nicht automatisch gegeben.
-- Es wurden in dieser Sitzung keine PHP-Dateien geändert und keine Symbox-Tests ausgeführt.
+- Die Gruppenverwaltung liegt als gemeinsame Bibliotheksklasse `libs/HW20_GroupManager.php` vor.
+- `HW20_Core/module.php` bindet die Bibliotheksklasse ein. Eine zusätzliche öffentliche Core-Wrapper-Schnittstelle für die Gruppenverwaltung ist nicht vorgesehen.
+- Die Klasse wird dort, wo Gruppenfunktionen benötigt werden, direkt als Klassenobjekt verwendet.
+- Eine Batch-Methode `AddMembers()` wird ausdrücklich nicht ergänzt. Mehrere Mitglieder werden bei Bedarf durch eine aufrufende `foreach`-Schleife einzeln über `AddMember()` hinzugefügt.
+- `SetMembers()` bleibt davon klar getrennt und ersetzt weiterhin die vollständige Mitgliederliste.
 
-### 58.2 Nächste Aufgaben – verbindliche Reihenfolge
+### 58.2 Verbindliche nächste Aufgaben – Teach/Apply-Lebenszyklus
 
-**Schritt 1 – Gruppenverwaltung über Core abschließen**
-
-1. Öffentliche Core-Methoden und ihre Signaturen festlegen, die Aufrufe an `HW20_GroupManager` weiterleiten.
-2. Batch-Ergänzung mehrerer Mitglieder zu einer bestehenden Gruppe (vorgesehener Name: `AddMembers()`) fachlich und technisch festlegen. Die vorhandenen Methoden `AddMember()` und `SetMembers()` dürfen nicht verwechselt werden: `SetMembers()` ersetzt die gesamte Liste.
-3. Implementierung erst nach Abstimmung; danach lokale Prüfungen und Symbox-Laufzeittests.
-4. Dokumentation der tatsächlich implementierten Core-Aufrufe aktualisieren.
-
-**Schritt 2 – vollständigen Teach- und Apply-Lebenszyklus durchspielen**
-
-Der Ablauf soll praktisch Schritt für Schritt getestet und anschließend als verbindlicher Workflow dokumentiert werden:
+Der Ablauf wird praktisch Schritt für Schritt getestet und anschließend als verbindlicher Workflow dokumentiert:
 
 1. **Kategorie/Create/Provisioning:** vorgesehene Kategorie erkennen bzw. anlegen; benötigte Variablen und Profile erzeugen bzw. aktualisieren.
 2. **ActionRequests:** im Rahmen des Create-/Provisioning-Schritts prüfen, ob und wie die passenden ActionRequests für Bedienvariablen bereits beim Anlegen eingerichtet werden können. Dies zunächst auf den konkreten Hue-Ablauf begrenzen.
@@ -3557,3 +3549,48 @@ Ein generischer, geräteübergreifender HW20-Action-Mechanismus (z. B. Ein/Aus, 
 - Schrittweise vorgehen; Nutzer führt lokale und Symbox-Tests aus und meldet die Ergebnisse zurück.
 - Legacy-Dateien bleiben unverändert.
 - Bestehende Gruppenfunktionen und verbindliche Ident-Konventionen nicht ohne ausdrückliche Entscheidung verändern.
+
+
+## 59. Definitions-Migration – erster Schritt umgesetzt und geprüft
+
+**Stand: 21.12.2026 – GitHub-Änderungen integriert; lokale und Symbox-Prüfungen erfolgreich**
+
+### 59.1 Vorgehen und Abgrenzung
+
+Die gemeinsame Datei `libs/HW20_Definitions.php` wird schrittweise um diejenigen Definitionen ergänzt, die das aktuelle Framework tatsächlich benötigt. Es erfolgt keine historische 1:1-Übernahme des alten Symcon-Definitionsskripts.
+
+- `HW20_Secrets` bleibt separat; Zugangsdaten werden weiterhin ausschließlich dort geladen.
+- Der bisherige Include der originalen Symcon-Definitions-Datei bleibt während der Migration bestehen.
+- Die Legacy-Kopie `HW20_HueBridge/docs/legacy/HW20_Visu_Definitions.php` ist nur Referenz und bleibt unverändert.
+- Der alte Include wird erst entfernt, wenn die benötigten Definitionen vollständig migriert und ihre Abhängigkeiten geprüft sind.
+
+### 59.2 Erster migrierter Definitionsbaustein
+
+In `libs/HW20_Definitions.php` wurde `HW20_InitializeHueBridgeDefinitions(): bool` ergänzt. Die Funktion initialisiert `HW20_HUE_BRIDGES` erst, nachdem die benötigten Verbindungs-Konstanten aus `HW20_Secrets` geladen wurden.
+
+Die Konfiguration enthält weiterhin die bestehenden Bridge-Einträge `SPA` und `PENTHAUS`. IP-Adressen und API-Zugangsdaten werden nicht in die gemeinsame Definitionsdatei verschoben, sondern aus den bestehenden Secret-Konstanten übernommen.
+
+In `HW20_HueBridge/module.php` wird die Initialisierungsfunktion nach dem erfolgreichen Laden von `HW20_Secrets` aufgerufen. Bei fehlenden Voraussetzungen wird die Initialisierung mit einer Debug-Fehlermeldung abgebrochen.
+
+Die vorhandene Absicherung mit `defined('HW20_HUE_BRIDGES')` bleibt erhalten. Da einzelne Symcon-Scripts in getrennten PHP-Ausführungskontexten laufen können, ist eine erneute Definition in einem anderen Script-Kontext unproblematisch; innerhalb desselben Kontexts verhindert die Abfrage eine doppelte Definition.
+
+### 59.3 Verifikation
+
+Nach Synchronisierung des lokalen Branches wurden folgende Prüfungen erfolgreich ausgeführt:
+
+- Symbox-Runtime: Secrets geladen und Hue-Konfiguration mit den Bridges SPA und PENTHAUS erfolgreich initialisiert; die Debug-Ausgabe zeigte beide Bridge-Namen und Bridge-Keys.
+- PHPStan: ohne Fehler.
+- PHPUnit: 9 Tests, 32 Assertions erfolgreich.
+
+### 59.4 GitHub-Änderungen
+
+Alle Änderungen liegen auf `feature/dev-environment`; `main` und die Legacy-Dateien blieben unverändert.
+
+- `libs/HW20_Definitions.php`: Commit `2aedef0439be1225180448c62a3356a6837a0662`.
+- `HW20_HueBridge/module.php`: Commit `0f689611f38ea3b1cf874169dc3af0c493acb714`.
+
+### 59.5 Dokumentationsentscheidung und nächster Schritt
+
+Die bestehende API-Bedienungsanleitung `HW20_HueBridge/docs/HW20_API_BEDIENUNG.md` beschreibt die Laufzeitkommandos von `APIRequest` und wird durch diese Definitions-Migration nicht verändert. Die technische Einordnung der Migration und ihre Prüfergebnisse sind in diesem Projektstatus festgehalten.
+
+Als nächster Entwicklungsschritt wird der vereinbarte Teach-/Apply-Lebenszyklus fortgesetzt: zuerst Create/Provisioning und die dabei erforderlichen Variablen, Profile und ActionRequests untersuchen. Vor jedem Codeeingriff wird der aktuelle GitHub-Stand geprüft und die Änderung ausdrücklich abgestimmt.
