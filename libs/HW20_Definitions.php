@@ -79,6 +79,14 @@ if (!defined('HW20_FRAMEWORK_CATEGORY_ID')) {
     define('HW20_FRAMEWORK_CATEGORY_ID', 30961);
 }
 
+// Zentrale Ablage für globale HW20-Framework-Scripts.
+if (!defined('HW20_FRAMEWORK_SCRIPTS_CATEGORY_ID')) {
+    define('HW20_FRAMEWORK_SCRIPTS_CATEGORY_ID', 15084);
+}
+if (!defined('HW20_FRAMEWORK_SCRIPTS_CATEGORY_IDENT')) {
+    define('HW20_FRAMEWORK_SCRIPTS_CATEGORY_IDENT', 'HW20_FrameWorkScripts');
+}
+
 // Zentrale Hue-Objektkategorien.
 if (!defined('HW20_HUE_DATA_IDENT')) {
     define('HW20_HUE_DATA_IDENT', 'HW20_HueData');
@@ -107,6 +115,7 @@ $HW20HueIdents = [
     'HW20_HUE_IDENT_BRIGHTNESS'  => 'Hue_Brightness',
     'HW20_HUE_IDENT_COLOR_X'     => 'Hue_Color_X',
     'HW20_HUE_IDENT_COLOR_Y'     => 'Hue_Color_Y',
+    'HW20_HUE_IDENT_COLOR_RGB'   => 'Hue_Color_RGB',
     'HW20_HUE_IDENT_MIREK'       => 'Hue_Mirek',
     'HW20_HUE_IDENT_MIREK_VALID' => 'Hue_MirekValid',
     'HW20_HUE_IDENT_LAST_UPDATE' => 'Hue_LastUpdate',
@@ -140,6 +149,7 @@ $HW20HueVariableBits = [
     'HW20_HUE_VAR_BRIGHTNESS'  => 1 << 6,
     'HW20_HUE_VAR_COLOR_X'     => 1 << 7,
     'HW20_HUE_VAR_COLOR_Y'     => 1 << 8,
+    'HW20_HUE_VAR_COLOR_RGB'   => 1 << 18,
     'HW20_HUE_VAR_MIREK'       => 1 << 9,
     'HW20_HUE_VAR_MIREK_VALID' => 1 << 10,
     'HW20_HUE_VAR_LAST_UPDATE' => 1 << 11,
@@ -169,7 +179,7 @@ if (!defined('HW20_HUE_VAR_DEFAULT')) {
 
 // Vollständige historische Bitmaske einschließlich der reservierten Bits 13/14.
 if (!defined('HW20_HUE_VAR_ALL')) {
-    define('HW20_HUE_VAR_ALL', 0x3FFFF);
+    define('HW20_HUE_VAR_ALL', 0x7FFFF);
 }
 
 // Zentrale Definition der aktuell unterstützten nativen Hue-Variablen.
@@ -239,6 +249,13 @@ if (!defined('HW20_HUE_VARIABLE_DEFINITIONS')) {
             'type' => 'float',
             'profile' => '',
             'default' => 0.0
+        ],
+        HW20_HUE_VAR_COLOR_RGB => [
+            'ident' => HW20_HUE_IDENT_COLOR_RGB,
+            'name' => 'Farbe RGB',
+            'type' => 'integer',
+            'profile' => '',
+            'default' => 0
         ],
         HW20_HUE_VAR_MIREK => [
             'ident' => HW20_HUE_IDENT_MIREK,
