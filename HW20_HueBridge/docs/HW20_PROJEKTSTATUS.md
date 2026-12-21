@@ -1,6 +1,6 @@
 # HW20 – Projektstatus
 
-**Stand:** 11.12.2026  
+**Stand:** 21.12.2026  
 **Status:** Arbeitsgrundlage für die weitere Entwicklung
 
 > Diese Datei ist der zentrale Einstiegspunkt für den aktuellen Entwicklungsstand.
@@ -3515,3 +3515,45 @@ Die manuelle Auswahl, das Überspringen nicht ausgewählter Kategorien, die Bere
 Die lokale PHPStan-Prüfung lief nach der Synchronisierung mit `[OK] No errors`. PHPUnit wurde bewusst nicht erneut ausgeführt, da im Repository keine dedizierten Tests für HW20_HueProvisioningManager vorhanden sind und der Lauf daher für diese Änderung keinen zusätzlichen Erkenntnisgewinn versprach.
 
 Es wurden für diese Dokumentationsaktualisierung keine PHP-Dateien geändert. Alle Änderungen erfolgen ausschließlich auf `feature/dev-environment`; `main` und die Legacy-Dateien bleiben unverändert.
+
+
+## 58. Arbeitssitzung – 21.12.2026: Gruppen-API und Teach/Apply-Ablauf geplant
+
+### 58.1 Geprüfter Ausgangsstand
+
+- Arbeitsbranch: `feature/dev-environment`; `main` bleibt unangetastet.
+- Die Gruppenverwaltung liegt als gemeinsame Bibliotheksklasse `libs/HW20_GroupManager.php` vor. Die Klasse enthält unter anderem `CreateGroup()`, `AddMember()` und `SetMembers()`; eine Batch-Methode `AddMembers()` ist im geprüften Quellcode noch nicht vorhanden.
+- `HW20_Core/module.json` definiert bereits den öffentlichen Funktionsprefix `HWCORE`.
+- `HW20_Core/module.php` bindet `../libs/HW20_GroupManager.php` ein, enthält derzeit aber noch keine öffentlichen Wrapper-Methoden für die Gruppenverwaltung. Die Nutzung der Klasse aus einem eigenständigen Symcon-Skript ist deshalb nicht automatisch gegeben.
+- Es wurden in dieser Sitzung keine PHP-Dateien geändert und keine Symbox-Tests ausgeführt.
+
+### 58.2 Nächste Aufgaben – verbindliche Reihenfolge
+
+**Schritt 1 – Gruppenverwaltung über Core abschließen**
+
+1. Öffentliche Core-Methoden und ihre Signaturen festlegen, die Aufrufe an `HW20_GroupManager` weiterleiten.
+2. Batch-Ergänzung mehrerer Mitglieder zu einer bestehenden Gruppe (vorgesehener Name: `AddMembers()`) fachlich und technisch festlegen. Die vorhandenen Methoden `AddMember()` und `SetMembers()` dürfen nicht verwechselt werden: `SetMembers()` ersetzt die gesamte Liste.
+3. Implementierung erst nach Abstimmung; danach lokale Prüfungen und Symbox-Laufzeittests.
+4. Dokumentation der tatsächlich implementierten Core-Aufrufe aktualisieren.
+
+**Schritt 2 – vollständigen Teach- und Apply-Lebenszyklus durchspielen**
+
+Der Ablauf soll praktisch Schritt für Schritt getestet und anschließend als verbindlicher Workflow dokumentiert werden:
+
+1. **Kategorie/Create/Provisioning:** vorgesehene Kategorie erkennen bzw. anlegen; benötigte Variablen und Profile erzeugen bzw. aktualisieren.
+2. **ActionRequests:** im Rahmen des Create-/Provisioning-Schritts prüfen, ob und wie die passenden ActionRequests für Bedienvariablen bereits beim Anlegen eingerichtet werden können. Dies zunächst auf den konkreten Hue-Ablauf begrenzen.
+3. **Teach:** ausgewählte Teilnehmer und ihre Hue-Zuordnungen auflösen, erforderliche Zustände frisch von der Bridge lesen und die Szenendaten aufbauen bzw. aktualisieren. Backup-Sicherheitsanforderungen beachten.
+4. **Apply:** den gespeicherten Teach-Stand anwenden und Variablen, Zuordnungen sowie tatsächliches Ergebnis kontrollieren.
+5. **Dokumentation:** Voraussetzungen, Reihenfolge, API-Aufrufe, erwartete Ergebnisse und Fehlerfälle festhalten.
+
+### 58.3 Zurückgestellter Architekturpunkt
+
+Ein generischer, geräteübergreifender HW20-Action-Mechanismus (z. B. Ein/Aus, Helligkeit, Farbtemperatur, RGB und CIE-x/y) bleibt ein offener Punkt. Zunächst wird nur untersucht und umgesetzt, was für den konkreten Create-/Teach-/Apply-Ablauf erforderlich ist. Eine Ausweitung auf weitere Gerätetypen erfolgt nicht ohne gesonderte Abstimmung.
+
+### 58.4 Arbeitsregeln für die Fortsetzung
+
+- Vor jedem Entwicklungsschritt den aktuellen Stand auf `feature/dev-environment` prüfen.
+- Keine Codeänderung ohne vorherige Abstimmung und ausdrückliche Zustimmung.
+- Schrittweise vorgehen; Nutzer führt lokale und Symbox-Tests aus und meldet die Ergebnisse zurück.
+- Legacy-Dateien bleiben unverändert.
+- Bestehende Gruppenfunktionen und verbindliche Ident-Konventionen nicht ohne ausdrückliche Entscheidung verändern.
