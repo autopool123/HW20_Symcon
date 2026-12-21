@@ -137,6 +137,50 @@ unset($HW20HueIdents, $HW20HueIdent, $HW20HueValue);
 
 
 // ==================================================
+// HUE BRIDGE CONFIGURATION INITIALIZATION
+// ==================================================
+
+// Baut die nicht-vertrauliche Bridge-Konfigurationsstruktur auf,
+// sobald HW20_Secrets die benötigten Verbindungs-Konstanten geladen hat.
+// Die Zugangsdaten selbst verbleiben ausschließlich in HW20_Secrets.
+if (!function_exists('HW20_InitializeHueBridgeDefinitions')) {
+    function HW20_InitializeHueBridgeDefinitions(): bool
+    {
+        if (defined('HW20_HUE_BRIDGES')) {
+            return is_array(HW20_HUE_BRIDGES) && count(HW20_HUE_BRIDGES) > 0;
+        }
+
+        $RequiredConstants = [
+            'HW20_HUE_SPA_BRIDGE_IP',
+            'HW20_HUE_SPA_API_USER',
+            'HW20_HUE_PH_BRIDGE_IP',
+            'HW20_HUE_PH_API_USER'
+        ];
+
+        foreach ($RequiredConstants as $Constant) {
+            if (!defined($Constant)) {
+                return false;
+            }
+        }
+
+        define('HW20_HUE_BRIDGES', [
+            'SPA' => [
+                'name'     => 'Hue-SPA-002-66',
+                'ip'       => HW20_HUE_SPA_BRIDGE_IP,
+                'api_user' => HW20_HUE_SPA_API_USER
+            ],
+            'PENTHAUS' => [
+                'name'     => 'Hue-Penthaus-40',
+                'ip'       => HW20_HUE_PH_BRIDGE_IP,
+                'api_user' => HW20_HUE_PH_API_USER
+            ]
+        ]);
+
+        return true;
+    }
+}
+
+// ==================================================
 // HUE VARIABLE SELECTION / VARIABLE DEFINITIONS
 // ==================================================
 
