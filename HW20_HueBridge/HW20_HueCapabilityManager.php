@@ -189,8 +189,7 @@ class HW20_HueCapabilityManager
             try {
                 $Result = $FetchLight($ResourceID);
                 if (
-                    !is_array($Result)
-                    || empty($Result['ok'])
+                    empty($Result['ok'])
                     || !isset($Result['data'][0])
                 ) {
                     return [
