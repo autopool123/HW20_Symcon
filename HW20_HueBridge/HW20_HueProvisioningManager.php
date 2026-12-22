@@ -180,7 +180,7 @@ class HW20_HueProvisioningManager
         if ($Device === null) {
             foreach ($Context['zones'] as $Record) {
                 $Ident = 'HUE_' . $BridgeKey . '_ZONE_' . $this->SanitizeIdent((string)$Record['id']);
-                if ($Ident === IPS_GetIdent($ObjectID)) {
+                if ($Ident === IPS_GetObject($ObjectID)['ObjectIdent']) {
                     $Zone = $Record;
                     break;
                 }
