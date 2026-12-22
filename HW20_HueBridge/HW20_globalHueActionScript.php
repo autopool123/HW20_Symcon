@@ -195,8 +195,8 @@ try {
     if ($Ident !== 'Hue_Color_RGB') {
         match ($Ident) {
             'Hue_On' => SetValueBoolean($VariableID, (bool)$Value),
-            'Hue_Brightness' => SetValueFloat($VariableID, (float)($Result['hue']['effective_settings']['brightness'] ?? $Value)),
-            'Hue_Mirek' => SetValueInteger($VariableID, (int)($Result['hue']['effective_settings']['mirek'] ?? $Value)),
+            'Hue_Brightness' => SetValueFloat($VariableID, (float)($Result['effective_settings']['brightness'] ?? $Result['hue']['effective_settings']['brightness'] ?? $Value)),
+            'Hue_Mirek' => SetValueInteger($VariableID, (int)($Result['effective_settings']['mirek'] ?? $Result['hue']['effective_settings']['mirek'] ?? $Value)),
             default => null
         };
     }
