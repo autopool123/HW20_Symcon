@@ -10,10 +10,15 @@ declare(strict_types=1);
 class HW20_HueControlManager
 {
     private HW20_HueApi $HueApi;
+    private HW20_HueCapabilityManager $CapabilityManager;
 
-    public function __construct(HW20_HueApi $HueApi)
-    {
+    public function __construct(
+        HW20_HueApi $HueApi,
+        ?HW20_HueCapabilityManager $CapabilityManager = null
+    ) {
         $this->HueApi = $HueApi;
+        $this->CapabilityManager = $CapabilityManager
+            ?? new HW20_HueCapabilityManager();
     }
 
     /**
@@ -463,7 +468,7 @@ class HW20_HueControlManager
                     ['resource_id' => $LightID, 'details' => $LightResult]
                 );
             }
-            $Capabilities[$LightID] = $this->ExtractCapabilities($LightResult['resource']);
+            $Capabilities[$LightID] = $this->ExtractCapabilities($BridgeKey, $LightResult['resource']);
         }
 
         $CapabilityProblems = $this->ValidateCapabilities($Settings, $Capabilities);
@@ -608,7 +613,7 @@ class HW20_HueControlManager
         }
 
         $Capabilities = [
-            $ResourceID => $this->ExtractCapabilities($LightResult['resource'])
+            $ResourceID => $this->ExtractCapabilities($BridgeKey, $LightResult['resource'])
         ];
 
         $CapabilityProblems = $this->ValidateCapabilities($Settings, $Capabilities);
@@ -699,73 +704,22 @@ class HW20_HueControlManager
         return $Resources;
     }
 
-    private function ExtractCapabilities(array $Light): array
+    private function ExtractCapabilities(string $BridgeKey, array $Light): array
     {
-        $ColorTemperature = $Light['color_temperature'] ?? [];
-        $Schema = $ColorTemperature['mirek_schema'] ?? [];
-
-        $HasMirekRange =
-            isset($Schema['mirek_minimum'], $Schema['mirek_maximum'])
-            && is_numeric($Schema['mirek_minimum'])
-            && is_numeric($Schema['mirek_maximum']);
-
-        $Minimum = $HasMirekRange ? (float)$Schema['mirek_minimum'] : null;
-        $Maximum = $HasMirekRange ? (float)$Schema['mirek_maximum'] : null;
-
-        $Plausible =
-            $HasMirekRange
-            && $Minimum >= 153
-            && $Maximum <= 500
-            && $Minimum <= $Maximum;
-
-        return [
-            'name' => (string)($Light['metadata']['name'] ?? ''),
-            'on_off' => isset($Light['on']['on']),
-            'dimming' => isset($Light['dimming']['brightness']),
-            'min_dim_level' => $Light['dimming']['min_dim_level'] ?? null,
-            'xy_color' => isset($Light['color']['xy']) && is_array($Light['color']['xy']),
-            'color_temperature' => $HasMirekRange,
-            'color_temperature_usable' => $Plausible,
-            'mirek_minimum' => $Minimum,
-            'mirek_maximum' => $Maximum
-        ];
+        $ResourceID = trim((string)($Light['id'] ?? ''));
+        return $this->CapabilityManager->ExtractCapabilities(
+            $BridgeKey,
+            $ResourceID,
+            $Light
+        );
     }
 
     private function ValidateCapabilities(array $Settings, array $Capabilities): array
     {
-        $Problems = [];
-
-        foreach ($Capabilities as $ResourceID => $Cap) {
-            $Name = $Cap['name'] !== '' ? $Cap['name'] : $ResourceID;
-
-            $Checks = [
-                'on' => ['on_off', 'Ein/Aus'],
-                'brightness' => ['dimming', 'Dimmen'],
-                'xy' => ['xy_color', 'XY-Farbe']
-            ];
-
-            foreach ($Checks as $Setting => [$Capability, $Label]) {
-                if (array_key_exists($Setting, $Settings) && empty($Cap[$Capability])) {
-                    $Problems[] = [
-                        'resource_id' => $ResourceID,
-                        'name' => $Name,
-                        'reason' => $Label . ' wird nicht unterstützt.'
-                    ];
-                }
-            }
-
-            if (array_key_exists('mirek', $Settings)) {
-                if (empty($Cap['color_temperature']) || empty($Cap['color_temperature_usable'])) {
-                    $Problems[] = [
-                        'resource_id' => $ResourceID,
-                        'name' => $Name,
-                        'reason' => 'Kein zuverlässig nutzbarer Farbtemperaturbereich.'
-                    ];
-                }
-            }
-        }
-
-        return $Problems;
+        return $this->CapabilityManager->ValidateSettings(
+            $Settings,
+            $Capabilities
+        );
     }
 
     private function ApplyCommonLimits(array $Settings, array $Capabilities, bool $AllowMissingBrightnessMinimum = false): array
