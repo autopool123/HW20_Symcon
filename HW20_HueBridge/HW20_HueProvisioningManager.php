@@ -1026,7 +1026,9 @@ class HW20_HueProvisioningManager
             $Mask |= HW20_HUE_VAR_BRIGHTNESS;
         }
         if (array_key_exists('color', $GroupedLight)) {
-            $Mask |= HW20_HUE_VAR_COLOR_X | HW20_HUE_VAR_COLOR_Y;
+            $Mask |= HW20_HUE_VAR_COLOR_X
+                | HW20_HUE_VAR_COLOR_Y
+                | HW20_HUE_VAR_COLOR_RGB;
         }
         if (array_key_exists('color_temperature', $GroupedLight)) {
             $Mask |= HW20_HUE_VAR_MIREK | HW20_HUE_VAR_MIREK_VALID;
