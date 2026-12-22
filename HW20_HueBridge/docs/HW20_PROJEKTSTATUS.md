@@ -3765,3 +3765,119 @@ Kann eine erforderliche neue Capability nicht vollständig gelesen werden, wird 
 5. PHP-Syntaxprüfung, PHPStan, PHPUnit und Symbox-Laufzeittests durchführen.
 
 **Verifikation:** Die GitHub-Änderungen sind eingecheckt. Es wurden in dieser Sitzung keine PHP-Lint-, PHPStan-, PHPUnit- oder Symbox-Tests ausgeführt. Die Implementierung ist daher eine erste Integrationsstufe und noch nicht als abgeschlossen freigegeben.
+
+
+## 63. Zentrale Hue-Capabilities – lokale Prüfungen und erster Symbox-Lauf
+
+**Stand: 22.12.2026 – lokale Qualitätsprüfungen und zwei erfolgreiche Symbox-Aktualisierungen**
+
+### 63.1 Lokale Prüfungen
+
+Nach dem Abruf des Branches `feature/dev-environment` wurden die drei betroffenen PHP-Dateien syntaktisch geprüft:
+
+- `HW20_HueBridge/HW20_HueCapabilityManager.php`
+- `HW20_HueBridge/HW20_HueControlManager.php`
+- `HW20_HueBridge/module.php`
+
+Alle drei Aufrufe von `php -l` meldeten `No syntax errors detected`.
+
+PHPStan meldete zunächst, dass `HW20_HueCapabilityManager` nicht als analysierte Klasse bekannt war. Die lokale Konfiguration `phpstan.neon` enthielt die CapabilityManager-Datei nicht unter `paths`. Nach Aufnahme der Datei in die lokale Analyse wurde ein redundanter `is_array()`-Check beanstandet. Da der Callback-Rückgabewert bereits per PHPDoc als Array typisiert ist, wurde die redundante Prüfung in `BuildBridgeCapabilities()` entfernt.
+
+Die beiden gezielten Korrekturen am CapabilityManager wurden auf `feature/dev-environment` committed:
+
+- `a572443075502836ffeecf345fad5f7f77d9ceaf` – redundante Prüfung von `$Result['data'][0]` entfernt.
+- `18de2318089425a3195e9d272fa671b2a2e00450` – redundante Prüfung `is_array($Result)` entfernt.
+
+Danach meldete `vendor\\bin\\phpstan analyse --no-progress`:
+`[OK] No errors`.
+
+Der Nutzer bestätigte anschließend auch PHPUnit als vollständig fehlerfrei. Die genaue Testanzahl wurde für diesen Lauf nicht mitgeteilt.
+
+### 63.2 Erster Symbox-Lauf
+
+Auf der Symbox wurde die Aktualisierung gezielt für `PENTHAUS` über die Modulinstanz-ID `51040` ausgelöst:
+
+```php
+$BridgeInstanceID = 51040;
+$Request = [
+    'bridge' => 'PENTHAUS',
+    'update_inventory' => true
+];
+IPS_RequestAction(
+    $BridgeInstanceID,
+    'APIRequest',
+    json_encode($Request, JSON_THROW_ON_ERROR)
+);
+```
+
+Die Rückgabe war erfolgreich:
+
+- `ok = true`
+- `saved = true`
+- Aktualisierungszeitpunkt: `2026-12-22T20:58:02+01:00`
+- PENTHAUS: 41 Devices, 8 Rooms, 20 Zones
+- `provisioning_ok = true`
+- Provisionierung: 35 Devices aktualisiert, 6 übersprungen; 3 Zones aktualisiert, 17 übersprungen; keine neuen Objekte angelegt.
+
+Die Variablenprüfung bestätigte:
+
+- `APIRequest`: ID 49405
+- `APIResponse`: ID 27235
+- `HueInventory`: ID 15450, Länge 130148 Zeichen
+- `HueCapabilities`: ID 24313, Länge 43058 Zeichen
+
+Damit ist bestätigt, dass beide JSON-Dokumente als Symcon-String-Variablen vorhanden und befüllt sind. `HueCapabilities` ist derzeit eine IP-Symcon-Variable, keine separate Datei auf dem Dateisystem.
+
+### 63.3 Wiederholungslauf
+
+Ein zweiter gezielter `update_inventory`-Aufruf für `PENTHAUS` war ebenfalls erfolgreich:
+
+- `ok = true`
+- `saved = true`
+- Aktualisierungszeitpunkt: `2026-12-22T21:04:05+01:00`
+- erneut 41 Devices, 8 Rooms und 20 Zones
+- `provisioning_ok = true`
+- erneut 35 Devices und 3 Zones aktualisiert; keine neuen Objekte angelegt.
+
+Die anschließende Auswertung von `HueCapabilities` ergab für PENTHAUS:
+
+- `light_count = 40`
+- gespeicherte Light-Einträge: 40
+- `generated_at = 2026-12-22T21:04:05+01:00`
+
+Die Differenz zwischen 41 Devices und 40 Light-Ressourcen ist erwartungsgemäß möglich, da nicht jedes Hue-Device einen Service vom Typ `light` besitzt.
+
+### 63.4 Was damit nachgewiesen ist – und was noch offen bleibt
+
+Nachgewiesen sind:
+- PHP-Syntaxprüfung der drei Dateien erfolgreich.
+- PHPStan erfolgreich ohne Fehler.
+- PHPUnit vom Nutzer als fehlerfrei bestätigt.
+- `HueCapabilities` wird angelegt und mit 40 Light-Datensätzen für PENTHAUS gefüllt.
+- Zwei aufeinanderfolgende Inventory-/Capability-Aktualisierungen und die anschließende Provisionierung waren erfolgreich.
+
+Noch nicht nachgewiesen ist, dass beim zweiten Lauf tatsächlich keine Hue-GET-Abfragen für die bereits bekannten 40 Light-IDs mehr stattfinden. Der Code übernimmt vorhandene Einträge anhand der Resource-ID; der neue Zeitstempel zeigt lediglich, dass der Bridge-Capability-Datensatz erneut geschrieben wurde. Für einen belastbaren Nachweis ist eine gezielte Messung/Diagnose der Fetch-Aufrufe erforderlich.
+
+Der Fehlerfall einer nicht erreichbaren Bridge wurde noch nicht getestet. Insbesondere muss noch praktisch geprüft werden, dass bei fehlgeschlagener Capability-Ermittlung weder `HueInventory` noch `HueCapabilities` verändert werden.
+
+### 63.5 Nächste Schritte
+
+1. **Capability-Wiederverwendung nachweisen:** Anzahl der tatsächlich ausgeführten Light-GET-Aufrufe beim zweiten Lauf messen; keine bloße Schlussfolgerung aus dem Ergebnis-JSON ziehen.
+2. **Fehlerfall testen:** Mit kontrolliertem Testaufbau eine Bridge bzw. eine neue Light-Abfrage unerreichbar machen und vor/nach dem Lauf beide Variableninhalte vergleichen. Keine produktive Bridge unvorbereitet abschalten.
+3. **ProvisioningManager analysieren:** Auf GitHub die aktuelle Implementierung von `GetDeviceMask()`, `GetZoneMask()` und sämtlichen Aufrufern prüfen. Noch keine Signaturen oder Implementierungen ändern.
+4. **Device-Mask:** Ermitteln, wie die zentrale Capability-Struktur zuverlässig zur Light-Resource-ID des Devices zugeordnet wird.
+5. **Zone-Mask:** Erst untersuchen, wie die zugehörigen Light-Ressourcen der Zone aufgelöst und deren Fähigkeiten aggregiert werden. Keine Capability-Eigenschaften allein aus dem `grouped_light`-Objekt ableiten, ohne den tatsächlichen Datenfluss zu prüfen.
+6. Danach einen konkreten, kleinen Umsetzungsvorschlag abstimmen und erst nach ausdrücklicher Zustimmung implementieren.
+
+### 63.6 Wiedereinstieg für den nächsten Chat
+
+- Repository: `autopool123/HW20_Symcon`
+- Branch: `feature/dev-environment`
+- Verbindlicher Projektstatus: diese Datei, Abschnitt 63; Architekturgrundlage Abschnitt 62.
+- Letzter dokumentierter PHPStan-Fehler ist mit Commit `18de231` behoben; lokaler PHPStan-Lauf danach ohne Fehler.
+- Lokale Syntaxprüfung, PHPStan und PHPUnit sind erfolgreich.
+- Symbox: Bridge-Instanz `51040`, Bridge-Key `PENTHAUS`; Inventory-ID `15450`, Capabilities-ID `24313`.
+- Letzter erfolgreicher Aktualisierungslauf: `2026-12-22T21:04:05+01:00`.
+- Capability-Bestand PENTHAUS: 40 Light-Ressourcen.
+- Nächste Aufgabe: zuerst GitHub-Stand prüfen, dann ProvisioningManager-Masken und Aufrufer untersuchen. Keine Codeänderung ohne vorherige Abstimmung und ausdrückliche Zustimmung.
+- `main`, verbindliche Hue-Ident-Konventionen und Legacy-Dateien bleiben unangetastet.
