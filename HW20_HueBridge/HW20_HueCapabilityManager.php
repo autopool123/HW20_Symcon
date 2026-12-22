@@ -1,0 +1,172 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Zentrale fachliche Verarbeitung statischer Hue-Light-Capabilities.
+ *
+ * Laufzeitwerte (z. B. mirek_valid, aktueller Mirek-Wert, Helligkeit und
+ * Farbmodus) sind ausdrücklich nicht Bestandteil dieses Modells.
+ */
+class HW20_HueCapabilityManager
+{
+    public const SCHEMA_VERSION = 1;
+
+    /**
+     * Extrahiert ausschließlich statische Fähigkeiten einer Hue-Light-Ressource.
+     *
+     * @return array<string,mixed>
+     */
+    public function ExtractCapabilities(
+        string $BridgeKey,
+        string $ResourceID,
+        array $Light
+    ): array {
+        $BridgeKey = strtoupper(trim($BridgeKey));
+        $ResourceID = trim($ResourceID);
+
+        if ($BridgeKey === '' || $ResourceID === '') {
+            throw new InvalidArgumentException('BridgeKey und Hue-Resource-ID dürfen nicht leer sein.');
+        }
+
+        if (($Light['id'] ?? null) !== $ResourceID) {
+            throw new InvalidArgumentException('Die Light-Ressource passt nicht zur angeforderten Hue-ID.');
+        }
+
+        $Dimming = is_array($Light['dimming'] ?? null) ? $Light['dimming'] : [];
+        $Color = is_array($Light['color'] ?? null) ? $Light['color'] : [];
+        $XY = is_array($Color['xy'] ?? null) ? $Color['xy'] : [];
+        $Gamut = is_array($Color['gamut'] ?? null) ? $Color['gamut'] : [];
+        $Temperature = is_array($Light['color_temperature'] ?? null)
+            ? $Light['color_temperature']
+            : [];
+        $Schema = is_array($Temperature['mirek_schema'] ?? null)
+            ? $Temperature['mirek_schema']
+            : [];
+
+        $HasMirekRange =
+            isset($Schema['mirek_minimum'], $Schema['mirek_maximum'])
+            && is_numeric($Schema['mirek_minimum'])
+            && is_numeric($Schema['mirek_maximum']);
+
+        $Minimum = $HasMirekRange ? (float)$Schema['mirek_minimum'] : null;
+        $Maximum = $HasMirekRange ? (float)$Schema['mirek_maximum'] : null;
+        $Plausible = $HasMirekRange
+            && $Minimum >= 1
+            && $Maximum <= 1000
+            && $Minimum <= $Maximum;
+
+        $GamutType = $Color['gamut_type'] ?? null;
+        if (!is_string($GamutType) || trim($GamutType) === '') {
+            $GamutType = null;
+        }
+
+        $ValidGamut = $this->ValidateGamut($Gamut) ? $Gamut : null;
+
+        return [
+            'ok' => true,
+            'bridge_key' => $BridgeKey,
+            'resource_id' => $ResourceID,
+            'name' => (string)($Light['metadata']['name'] ?? ''),
+            'on_off' => array_key_exists('on', $Light)
+                && is_array($Light['on'])
+                && array_key_exists('on', $Light['on']),
+            'dimming' => array_key_exists('brightness', $Dimming),
+            'min_dim_level' => isset($Dimming['min_dim_level'])
+                && is_numeric($Dimming['min_dim_level'])
+                    ? (float)$Dimming['min_dim_level']
+                    : null,
+            'xy_color' => isset($XY['x'], $XY['y'])
+                && is_numeric($XY['x'])
+                && is_numeric($XY['y']),
+            'gamut_type' => $GamutType,
+            'gamut' => $ValidGamut,
+            'color_temperature' => $HasMirekRange,
+            'mirek_minimum' => $Minimum,
+            'mirek_maximum' => $Maximum,
+            'mirek_range_plausible' => $Plausible,
+            'color_temperature_usable' => $Plausible
+        ];
+    }
+
+    /**
+     * Prüft, ob die übergebenen Einstellungen von allen Teilnehmern unterstützt
+     * werden. Der Schlüssel des Capabilities-Arrays ist jeweils die Hue-Resource-ID.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function ValidateSettings(array $Settings, array $Capabilities): array
+    {
+        $Problems = [];
+
+        foreach ($Capabilities as $ResourceID => $Capability) {
+            $Name = (string)($Capability['name'] ?? '');
+            if ($Name === '') {
+                $Name = (string)$ResourceID;
+            }
+
+            $Checks = [
+                'on' => ['on_off', 'Ein/Aus'],
+                'brightness' => ['dimming', 'Dimmen'],
+                'xy' => ['xy_color', 'XY-Farbe']
+            ];
+
+            foreach ($Checks as $Setting => [$Field, $Label]) {
+                if (
+                    array_key_exists($Setting, $Settings)
+                    && empty($Capability[$Field])
+                ) {
+                    $Problems[] = [
+                        'resource_id' => (string)$ResourceID,
+                        'name' => $Name,
+                        'reason' => $Label . ' wird nicht unterstützt.'
+                    ];
+                }
+            }
+
+            if (
+                array_key_exists('mirek', $Settings)
+                && (
+                    empty($Capability['color_temperature'])
+                    || empty($Capability['color_temperature_usable'])
+                )
+            ) {
+                $Problems[] = [
+                    'resource_id' => (string)$ResourceID,
+                    'name' => $Name,
+                    'reason' => 'Kein zuverlässig nutzbarer Farbtemperaturbereich.'
+                ];
+            }
+        }
+
+        return $Problems;
+    }
+
+    /**
+     * Validiert ein Hue-Gamut mit den drei RGB-Eckpunkten.
+     */
+    private function ValidateGamut(array $Gamut): bool
+    {
+        foreach (['red', 'green', 'blue'] as $Color) {
+            if (
+                !isset($Gamut[$Color]['x'], $Gamut[$Color]['y'])
+                || !is_numeric($Gamut[$Color]['x'])
+                || !is_numeric($Gamut[$Color]['y'])
+            ) {
+                return false;
+            }
+
+            $X = (float)$Gamut[$Color]['x'];
+            $Y = (float)$Gamut[$Color]['y'];
+            if (
+                !is_finite($X)
+                || !is_finite($Y)
+                || $X < 0 || $X > 1
+                || $Y < 0 || $Y > 1
+            ) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}
