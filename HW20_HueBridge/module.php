@@ -19,6 +19,7 @@ require_once __DIR__ . '/HW20_HueEventProcessor.php';
 require_once __DIR__ . '/HW20_HueApi.php';
 require_once __DIR__ . '/HW20_TeachManager.php';
 require_once __DIR__ . '/HW20_HueControlManager.php';
+require_once __DIR__ . '/HW20_HueCapabilityManager.php';
 require_once __DIR__ . '/../libs/HW20_GroupManager.php';
 
 class HW20_HueBridge extends IPSModule 
