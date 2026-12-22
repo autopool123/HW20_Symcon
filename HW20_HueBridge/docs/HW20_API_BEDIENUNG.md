@@ -345,3 +345,36 @@ Damit sind Auswahl, Überspringen, Löschen, Wiederherstellen und die Aktualisie
 ## 6. Pflegehinweis
 
 Diese Anleitung bildet die im Quellcode vorhandenen Kommandos ab. Vor jeder Erweiterung oder Änderung von ProcessAPIRequest() muss diese Datei mitgeprüft und aktualisiert werden. Nicht dokumentierte oder nur temporär verwendete Testzweige dürfen nicht als dauerhaft unterstützte API-Kommandos dargestellt werden.
+
+## 2.10 Native Hue-Bedienaktionen – Ein/Aus, Helligkeit und Farbe
+
+Die nativen Bedienvariablen eines provisionierten Hue-Geräteobjekts erhalten ihre Custom Action durch die Provisionierung. Das gemeinsame Aktionsskript wird aus der Quelldatei `HW20_HueBridge/HW20_globalHueActionScript.php` in das bereits vorhandene Symcon-Script `HW20_globalHueActionScript` übertragen.
+
+Folgende Variablen werden unterstützt:
+
+| Variable | Bedienung | Verhalten |
+|---|---|---|
+| `Hue_On` | Boolean | Sichere Ein-/Ausschaltung über `set_power_safe` |
+| `Hue_Brightness` | 0 bis 100 | Sichere Helligkeitsänderung |
+| `Hue_Color_X` | Float 0 bis 1 | Lokale XY-Einstellung; kein Hue-Schreibzugriff |
+| `Hue_Color_Y` | Float 0 bis 1 | Lokale XY-Einstellung; kein Hue-Schreibzugriff |
+| `Hue_Color_RGB` | Commit-Wert `1` | Überträgt die gespeicherten X/Y-Werte gemeinsam als neue Farbe |
+| `Hue_Mirek` | Gerätespezifischer Mirek-Bereich | Sichere Farbtemperaturänderung |
+| `Hue_MirekValid` | Statusvariable | Zeigt an, ob ein gültiger Mirek-Zustand vorliegt; keine Custom Action |
+
+**Farbwahl und Übernahme**
+
+1. X und Y als lokale Einstellwerte ändern.
+2. Die RGB-Variable dient als Vorschau der aus den aktuellen X/Y-Werten berechneten Farbe.
+3. Erst durch Auslösen der RGB-Aktion mit dem reservierten Wert `1` wird die Farbe an Hue übertragen.
+
+Die RGB-Vorschau ist keine Bestätigung eines Hue-Schreibzugriffs. Erst das Ergebnis der RGB-Commit-Aktion bestätigt die Übertragung.
+
+**Farbtemperatur**
+
+Der Mirek-Wert wird gegen die Fähigkeiten und den individuellen Wertebereich der jeweiligen Leuchte geprüft. Ein vorhandenes `mirek_schema` mit Mindest- und Höchstwert ist der Nachweis der grundsätzlichen Unterstützung. `mirek = null` oder `mirek_valid = false` beschreibt dagegen nur den aktuellen Zustand.
+
+**Verifikation auf der Symbox am 22.12.2026**
+
+Am Gerät `wzi-film` (Symcon-Objekt-ID 35301) wurden Ein/Aus, Helligkeit, Mirek 300, die XY/RGB-Vorschau und der RGB-Commit erfolgreich getestet. Für die Light-Ressource wurde zuvor ein Mirek-Bereich von 153 bis 500 ausgelesen. Der Test bestätigt den Ablauf an diesem Gerät; er ersetzt keine Prüfung weiterer Leuchtenmodelle oder der vollständigen Zonenpfade.
+
