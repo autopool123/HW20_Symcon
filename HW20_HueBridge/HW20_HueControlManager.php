@@ -724,99 +724,11 @@ class HW20_HueControlManager
 
     private function ApplyCommonLimits(array $Settings, array $Capabilities, bool $AllowMissingBrightnessMinimum = false): array
     {
-        $Adjustments = [];
-
-        if (array_key_exists('brightness', $Settings)) {
-            $Minimums = [];
-            foreach ($Capabilities as $ResourceID => $Cap) {
-                $Minimum = $Cap['min_dim_level'] ?? null;
-
-                if (
-                    !is_numeric($Minimum)
-                    || !is_finite((float)$Minimum)
-                    || (float)$Minimum < 0
-                    || (float)$Minimum > 100
-                ) {
-                    if ($AllowMissingBrightnessMinimum && $Minimum === null) {
-                        continue;
-                    }
-
-                    return [
-                        'ok' => false,
-                        'error' => 'Mindesthelligkeit fehlt oder ist ungültig; Helligkeitsgrenze nicht bestimmbar.',
-                        'resource_id' => $ResourceID
-                    ];
-                }
-
-                $Minimums[] = (float)$Minimum;
-            }
-
-            // Bei Einzel-Lampen ohne von Hue gelieferten Mindestwert
-            // bleibt die bereits auf 0–100 validierte Anforderung unverändert.
-            if ($Minimums !== []) {
-                $CommonMinimum = max($Minimums);
-                $Requested = (float)$Settings['brightness'];
-                $Effective = max($CommonMinimum, min(100.0, $Requested));
-
-                if ($Effective !== $Requested) {
-                    $Settings['brightness'] = $Effective;
-                    $Adjustments['brightness'] = [
-                        'requested' => $Requested,
-                        'effective' => $Effective,
-                        'common_minimum' => $CommonMinimum,
-                        'common_maximum' => 100.0
-                    ];
-                }
-            }
-        }
-
-        if (array_key_exists('mirek', $Settings)) {
-            $Minimums = [];
-            $Maximums = [];
-
-            foreach ($Capabilities as $ResourceID => $Cap) {
-                if (!is_numeric($Cap['mirek_minimum'] ?? null) || !is_numeric($Cap['mirek_maximum'] ?? null)) {
-                    return [
-                        'ok' => false,
-                        'error' => 'Mirek-Grenzen fehlen; gemeinsamer Farbtemperaturbereich nicht bestimmbar.',
-                        'resource_id' => $ResourceID
-                    ];
-                }
-                $Minimums[] = (float)$Cap['mirek_minimum'];
-                $Maximums[] = (float)$Cap['mirek_maximum'];
-            }
-
-            $CommonMinimum = max($Minimums);
-            $CommonMaximum = min($Maximums);
-
-            if ($CommonMinimum > $CommonMaximum) {
-                return [
-                    'ok' => false,
-                    'error' => 'Die Lampen des Raums/der Zone besitzen keinen gemeinsamen Mirek-Bereich.',
-                    'common_minimum' => $CommonMinimum,
-                    'common_maximum' => $CommonMaximum
-                ];
-            }
-
-            $Requested = (float)$Settings['mirek'];
-            $Effective = max($CommonMinimum, min($CommonMaximum, $Requested));
-
-            if ($Effective !== $Requested) {
-                $Settings['mirek'] = (int)round($Effective);
-                $Adjustments['mirek'] = [
-                    'requested' => $Requested,
-                    'effective' => $Settings['mirek'],
-                    'common_minimum' => $CommonMinimum,
-                    'common_maximum' => $CommonMaximum
-                ];
-            }
-        }
-
-        return [
-            'ok' => true,
-            'settings' => $Settings,
-            'adjustments' => $Adjustments
-        ];
+        return $this->CapabilityManager->ApplyLimits(
+            $Settings,
+            $Capabilities,
+            $AllowMissingBrightnessMinimum
+        );
     }
 
     private function BuildChanges(array $Settings): array
