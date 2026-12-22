@@ -146,7 +146,7 @@ class HW20_HueProvisioningManager
             throw new RuntimeException('Hue-Objekt besitzt keine gültige Bridge-Kategorie als direkten Parent.');
         }
 
-        $ParentIdent = (string)IPS_GetIdent($ParentID);
+        $ParentIdent = (string)IPS_GetObject($ParentID)['ObjectIdent'];
         $BridgePrefix = HW20_HUE_DEVICES_BRIDGE_IDENT_PREFIX;
         if (!str_starts_with($ParentIdent, $BridgePrefix)) {
             throw new RuntimeException('Parent des ausgewählten Objekts ist keine verwaltete Hue-Bridge-Kategorie.');
@@ -162,11 +162,15 @@ class HW20_HueProvisioningManager
             $BridgeData,
             $RequestMultiple
         );
+        $BridgeParentID = $Context['bridge_parent_id'];
+        if ($BridgeParentID === null) {
+            throw new RuntimeException('Bridge-Kategorie fehlt trotz gültigem ausgewähltem Objekt.');
+        }
 
         $Device = null;
         foreach ($Context['devices'] as $Record) {
             $Ident = 'HUE_' . $BridgeKey . '_' . $this->SanitizeIdent((string)$Record['id']);
-            if ($Ident === IPS_GetIdent($ObjectID)) {
+            if ($Ident === IPS_GetObject($ObjectID)['ObjectIdent']) {
                 $Device = $Record;
                 break;
             }
@@ -203,7 +207,7 @@ class HW20_HueProvisioningManager
             );
 
             $UpdatedObjectID = $this->CreateOrUpdateDevice(
-                $Context['bridge_parent_id'],
+                $BridgeParentID,
                 $BridgeKey,
                 $Device,
                 $LightRID,
@@ -231,7 +235,7 @@ class HW20_HueProvisioningManager
                 continue;
             }
             $DeviceIdent = 'HUE_' . $BridgeKey . '_' . $this->SanitizeIdent((string)$DeviceRecord['id']);
-            $ExistingDeviceID = @IPS_GetObjectIDByIdent($DeviceIdent, $Context['bridge_parent_id']);
+            $ExistingDeviceID = @IPS_GetObjectIDByIdent($DeviceIdent, $BridgeParentID);
             if ($ExistingDeviceID !== false) {
                 $DeviceObjectIDs[$DeviceRecord['id']] = (int)$ExistingDeviceID;
                 if ($DeviceRecord['light_rid'] !== null) {
@@ -250,7 +254,7 @@ class HW20_HueProvisioningManager
         );
 
         $UpdatedObjectID = $this->CreateOrUpdateZone(
-            $Context['bridge_parent_id'],
+            $BridgeParentID,
             $BridgeKey,
             $Zone,
             $Mask,
