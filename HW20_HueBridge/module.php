@@ -1074,6 +1074,7 @@ $this->SendDebug(
                 'test_fetch_inventory',
                 'test_normalize_inventory',
                 'update_inventory',
+                'provision_object',
                 'resources'
             ] as $Candidate
         ) {
@@ -1473,6 +1474,87 @@ $this->SendDebug(
                         ? (string)$Request['bridge']
                         : null
                 );
+
+
+            // Aktualisiert gezielt ein vorhandenes Hue-Device oder eine Hue-Zone.
+            case 'provision_object':
+                $ProvisionRequest = $Request['provision_object'];
+
+                if (!is_array($ProvisionRequest)) {
+                    return [
+                        'ok' => false,
+                        'error' => 'provision_object muss ein Objekt mit object_id enthalten.'
+                    ];
+                }
+
+                $ObjectID = $ProvisionRequest['object_id'] ?? null;
+                $BridgeKey = strtoupper(trim($BridgeKey));
+
+                if (!is_int($ObjectID) || $ObjectID <= 0) {
+                    return [
+                        'ok' => false,
+                        'bridge' => $BridgeKey,
+                        'error' => 'object_id muss eine positive Integer-Objekt-ID sein.'
+                    ];
+                }
+
+                if ($BridgeKey === '') {
+                    return [
+                        'ok' => false,
+                        'object_id' => $ObjectID,
+                        'error' => 'bridge muss einen gültigen BridgeKey enthalten.'
+                    ];
+                }
+
+                $InventoryJSON = GetValueString($this->GetIDForIdent('HueInventory'));
+                $Inventory = json_decode($InventoryJSON, true);
+
+                if (
+                    !is_array($Inventory)
+                    || !isset($Inventory['bridges'])
+                    || !is_array($Inventory['bridges'])
+                    || !isset($Inventory['bridges'][$BridgeKey])
+                    || !is_array($Inventory['bridges'][$BridgeKey])
+                ) {
+                    return [
+                        'ok' => false,
+                        'bridge' => $BridgeKey,
+                        'object_id' => $ObjectID,
+                        'error' => 'Keine gültigen normalisierten Bridge-Daten in HueInventory gefunden.'
+                    ];
+                }
+
+                if (!$this->EnsureHueApi()) {
+                    return [
+                        'ok' => false,
+                        'bridge' => $BridgeKey,
+                        'object_id' => $ObjectID,
+                        'error' => 'HueApi konnte nicht initialisiert werden.'
+                    ];
+                }
+
+                try {
+                    $ProvisioningManager = new HW20_HueProvisioningManager();
+
+                    return $ProvisioningManager->ProvisionObject(
+                        $ObjectID,
+                        $Inventory['bridges'][$BridgeKey],
+                        fn(string $Key, array $Paths): array => $this->HueRequestMultiple($Key, $Paths)
+                    );
+                } catch (Throwable $Exception) {
+                    $this->SendDebug(
+                        'Hue ProvisionObject',
+                        $BridgeKey . ' / Objekt ' . $ObjectID . ': ' . $Exception->getMessage(),
+                        0
+                    );
+
+                    return [
+                        'ok' => false,
+                        'bridge' => $BridgeKey,
+                        'object_id' => $ObjectID,
+                        'errors' => [$Exception->getMessage()]
+                    ];
+                }
 
 
             // Sammelabfrage: mehrere GET-Ressourcen in einem Modulaufruf.
