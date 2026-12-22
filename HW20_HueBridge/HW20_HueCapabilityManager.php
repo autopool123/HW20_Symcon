@@ -51,8 +51,8 @@ class HW20_HueCapabilityManager
         $Minimum = $HasMirekRange ? (float)$Schema['mirek_minimum'] : null;
         $Maximum = $HasMirekRange ? (float)$Schema['mirek_maximum'] : null;
         $Plausible = $HasMirekRange
-            && $Minimum >= 1
-            && $Maximum <= 1000
+            && $Minimum >= 153
+            && $Maximum <= 500
             && $Minimum <= $Maximum;
 
         $GamutType = $Color['gamut_type'] ?? null;
