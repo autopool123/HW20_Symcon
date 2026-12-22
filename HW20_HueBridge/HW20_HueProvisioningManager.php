@@ -119,6 +119,158 @@ class HW20_HueProvisioningManager
     }
 
     /**
+     * Aktualisiert genau ein bereits vorhandenes Hue-Objekt anhand seiner Symcon-ID.
+     *
+     * Die vollständige Bridge-Vorbereitung bleibt vorgeschaltet. Dadurch gelten
+     * dieselben Inventory-, Identitäts-, Kollisions- und API-Prüfungen wie bei
+     * ProvisionBridge(). Es werden jedoch ausschließlich die Daten des
+     * ausgewählten Objekts geschrieben.
+     *
+     * @param int      $ObjectID
+     * @param array    $BridgeData Normalisierte Daten der zugehörigen Bridge
+     * @param callable $RequestMultiple Signatur: fn(string $bridge, array $paths): array
+     */
+    public function ProvisionObject(
+        int $ObjectID,
+        array $BridgeData,
+        callable $RequestMultiple
+    ): array {
+        if (!IPS_ObjectExists($ObjectID)
+            || IPS_GetObject($ObjectID)['ObjectType'] !== OBJECTTYPE_CATEGORY) {
+            throw new InvalidArgumentException('Ausgewähltes Hue-Objekt ist keine vorhandene Kategorie: ' . $ObjectID);
+        }
+
+        $ParentID = IPS_GetParent($ObjectID);
+        if (!IPS_ObjectExists($ParentID)
+            || IPS_GetObject($ParentID)['ObjectType'] !== OBJECTTYPE_CATEGORY) {
+            throw new RuntimeException('Hue-Objekt besitzt keine gültige Bridge-Kategorie als direkten Parent.');
+        }
+
+        $ParentIdent = (string)IPS_GetIdent($ParentID);
+        $BridgePrefix = HW20_HUE_DEVICES_BRIDGE_IDENT_PREFIX;
+        if (!str_starts_with($ParentIdent, $BridgePrefix)) {
+            throw new RuntimeException('Parent des ausgewählten Objekts ist keine verwaltete Hue-Bridge-Kategorie.');
+        }
+
+        $BridgeKey = strtoupper(substr($ParentIdent, strlen($BridgePrefix)));
+        if ($BridgeKey === '' || $this->FindBridgeParentID($BridgeKey) !== $ParentID) {
+            throw new RuntimeException('Bridge-Kategorie des ausgewählten Objekts konnte nicht eindeutig zugeordnet werden.');
+        }
+
+        $Context = $this->PrepareBridgeProvisioning(
+            $BridgeKey,
+            $BridgeData,
+            $RequestMultiple
+        );
+
+        $Device = null;
+        foreach ($Context['devices'] as $Record) {
+            $Ident = 'HUE_' . $BridgeKey . '_' . $this->SanitizeIdent((string)$Record['id']);
+            if ($Ident === IPS_GetIdent($ObjectID)) {
+                $Device = $Record;
+                break;
+            }
+        }
+
+        $Zone = null;
+        if ($Device === null) {
+            foreach ($Context['zones'] as $Record) {
+                $Ident = 'HUE_' . $BridgeKey . '_ZONE_' . $this->SanitizeIdent((string)$Record['id']);
+                if ($Ident === IPS_GetIdent($ObjectID)) {
+                    $Zone = $Record;
+                    break;
+                }
+            }
+        }
+
+        if ($Device === null && $Zone === null) {
+            throw new RuntimeException(
+                'Das ausgewählte Objekt ist im HueInventory der Bridge nicht enthalten oder seine Identität stimmt nicht überein.'
+            );
+        }
+
+        if ($Device !== null) {
+            $LightRID = $Device['light_rid'];
+            $LightResource = $LightRID !== null
+                ? $Context['api_resources']['light/' . $LightRID]['data'][0]
+                : [];
+            $State = $this->ExtractState($LightResource);
+            $Mask = $this->GetDeviceMask($LightResource, $LightRID !== null);
+            $Groups = $this->GetDeviceGroupRefs(
+                $Context['bridge_data'],
+                $Device['id'],
+                $LightRID
+            );
+
+            $UpdatedObjectID = $this->CreateOrUpdateDevice(
+                $Context['bridge_parent_id'],
+                $BridgeKey,
+                $Device,
+                $LightRID,
+                $Groups,
+                $Mask,
+                $State
+            );
+
+            return [
+                'ok' => true,
+                'bridge' => $BridgeKey,
+                'object_id' => $UpdatedObjectID,
+                'resource_type' => 'device',
+                'hue_id' => $Device['id'],
+                'created' => $this->WasCreated,
+                'updated' => !$this->WasCreated
+            ];
+        }
+
+        // Für die Referenz einer Zone werden vorhandene Device-Objekt-IDs
+        // aufgelöst, ohne diese Devices selbst zu provisionieren oder zu ändern.
+        $DeviceObjectIDs = [];
+        foreach ($Context['devices'] as $DeviceRecord) {
+            if (empty($DeviceRecord['symcon_category_exists'])) {
+                continue;
+            }
+            $DeviceIdent = 'HUE_' . $BridgeKey . '_' . $this->SanitizeIdent((string)$DeviceRecord['id']);
+            $ExistingDeviceID = @IPS_GetObjectIDByIdent($DeviceIdent, $Context['bridge_parent_id']);
+            if ($ExistingDeviceID !== false) {
+                $DeviceObjectIDs[$DeviceRecord['id']] = (int)$ExistingDeviceID;
+                if ($DeviceRecord['light_rid'] !== null) {
+                    $DeviceObjectIDs[$DeviceRecord['light_rid']] = (int)$ExistingDeviceID;
+                }
+            }
+        }
+
+        $GroupedResource = $Context['api_resources']['grouped_light/' . $Zone['grouped_light_id']]['data'][0];
+        $State = $this->ExtractState($GroupedResource);
+        $Mask = $this->GetZoneMask($GroupedResource);
+        $Reference = $this->GetZoneReference(
+            $Zone,
+            $Context['device_by_light'],
+            $DeviceObjectIDs
+        );
+
+        $UpdatedObjectID = $this->CreateOrUpdateZone(
+            $Context['bridge_parent_id'],
+            $BridgeKey,
+            $Zone,
+            $Mask,
+            $State,
+            $Reference,
+            $Context['device_by_light']
+        );
+
+        return [
+            'ok' => true,
+            'bridge' => $BridgeKey,
+            'object_id' => $UpdatedObjectID,
+            'resource_type' => 'zone',
+            'hue_id' => $Zone['id'],
+            'created' => $this->WasCreated,
+            'updated' => !$this->WasCreated
+        ];
+    }
+
+    /**
      * Bereitet die Provisionierung vollständig vor, ohne Symcon-Objekte zu verändern.
      *
      * Inventar, Identitäten, vorhandene Objektstruktur und benötigte Hue-API-
