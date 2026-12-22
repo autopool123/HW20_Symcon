@@ -192,7 +192,6 @@ class HW20_HueCapabilityManager
                     !is_array($Result)
                     || empty($Result['ok'])
                     || !isset($Result['data'][0])
-                    || !is_array($Result['data'][0])
                 ) {
                     return [
                         'ok' => false,
