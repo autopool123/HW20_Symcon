@@ -56,10 +56,7 @@ function HW20_HueActionXYToRGB(float $X, float $Y): int
     return ($Gamma($Red) << 16) | ($Gamma($Green) << 8) | $Gamma($Blue);
 }
 
-if (
-    !isset($_IPS['SENDER'], $_IPS['VARIABLE'], $_IPS['VALUE'])
-    || !in_array($_IPS['SENDER'], ['Action', 'WebFront'], true)
-) {
+if (!isset($_IPS['SENDER'], $_IPS['VARIABLE'], $_IPS['VALUE'])) {
     throw new RuntimeException('Das Hue-Aktionsskript wurde nicht durch eine Variablenaktion gestartet.');
 }
 
@@ -127,10 +124,6 @@ switch ($Ident) {
     case 'Hue_Mirek':
         if (!is_numeric($Value) || (int)$Value < 153 || (int)$Value > 500) {
             throw new InvalidArgumentException('Farbtemperatur muss zwischen 153 und 500 Mirek liegen.');
-        }
-        $ValidID = @IPS_GetObjectIDByIdent('Hue_MirekValid', $ObjectID);
-        if ($ValidID !== false && !GetValueBoolean($ValidID)) {
-            throw new RuntimeException('Die Hue-Lampe meldet keinen gültigen Farbtemperaturbereich.');
         }
         $Settings['mirek'] = (int)$Value;
         break;
