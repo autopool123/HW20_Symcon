@@ -665,6 +665,23 @@ class HW20_HueDeviceManager
             if ($ID !== false) {
                 SetValueFloat($ID, $XY['y']);
             }
+
+            // RGB wird auch bei Zone-SSE-Ereignissen aus dem neuen XY-Zustand berechnet.
+            $RGBID = @IPS_GetObjectIDByIdent(
+                HW20_HUE_IDENT_COLOR_RGB,
+                $GroupObjectID
+            );
+
+            if (
+                $RGBID !== false
+                && is_numeric($XY['x'] ?? null)
+                && is_numeric($XY['y'] ?? null)
+            ) {
+                SetValueInteger(
+                    $RGBID,
+                    $this->ConvertXYToRGB((float)$XY['x'], (float)$XY['y'])
+                );
+            }
         }
 
         // Farbtemperatur (Mirek)
