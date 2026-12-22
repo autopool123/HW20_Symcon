@@ -3639,3 +3639,83 @@ Noch nicht ausgeführt:
 6. Negativtest: Ein vorhandenes, nicht mit dem HW20-Marker gekennzeichnetes Aktionsskript darf nicht überschrieben werden.
 
 Die Implementierung gilt erst nach diesen Prüfungen als abgeschlossen.
+
+## 61. Native Hue-Farbsteuerung – vollständiger Symbox-Funktionstest
+
+**Stand: 22.12.2026 – Implementierung, lokale Prüfungen und praktische Symbox-Tests erfolgreich**
+
+### 61.1 Implementierung und Provisionierung
+
+- Das gemeinsame Aktionsskript liegt als Quelldatei in `HW20_HueBridge/HW20_globalHueActionScript.php`.
+- `HW20_HueProvisioningManager::ConfigureVariableActions()` überträgt den Skriptinhalt in das bereits vorhandene Symcon-Script `HW20_globalHueActionScript` und weist dieses den tatsächlich vorhandenen Hue-Bedienvariablen als Custom Action zu.
+- Ein vorhandener, nicht leerer Scriptinhalt ohne HW20-Marker wird nicht überschrieben.
+- Die Provisionierung legt keine neue Script-Kategorie und kein zusätzliches Scriptobjekt an. Die bestehende Scriptstruktur wird verwendet.
+- Auf dem getesteten Hue-Geräteobjekt `wzi-film` (Symcon-Objekt-ID 35301) wurden die Custom Actions für `Hue_On`, `Hue_Brightness`, `Hue_Color_X`, `Hue_Color_Y`, `Hue_Color_RGB` und `Hue_Mirek` bestätigt. `Hue_MirekValid` bleibt eine reine Statusvariable.
+
+### 61.2 Bediensemantik
+
+- Ein/Aus, Helligkeit und Mirek werden über `set_power_safe` an die vorhandene sichere Steuerungslogik des `HW20_HueControlManager` übergeben.
+- X und Y sind lokale Einstellwerte. Ihre Änderung aktualisiert die RGB-Vorschau, löst aber keinen Hue-Schreibzugriff aus.
+- Die RGB-Aktion verwendet ausschließlich den reservierten Commit-Wert `1`. Sie überträgt die gespeicherten X/Y-Koordinaten gemeinsam an die Hue-Bridge.
+- Die Farbtemperatur wird als Mirek-Wert übertragen. Der individuelle zulässige Bereich wird von der Safe-Steuerung anhand der Hue-Ressource geprüft.
+- Die RGB-Vorschau wird außerdem bei eingehenden XY-Zustandswerten in `ApplyDeviceState()` bzw. `ApplyGroupState()` neu berechnet. Die Berechnung aktualisiert nur die Symcon-Variable und löst keine Hue-Aktion aus.
+
+### 61.3 Praktische Testergebnisse
+
+Die folgenden Funktionen wurden auf der Symbox am Gerät `wzi-film` erfolgreich getestet:
+
+- Ein/Aus: erfolgreich geschaltet.
+- Helligkeit: Änderung erfolgreich; Anzeige plausibel.
+- Farbtemperatur: Mirek-Wert 300 erfolgreich übertragen.
+- Farbtemperaturstatus: `Hue_MirekValid` wurde auf wahr gesetzt.
+- XY/RGB-Vorschau: Nach der Farbtemperaturänderung wurden XY-Werte und ein RGB-Wert berechnet und in Symcon angezeigt.
+- RGB-Commit: Die vorbereitete RGB-Farbe wurde über die RGB-Aktion an Hue übernommen; der Nutzer bestätigte den Test als erfolgreich.
+
+Beim vorherigen direkten GET der Light-Ressource wurde für `color_temperature.mirek_schema` der individuelle Bereich 153 bis 500 Mirek ausgelesen. Der zuvor gelesene Zustand `mirek = null` und `mirek_valid = false` bedeutete nicht, dass die Leuchte keine Farbtemperatur unterstützt; das Schema war vorhanden.
+
+### 61.4 Verifikation und Abgrenzung
+
+- Der Nutzer hat nach dem Pull die lokale PHP-Syntaxprüfung, PHPStan und PHPUnit erfolgreich ausgeführt.
+- Die oben genannten Bedienfunktionen wurden anschließend praktisch auf der Symbox getestet.
+- Der vollständige Farbsteuerungszyklus gilt damit für das geprüfte Gerät als erfolgreich.
+- Ein Test an weiteren Gerätemodellen sowie ein vollständiger Test der SSE-Farbaktualisierung für eine Hue-Zone sind damit nicht automatisch nachgewiesen.
+- Es wurden für diese Statusaufnahme keine PHP-Dateien geändert.
+
+### 61.5 Capability-Bestand – Ausgangspunkt für die nächste Arbeitssitzung
+
+Die Capability-Funktionen existierten bereits in der Legacy-API und sind dort konkret dokumentiert:
+
+- `HW20_HueReadLightCapabilities()` liest eine einzelne Light-Ressource und extrahiert unter anderem Ein/Aus, Dimming, Mindesthelligkeit, XY-Farbe, Gamut sowie den Mirek-Bereich und dessen Plausibilität.
+- `HW20_HueRefreshCapabilitiesCache()` ermittelt die Fähigkeiten aller Lampen einer Bridge und aktualisiert den Bridge-spezifischen Eintrag im zentralen JSON-Cache. Bei unvollständiger Ermittlung wird kein Teil-Cache gespeichert.
+- `HW20_HueGetCachedLightCapabilities()` liest den Cache für Bridge-Key und Light-Resource-ID.
+- Die Legacy-Funktion `HW20_HueSetLightSafe()` verwendete diesen Cache für die Capability-Prüfung vor dem Schreiben.
+
+Der aktuelle aktive Code besitzt bereits eine andere, funktionierende Form der Prüfung:
+
+- `HW20_HueControlManager::SetLightSafe()` liest die einzelne Light-Ressource live und extrahiert die benötigten Fähigkeiten mit `ExtractCapabilities()`.
+- `SetRoomOrZoneSafe()` löst die Lampen einer Zone auf, liest deren Light-Ressourcen live und prüft die Fähigkeiten aller Teilnehmer vor dem Gruppen-Schreibzugriff.
+- `HW20_HueProvisioningManager::GetDeviceMask()` wählt die nativen Bedienvariablen derzeit anhand der in der für die Provisionierung gelieferten Light-Struktur vorhandenen Eigenschaften aus. Eine Übernahme der vollständigen Legacy-Capability-Struktur in HueData ist damit nicht nachgewiesen.
+- Die aktive `HW20_HueApi` kapselt den HTTP-Transport; die Legacy-Capability- und Cache-Funktionen sind dort nicht als gleichwertige öffentliche Methoden übernommen.
+
+### 61.6 Verbindliche nächste Schritte – Capability und HueData
+
+Die Capability-Arbeit beginnt mit einer Bestandsaufnahme, nicht mit einer Neuentwicklung:
+
+1. Aktuellen Branch und die betroffenen aktiven Dateien erneut auf GitHub prüfen.
+2. Die Legacy-Funktionen `HW20_HueReadLightCapabilities()`, `HW20_HueRefreshCapabilitiesCache()` und `HW20_HueGetCachedLightCapabilities()` vollständig mit dem aktiven `HW20_HueControlManager`, `HW20_HueProvisioningManager` und `HW20_HueApi` vergleichen.
+3. Den vorhandenen Legacy-JSON-Cache `hue_Capabilities (JSON).json` als Referenz prüfen, sofern er lokal verfügbar ist. Die lokale, nicht versionierte Legacy-Datei darf nicht überschrieben, verschoben oder gelöscht werden.
+4. Festlegen, welche Informationen dauerhaft zur Gerätebeschreibung in HueData gehören und welche Informationen nur Laufzeit-/Cache-Daten sind. Laufende Zustände bleiben gemäß bestehender Architektur außerhalb von HueData.
+5. Festlegen, ob die Capability-Ermittlung beim Provisioning einmalig/aktualisierend erfolgt und wie Änderungen bzw. veraltete Cache-Einträge behandelt werden.
+6. Erst danach die Zuordnung der Variablenmasken zur Capability-Struktur festlegen und einen kleinen Umsetzungsvorschlag abstimmen.
+7. Tests für unterschiedliche Leuchtentypen sowie für fehlende oder unvollständige Capability-Angaben definieren.
+
+**Wichtige fachliche Unterscheidung:** Eine Capability beschreibt, was eine Ressource grundsätzlich unterstützt. Ein aktueller Zustand wie `mirek = null` oder `mirek_valid = false` sagt dagegen nur aus, dass aktuell kein gültiger Farbtemperaturwert gesetzt ist. Die heutige Symbox-Abfrage der `wzi-film`-Leuchte hat dies konkret gezeigt: Das Mirek-Schema mit 153 bis 500 war vorhanden, obwohl der anfängliche Mirek-Zustand ungültig war.
+
+### 61.7 Wiedereinstieg für den nächsten Chat
+
+- Zuerst diesen Projektstatus und den aktuellen GitHub-Branch `feature/dev-environment` prüfen.
+- Der Farbtest ist abgeschlossen; Ein/Aus, Helligkeit, Mirek, XY/RGB-Vorschau und RGB-Commit nicht ohne neuen Anlass wiederholen.
+- Nächste Aufgabe ist ausschließlich die Capability-Bestandsaufnahme und der Abgleich Legacy gegen aktive Klassen.
+- Danach Datenmodell und Zuständigkeit für Capability-Daten und HueData gemeinsam festlegen.
+- Keine PHP-Änderung ohne vorherige Darstellung des Befunds und ausdrückliche Zustimmung.
+- `main`, verbindliche Ident-Konventionen und lokale Legacy-Dateien bleiben unangetastet.
