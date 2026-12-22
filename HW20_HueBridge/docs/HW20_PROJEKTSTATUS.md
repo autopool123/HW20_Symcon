@@ -3594,3 +3594,48 @@ Alle Änderungen liegen auf `feature/dev-environment`; `main` und die Legacy-Dat
 Die bestehende API-Bedienungsanleitung `HW20_HueBridge/docs/HW20_API_BEDIENUNG.md` beschreibt die Laufzeitkommandos von `APIRequest` und wird durch diese Definitions-Migration nicht verändert. Die technische Einordnung der Migration und ihre Prüfergebnisse sind in diesem Projektstatus festgehalten.
 
 Als nächster Entwicklungsschritt wird der vereinbarte Teach-/Apply-Lebenszyklus fortgesetzt: zuerst Create/Provisioning und die dabei erforderlichen Variablen, Profile und ActionRequests untersuchen. Vor jedem Codeeingriff wird der aktuelle GitHub-Stand geprüft und die Änderung ausdrücklich abgestimmt.
+
+## 60. Native Hue-Bedienaktionen und RGB-SSE-Aktualisierung
+
+**Stand: 22.12.2026 – Implementierung auf `feature/dev-environment`; lokale Syntax-/Statikprüfung und Symbox-Laufzeittest stehen noch aus.**
+
+### 60.1 Gemeinsames Aktionsskript
+
+- Das vorhandene Symcon-Script `HW20_globalHueActionScript` wird anhand seines Idents in der zentralen Kategorie `HW20_FRAMEWORK`-Scripts gesucht (Kategorie-ID aus den zentralen Definitionsdaten).
+- Die Provisionierung überträgt den Inhalt aus `HW20_HueBridge/HW20_globalHueActionScript.php` mit `IPS_SetScriptContent()` in dieses Script.
+- Ein vorhandener nicht-leerer Scriptinhalt ohne HW20-Versionsmarker wird nicht überschrieben; die Provisionierung bricht in diesem Fall mit einer Fehlermeldung ab.
+- Die Aktionszuweisung erfolgt nur für tatsächlich provisionierte Bedienvariablen:
+  - `Hue_On`
+  - `Hue_Brightness`
+  - `Hue_Color_X` und `Hue_Color_Y`
+  - `Hue_Color_RGB`
+  - `Hue_Mirek`
+- `Hue_MirekValid` bleibt eine reine Statusvariable.
+
+### 60.2 Bediensemantik
+
+- Ein/Aus, Helligkeit und Mirek werden über `set_power_safe` an den vorhandenen `HW20_HueControlManager::SetPowerSafe()` übergeben.
+- X/Y sind lokale Einstellwerte. Ihre Action aktualisiert den jeweiligen Wert und die RGB-Vorschau, sendet aber noch keinen Hue-Befehl.
+- Die RGB-Aktion akzeptiert ausschließlich den reservierten Aktionswert `1`. Sie überträgt die aktuell gespeicherten X/Y-Koordinaten gemeinsam.
+- Bedienvariablen werden erst nach erfolgreicher Safe-Steuerungsantwort aktualisiert. Die vorhandenen Capability- und Grenzwertprüfungen des ControlManagers bleiben maßgeblich.
+- Das Aktionsskript nutzt die bestehende Modulinstanz und deren `APIRequest`/`APIResponse`-Schnittstelle; eine zweite Hue-API- oder ControlManager-Implementierung wird nicht aufgebaut.
+
+### 60.3 RGB bei SSE und Zustandsübernahme
+
+- Bei einem Geräte-SSE mit XY-Farbwerten aktualisiert `HW20_HueDeviceManager::ApplyDeviceState()` X/Y und berechnet anschließend die RGB-Variable neu.
+- Bei einem Zonen-SSE mit XY-Farbwerten geschieht dasselbe in `ApplyGroupState()`.
+- Die Zonen-Provisionierung legt bei vorhandener Farb-Capability ebenfalls die RGB-Variable an.
+- Diese Berechnung verwendet ausschließlich `SetValueInteger()` und löst daher keine Action und keinen Hue-Schreibbefehl aus.
+- Ein Mirek-SSE ohne XY-Werte verändert die RGB-Vorschau nicht.
+
+### 60.4 Verifikation und nächste Schritte
+
+Noch nicht ausgeführt:
+1. `php -l` für die geänderten PHP-Dateien.
+2. PHPStan und PHPUnit.
+3. Symbox-Provisionierung eines einzelnen Hue-Devices und einer Hue-Zone; Kontrolle der Scriptbefüllung und Action-Zuweisungen.
+4. Einzeltests für Ein/Aus, Helligkeit, X/Y-Vorschau, RGB-Commit und Mirek.
+5. SSE-Test mit XY für Einzelgerät und Zone; jeweils prüfen, dass RGB aktualisiert wird und kein zusätzlicher Hue-Schreibbefehl ausgelöst wird.
+6. Negativtest: Ein vorhandenes, nicht mit dem HW20-Marker gekennzeichnetes Aktionsskript darf nicht überschrieben werden.
+
+Die Implementierung gilt erst nach diesen Prüfungen als abgeschlossen.
