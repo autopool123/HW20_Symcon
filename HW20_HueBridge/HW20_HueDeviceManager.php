@@ -276,6 +276,25 @@ class HW20_HueDeviceManager
         if ($ID !== false) {
             SetValueFloat($ID, $XY['y']);
         }
+
+        // RGB ist eine abgeleitete Anzeigegröße. Jedes vollständige XY-Update
+        // (einschließlich partieller SSE-Ereignisse nach Normalisierung)
+        // aktualisiert deshalb auch die RGB-Variable.
+        $RGBID = @IPS_GetObjectIDByIdent(
+            HW20_HUE_IDENT_COLOR_RGB,
+            $DeviceObjectID
+        );
+
+        if (
+            $RGBID !== false
+            && is_numeric($XY['x'] ?? null)
+            && is_numeric($XY['y'] ?? null)
+        ) {
+            SetValueInteger(
+                $RGBID,
+                $this->ConvertXYToRGB((float)$XY['x'], (float)$XY['y'])
+            );
+        }
     }
 
     // Farbtemperatur (Mirek)
@@ -1476,6 +1495,50 @@ class HW20_HueDeviceManager
         }
 
         return $Result;
+    }
+
+
+    /**
+     * Wandelt CIE-xy in einen sRGB-Integer (0xRRGGBB) um.
+     * Die RGB-Variable dient als chromatische Vorschau; die Helligkeit
+     * bleibt eine davon getrennte native Variable.
+     */
+    private function ConvertXYToRGB(float $X, float $Y): int
+    {
+        if (
+            !is_finite($X) || !is_finite($Y)
+            || $X < 0.0 || $X > 1.0
+            || $Y <= 0.0 || $Y > 1.0
+            || ($X + $Y) > 1.0
+        ) {
+            throw new InvalidArgumentException('Ungültige CIE-XY-Koordinaten für RGB-Konvertierung.');
+        }
+
+        $Z = 1.0 - $X - $Y;
+        $BigX = $X / $Y;
+        $BigY = 1.0;
+        $BigZ = $Z / $Y;
+
+        $Red = 1.656492 * $BigX - 0.354851 * $BigY - 0.255038 * $BigZ;
+        $Green = -0.707196 * $BigX + 1.655397 * $BigY + 0.036152 * $BigZ;
+        $Blue = 0.051713 * $BigX - 0.121364 * $BigY + 1.011530 * $BigZ;
+
+        $Maximum = max($Red, $Green, $Blue);
+        if ($Maximum > 1.0) {
+            $Red /= $Maximum;
+            $Green /= $Maximum;
+            $Blue /= $Maximum;
+        }
+
+        $Gamma = static function (float $Channel): int {
+            $Channel = max(0.0, min(1.0, $Channel));
+            $Corrected = $Channel <= 0.0031308
+                ? 12.92 * $Channel
+                : 1.055 * pow($Channel, 1.0 / 2.4) - 0.055;
+            return (int)round(max(0.0, min(1.0, $Corrected)) * 255.0);
+        };
+
+        return ($Gamma($Red) << 16) | ($Gamma($Green) << 8) | $Gamma($Blue);
     }
 
 }
