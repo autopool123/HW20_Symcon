@@ -62,6 +62,13 @@ class HW20_HueBridge extends IPSModule
             92
         );
 
+        $this->RegisterVariableString(
+            'HueCapabilities',
+            'Hue Capabilities',
+            '~TextBox',
+            93
+        );
+
 
     }
 
@@ -913,6 +920,70 @@ $this->SendDebug(
             ];
         }
 
+        // Capability-Bestand getrennt vom Inventory laden. Vorhandene
+        // Light-IDs werden wiederverwendet; nur neue Light-IDs werden abgefragt.
+        $CapabilitiesID = $this->GetIDForIdent('HueCapabilities');
+        $ExistingCapabilitiesJSON = GetValueString($CapabilitiesID);
+        $ExistingCapabilities = [];
+        if (trim($ExistingCapabilitiesJSON) !== '') {
+            $DecodedCapabilities = json_decode($ExistingCapabilitiesJSON, true);
+            if (
+                !is_array($DecodedCapabilities)
+                || ($DecodedCapabilities['schema_version'] ?? null) !== HW20_HueCapabilityManager::SCHEMA_VERSION
+                || !is_array($DecodedCapabilities['bridges'] ?? null)
+            ) {
+                return $Failure(['Vorhandene HueCapabilities sind ungültig. Es wurde nichts überschrieben.']);
+            }
+            $ExistingCapabilities = $DecodedCapabilities['bridges'];
+        }
+
+        $CapabilityManager = new HW20_HueCapabilityManager();
+        foreach ($BridgeKeys as $BridgeKey) {
+            $CapabilityResult = $CapabilityManager->BuildBridgeCapabilities(
+                $BridgeKey,
+                $NewBridges[$BridgeKey],
+                $ExistingCapabilities[$BridgeKey] ?? [],
+                fn(string $ResourceID): array => $this->HueRequest(
+                    $BridgeKey,
+                    'GET',
+                    'light/' . $ResourceID
+                )
+            );
+
+            if (empty($CapabilityResult['ok'])) {
+                return $Failure(
+                    $CapabilityResult['errors'] ?? ['HueCapabilities konnten nicht vollständig ermittelt werden.'],
+                    $BridgeKey
+                );
+            }
+            $ExistingCapabilities[$BridgeKey] = $CapabilityResult['bridge'];
+        }
+
+        $CapabilityBridges = [];
+        foreach ($BridgeKeys as $BridgeKey) {
+            $CapabilityBridges[$BridgeKey] = $ExistingCapabilities[$BridgeKey];
+        }
+        if ($SelectedBridge !== null) {
+            foreach ($ExistingCapabilities as $BridgeKey => $BridgeCapabilities) {
+                if (!isset($CapabilityBridges[$BridgeKey])) {
+                    $CapabilityBridges[$BridgeKey] = $BridgeCapabilities;
+                }
+            }
+        }
+
+        $CapabilitiesDocument = [
+            'schema_version' => HW20_HueCapabilityManager::SCHEMA_VERSION,
+            'generated_at' => date('c'),
+            'bridges' => $CapabilityBridges
+        ];
+        $CapabilitiesJSON = json_encode(
+            $CapabilitiesDocument,
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE
+        );
+        if ($CapabilitiesJSON === false) {
+            return $Failure(['HueCapabilities konnten nicht als JSON kodiert werden: ' . json_last_error_msg()]);
+        }
+
         $Inventory = [
             'version' => 1,
             'updated' => date('c'),
@@ -926,6 +997,10 @@ $this->SendDebug(
         $JSON = json_encode($Inventory, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
         if ($JSON === false) {
             return $Failure(['HueInventory konnte nicht als JSON kodiert werden: ' . json_last_error_msg()]);
+        }
+        // Capability-JSON zuerst schreiben. Bei einem Fehler bleibt das Inventory unangetastet.
+        if (!SetValueString($CapabilitiesID, $CapabilitiesJSON)) {
+            return $Failure(['HueCapabilities konnten nicht in die Symcon-Variable geschrieben werden.']);
         }
         if (!SetValueString($InventoryID, $JSON)) {
             return $Failure(['HueInventory konnte nicht in die Symcon-Variable geschrieben werden.']);
