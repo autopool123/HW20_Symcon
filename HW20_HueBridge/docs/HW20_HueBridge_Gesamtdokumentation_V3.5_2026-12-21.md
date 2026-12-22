@@ -1,7 +1,7 @@
 # HW20_HueBridge – Gesamtdokumentation
 
 **Version:** 3.5  
-**Stand:** 21.12.2026 – Abgleich mit feature/dev-environment
+**Stand:** 22.12.2026 – technischer Abgleich mit feature/dev-environment
 
 Diese Datei ist die gemeinsame technische Masterdokumentation für das GitHub-Repository. Die V3.5 baut auf V3.4 auf; die frühere Fassung bleibt unverändert erhalten.
 Sie führt das technische Handbuch und die Moduldokumentation zusammen.
@@ -1399,7 +1399,11 @@ Die beiden Provisionierungsfunktionen aktualisieren die ausgewählten Kategorien
 
 `CreateVariables()` iteriert über `HW20_HUE_VARIABLE_DEFINITIONS` und legt die durch die Capability-Maske benötigten Variablen an. Bei Neuanlage werden Typ, Ident, Name, ein gegebenenfalls definiertes Variablenprofil und der Defaultwert gesetzt. Bei vorhandenen Variablen wird geprüft, ob Objekttyp und Variablentyp kompatibel sind. Eine inkompatible vorhandene Variable führt zu einem Fehler.
 
-**Abgrenzung zum nächsten Entwicklungsschritt:** Der aktuelle `CreateVariables()`-Code richtet noch keine Custom Actions bzw. ActionRequests für die Bedienvariablen ein und prüft auch keine vorhandenen Action-Zuweisungen. Die Einrichtung eines gemeinsamen ActionScripts und die Frage, welche ActionRequests beim Create-/Provisioning-Schritt gesetzt werden sollen, sind gemäß Projektstatus Abschnitt 58 noch zu untersuchen. Daraus darf kein bereits implementierter Bedienablauf abgeleitet werden.
+**Native Bedienaktionen:** Nach der Anlage bzw. Aktualisierung der Variablen ruft `CreateVariables()` die Methode `ConfigureVariableActions()` auf. Diese bindet die vorhandenen Bedienvariablen an das gemeinsame IP-Symcon-Script `HW20_globalHueActionScript`. Das Scriptobjekt muss bereits unter der zentralen HW20-Scriptkategorie vorhanden sein; der ProvisioningManager legt weder eine neue Scriptkategorie noch ein neues Scriptobjekt an.
+
+Der Quelltext wird aus `HW20_HueBridge/HW20_globalHueActionScript.php` gelesen und in das vorhandene Scriptobjekt übertragen. Ein bereits nicht leerer Scriptinhalt ohne den HW20-Marker `HW20_GLOBAL_HUE_ACTION_V1` wird aus Sicherheitsgründen nicht überschrieben. Zugewiesen werden die Custom Actions für Ein/Aus, Helligkeit, X, Y, RGB-Commit und Mirek, sofern die jeweilige Variable vorhanden ist. `Hue_MirekValid` bleibt eine reine Statusvariable.
+
+Die Bediensemantik ist zu unterscheiden: Ein/Aus, Helligkeit und Mirek verwenden den sicheren Steuerungspfad. X und Y ändern zunächst nur lokale Einstellwerte und die RGB-Vorschau; erst die RGB-Aktion überträgt die gespeicherten XY-Koordinaten an Hue. Die Provisionierung richtet damit die Action-Zuweisungen ein, sie führt aber selbst keine Bedienaktion aus.
 
 ### Read-only Scanner
 
@@ -1421,9 +1425,102 @@ Die aktuelle Definitionsdatei enthält unter anderem die Hue-Variablenmasken und
 
 Die ursprüngliche Symcon-Definitionsdatei bleibt während der Migration eingebunden. Die Legacy-Kopie unter `HW20_HueBridge/docs/legacy/` ist ausschließlich Referenz. Der alte Include wird erst entfernt, wenn die benötigten Definitionen vollständig migriert und ihre Abhängigkeiten geprüft sind.
 
+## 18.25.11 Zentrale Capability-Verwaltung
+
+Die statischen Fähigkeiten von Hue-Leuchten werden durch die eigenständige Klasse `HW20_HueCapabilityManager` beschrieben. Die Klasse ist in `HW20_HueBridge/module.php` eingebunden und besitzt aktuell `SCHEMA_VERSION = 1`.
+
+Eine Capability beschreibt die grundsätzlich unterstützten Eigenschaften einer Light-Ressource. Sie ist ausdrücklich vom aktuellen Laufzeitzustand getrennt. Werte wie aktueller Ein/Aus-Zustand, Helligkeit, aktueller Mirek-Wert, `mirek_valid` und Farbmodus gehören nicht in den statischen Capability-Datensatz.
+
+### Capability-Datensatz
+
+`ExtractCapabilities(string $BridgeKey, string $ResourceID, array $Light): array` extrahiert aus einer Hue-Light-Ressource unter anderem:
+
+| Feld | Bedeutung |
+|---|---|
+| `bridge_key` | Normalisierter Bridge-Key |
+| `resource_id` | Vollständige Hue-Light-Resource-ID |
+| `name` | Anzeigename der Leuchte |
+| `on_off` | Unterstützung der Ein-/Aus-Steuerung |
+| `dimming` | Vorhandensein der Dimming-Helligkeit |
+| `min_dim_level` | Erkannte Mindesthelligkeit, sofern vorhanden |
+| `xy_color` | Vorhandensein gültiger XY-Koordinaten |
+| `gamut_type` | Hue-Gamut-Typ, sofern vorhanden |
+| `gamut` | Validierte RGB-Eckpunkte des Gamuts, sofern vollständig und plausibel |
+| `color_temperature` | Vorhandensein eines numerischen Mirek-Minimums und -Maximums |
+| `mirek_minimum`, `mirek_maximum` | Individuelle Farbtemperaturgrenzen |
+| `mirek_range_plausible` | Plausibilitätsprüfung des Mirek-Bereichs |
+| `color_temperature_usable` | Kennzeichen für einen verwendbaren Mirek-Bereich |
+
+Die Extraktion prüft außerdem, ob die angeforderte Resource-ID mit der ID der gelieferten Light-Ressource übereinstimmt. Ein unpassender Datensatz wird nicht stillschweigend übernommen.
+
+### Persistenz in HueCapabilities
+
+Das HueBridge-Modul registriert neben `HueInventory` eine Stringvariable `HueCapabilities` (Position 93). Sie enthält ein JSON-Dokument der Schema-Version 1. Die Struktur ist bridgebezogen:
+
+```json
+{
+  "schema_version": 1,
+  "generated_at": "<ISO-8601-Zeitstempel>",
+  "bridges": {
+    "PENTHAUS": {
+      "generated_at": "<ISO-8601-Zeitstempel>",
+      "light_count": 40,
+      "lights": {
+        "<vollständige Hue-Light-Resource-ID>": {
+          "bridge_key": "PENTHAUS",
+          "resource_id": "<vollständige Hue-Light-Resource-ID>"
+        }
+      }
+    }
+  }
+}
+```
+
+Das Beispiel zeigt die Struktur; die tatsächlichen Capability-Datensätze enthalten die oben beschriebenen Felder. `HueCapabilities` ist eine IP-Symcon-Stringvariable und keine separate JSON-Datei im Dateisystem. Die bisherige Legacy-JSON-Datei wird durch diese Implementierung nicht verändert.
+
+### Aufbau und Wiederverwendung
+
+`BuildBridgeCapabilities()` ermittelt die Light-Resource-IDs aus den Device-Services des normalisierten Inventory (`rtype = light`). Bereits vorhandene Datensätze derselben vollständigen Resource-ID werden unverändert übernommen. Nur bislang unbekannte Light-IDs werden über den vom Modul bereitgestellten Callback einzeln live von der Hue-Bridge gelesen und anschließend durch `ExtractCapabilities()` normalisiert.
+
+Nicht mehr im aktuellen Inventory enthaltene Light-IDs werden beim Neuaufbau des jeweiligen Bridge-Datensatzes nicht weitergeführt. Ein fehlgeschlagener oder unvollständiger Abruf einer neu benötigten Light-Ressource führt zum Abbruch des Capability-Aufbaus; ein unvollständiger neuer Capability-Bestand wird nicht als erfolgreich zurückgegeben.
+
+Beim gezielten Update einer Bridge bleiben die Capability-Datensätze anderer Bridges erhalten. Bei einem vollständigen Update werden die Datensätze der konfigurierten Bridges neu zusammengesetzt.
+
+### Speicherreihenfolge und Fehlerverhalten
+
+Die Aktualisierung erzeugt zunächst das neue normalisierte Inventory im Arbeitsspeicher und baut anschließend den zugehörigen Capability-Bestand auf. Erst nach erfolgreicher Ermittlung werden die JSON-Daten geschrieben. Das Capability-JSON wird vor dem Inventory gespeichert. Schlägt das anschließende Schreiben des Inventory fehl, versucht das Modul, den vorherigen Capability-Inhalt wiederherzustellen. Ein fehlgeschlagener Rollback wird als Warnung protokolliert.
+
+Ein Fehler bei der Inventory-Abfrage, Normalisierung oder Capability-Ermittlung führt vor dem Speichern zu `ok = false` und `saved = false`. Die konkreten Rückgabefelder und Testfälle sind im Projektstatus dokumentiert.
+
+## 18.25.12 Capability-Prüfung in der sicheren Steuerung
+
+`HW20_HueControlManager` verwendet den zentralen `HW20_HueCapabilityManager` für Capability-Extraktion, Validierung und Grenzwertberechnung.
+
+Die Safe-Funktionen lesen die benötigten Light-Ressourcen weiterhin unmittelbar vor dem Hue-Schreibzugriff live von der Bridge. Die persistierte Variable `HueCapabilities` dient damit aktuell als stabiler Capability-Bestand für Inventory und weitere Integrationen; sie ersetzt nicht die unmittelbare Live-Sicherheitsprüfung der Steuerung.
+
+`ValidateSettings()` prüft, ob alle übergebenen Teilnehmer die angeforderten Eigenschaften unterstützen. Berücksichtigt werden Ein/Aus, Dimming, XY-Farbe und Farbtemperatur. Für Gruppen müssen die Fähigkeiten aller betroffenen Leuchten berücksichtigt werden.
+
+`ApplyLimits()` berechnet gemeinsame sichere Grenzwerte:
+
+- Für Helligkeit wird die höchste Mindesthelligkeit aller Teilnehmer als gemeinsame Untergrenze verwendet. Ein angeforderter Wert wird bei Bedarf auf diesen Bereich begrenzt.
+- Für Mirek wird die Schnittmenge der individuellen Bereiche gebildet: größtes Minimum und kleinstes Maximum. Gibt es keine gemeinsame Schnittmenge oder fehlen erforderliche Grenzen, wird die Steuerung mit Fehler abgebrochen.
+- Tatsächlich vorgenommene Begrenzungen werden im Ergebnis unter `adjustments` ausgewiesen.
+
+Die zentrale Capability-Verwaltung ist damit in die Safe-Steuerung für die Extraktion und Grenzwertlogik integriert. Die vollständige Umstellung der Variablenmasken im ProvisioningManager auf dieses Capability-Modell ist dagegen noch nicht erfolgt; `GetDeviceMask()` und `GetZoneMask()` verwenden im aktuellen Stand weiterhin ihre bisherige Property-Prüfung. Dieser Integrationsschritt bleibt offen.
+
+## 18.25.13 Verifikation und nachgewiesene Grenzen
+
+Am 22.12.2026 wurden auf der Symbox zwei gezielte `update_inventory`-Läufe für `PENTHAUS` erfolgreich ausgeführt. Beide Antworten meldeten `ok = true`, `saved = true` und `provisioning_ok = true`. Der zweite Lauf endete um 21:04:05 Uhr. Für PENTHAUS wurden 41 Devices, 8 Rooms und 20 Zones im Inventory ausgewiesen; der Capability-Bestand enthielt 40 Light-Datensätze. Die Differenz ist plausibel, da nicht jedes Hue-Device einen Light-Service besitzt.
+
+Die lokalen PHP-Syntaxprüfungen der betroffenen Dateien waren erfolgreich. PHPStan wurde nach Aufnahme des neuen CapabilityManager in den lokalen Analyseumfang fehlerfrei ausgeführt. PHPUnit wurde vom Nutzer ebenfalls als fehlerfrei bestätigt; die genaue Testanzahl dieses Laufs wurde nicht festgehalten.
+
+**Nicht nachgewiesen** ist bislang die tatsächliche Zahl der Hue-GET-Aufrufe beim Wiederholungslauf. Die Wiederverwendungslogik ist im Quellcode vorhanden, aber die Symbox-Messung der tatsächlich ausgeführten Abrufe steht noch aus. Ebenfalls offen ist der kontrollierte Fehlerfall einer nicht erreichbaren Bridge mit anschließendem Vergleich der vorherigen und nachherigen Inhalte von `HueInventory` und `HueCapabilities`.
+
+Die Variablenmasken des ProvisioningManagers sind noch nicht auf das zentrale Capability-Modell umgestellt. Diese Dokumentation behauptet daher weder eine vollständige Capability-basierte Variablenauswahl noch einen abgeschlossenen Fehlerfalltest.
+
 ## 18.25.10 Abgrenzung zum Projektstatus und Testnachweis
 
-Diese Dokumentation beschreibt die Architektur und den Quellcode des oben genannten Branches zum Dokumentationsstand 21.12.2026. Sie ersetzt nicht die detaillierte Testhistorie.
+Diese Dokumentation beschreibt die Architektur und den Quellcode des oben genannten Branches zum Dokumentationsstand 22.12.2026. Sie ersetzt nicht die detaillierte Testhistorie.
 
 Für Entscheidungen, konkrete Testdaten, Laufzeitnachweise und offene Arbeitsschritte ist `HW20_HueBridge/docs/HW20_PROJEKTSTATUS.md` maßgeblich. Insbesondere sind dort festgehalten:
 
