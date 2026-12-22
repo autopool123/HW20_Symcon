@@ -1003,6 +1003,15 @@ $this->SendDebug(
             return $Failure(['HueCapabilities konnten nicht in die Symcon-Variable geschrieben werden.']);
         }
         if (!SetValueString($InventoryID, $JSON)) {
+            // Bei fehlgeschlagenem Inventory-Schreiben den vorherigen
+            // Capability-Bestand wiederherstellen.
+            if (!SetValueString($CapabilitiesID, $ExistingCapabilitiesJSON)) {
+                $this->SendDebug(
+                    'HueCapabilities',
+                    'WARNUNG: Capability-Rollback nach fehlgeschlagenem Inventory-Schreiben nicht erfolgreich.',
+                    0
+                );
+            }
             return $Failure(['HueInventory konnte nicht in die Symcon-Variable geschrieben werden.']);
         }
 
