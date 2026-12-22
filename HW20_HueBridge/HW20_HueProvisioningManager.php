@@ -826,10 +826,16 @@ class HW20_HueProvisioningManager
             throw new RuntimeException('Die Quelldatei des zentralen Hue-Aktionsskripts ist leer.');
         }
 
-        $ExistingContent = IPS_GetScriptContent((int)$ScriptID);
+        $ExistingContent = (string)IPS_GetScriptContent((int)$ScriptID);
+        $ExistingExecutableContent = trim(str_replace(
+            ['<?php', '<?', '?>'],
+            '',
+            $ExistingContent
+        ));
+
         if (
-            trim((string)$ExistingContent) !== ''
-            && strpos((string)$ExistingContent, 'HW20_GLOBAL_HUE_ACTION_V1') === false
+            $ExistingExecutableContent !== ''
+            && strpos($ExistingContent, 'HW20_GLOBAL_HUE_ACTION_V1') === false
         ) {
             throw new RuntimeException(
                 'Das vorhandene HW20_globalHueActionScript enthält eigenen Inhalt und wird nicht überschrieben.'
@@ -837,8 +843,8 @@ class HW20_HueProvisioningManager
         }
 
         if (
-            trim((string)$ExistingContent) === ''
-            || (string)$ExistingContent !== $ScriptContent
+            $ExistingExecutableContent === ''
+            || $ExistingContent !== $ScriptContent
         ) {
             if (!IPS_SetScriptContent((int)$ScriptID, $ScriptContent)) {
                 throw new RuntimeException('Das zentrale Hue-Aktionsskript konnte nicht aktualisiert werden.');
