@@ -36,7 +36,6 @@ class HW20_HueProvisioningManager
         $BridgeParentID = $Context['bridge_parent_id'];
         $InventoryList = $Context['inventory_list'];
         $DeviceObjectIDs = [];
-        $CreatedDevices = 0;
         $UpdatedDevices = 0;
         $CreatedZones = 0;
         $UpdatedZones = 0;
@@ -70,8 +69,7 @@ class HW20_HueProvisioningManager
             if ($LightRID !== null) {
                 $DeviceObjectIDs[$LightRID] = $ObjectID;
             }
-            $CreatedDevices += $this->WasCreated ? 1 : 0;
-            $UpdatedDevices += $this->WasCreated ? 0 : 1;
+            $UpdatedDevices++;
         }
 
         foreach ($ZoneRecords as $Zone) {
@@ -96,8 +94,7 @@ class HW20_HueProvisioningManager
                 $Reference,
                 $DeviceByLight
             );
-            $CreatedZones += $this->WasCreated ? 1 : 0;
-            $UpdatedZones += $this->WasCreated ? 0 : 1;
+            $UpdatedZones++;
         }
 
         foreach ($InventoryList as &$Entry) {
@@ -222,8 +219,8 @@ class HW20_HueProvisioningManager
                 'object_id' => $UpdatedObjectID,
                 'resource_type' => 'device',
                 'hue_id' => $Device['id'],
-                'created' => $this->WasCreated,
-                'updated' => !$this->WasCreated
+                'created' => false,
+                'updated' => true
             ];
         }
 
@@ -269,8 +266,8 @@ class HW20_HueProvisioningManager
             'object_id' => $UpdatedObjectID,
             'resource_type' => 'zone',
             'hue_id' => $Zone['id'],
-            'created' => $this->WasCreated,
-            'updated' => !$this->WasCreated
+            'created' => false,
+            'updated' => true
         ];
     }
 
@@ -583,8 +580,6 @@ class HW20_HueProvisioningManager
         }
     }
 
-    private bool $WasCreated = false;
-
     /**
      * Ermittelt die vorhandene Hue-Devices-Wurzel und validiert ihre Struktur.
      * Diese Methode verändert keine Symcon-Objekte.
@@ -657,7 +652,6 @@ class HW20_HueProvisioningManager
         if ($ObjectID === false) {
             throw new RuntimeException('Device-Kategorie fehlt trotz Auswahl zur Provisionierung: ' . $Ident);
         }
-        $this->WasCreated = false;
         $this->AssertExistingIdentity((int)$ObjectID, [
             'bridge' => $BridgeKey,
             'device_id' => $DeviceID
@@ -705,7 +699,6 @@ class HW20_HueProvisioningManager
         if ($ObjectID === false) {
             throw new RuntimeException('Zone-Kategorie fehlt trotz Auswahl zur Provisionierung: ' . $Ident);
         }
-        $this->WasCreated = false;
         $this->AssertExistingIdentity((int)$ObjectID, [
             'bridge' => $BridgeKey,
             'resource_type' => 'zone',
