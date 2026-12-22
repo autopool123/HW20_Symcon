@@ -3719,3 +3719,49 @@ Die Capability-Arbeit beginnt mit einer Bestandsaufnahme, nicht mit einer Neuent
 - Danach Datenmodell und Zuständigkeit für Capability-Daten und HueData gemeinsam festlegen.
 - Keine PHP-Änderung ohne vorherige Darstellung des Befunds und ausdrückliche Zustimmung.
 - `main`, verbindliche Ident-Konventionen und lokale Legacy-Dateien bleiben unangetastet.
+
+
+## 62. Zentrale Hue-Capabilities – erste Implementierungsstufe
+
+**Stand: 22.12.2026 – Implementierung auf `feature/dev-environment`; lokale Prüfungen und Symbox-Test stehen noch aus.**
+
+### 62.1 Verbindliche Architektur
+
+- Laufzeitstatus (u. a. `mirek_valid`, aktueller Mirek-Wert, Helligkeit und Farbmodus) wird unabhängig ermittelt und gehört nicht in den statischen Capability-Datensatz.
+- Statische Fähigkeiten werden je Bridge-Key und vollständiger Hue-Light-Resource-ID geführt.
+- Vorhandene Capability-Datensätze werden bei unveränderter Resource-ID wiederverwendet. Neue Light-IDs werden erstmalig live abgefragt.
+- `HW20_HueCapabilityManager` ist die zentrale fachliche Stelle für Extraktion, Validierung und Grenzwertberechnung.
+- Die Safe-Steuerung behält ihre Live-Abfrage unmittelbar vor Hue-Schreibzugriffen als zusätzliche Sicherheitskontrolle.
+- ProvisioningManager und weitere fachliche Manager sollen dieselbe zentrale Capability-Interpretation verwenden.
+
+### 62.2 Separate Capability-JSON
+
+Das HueBridge-Modul besitzt neben `HueInventory` jetzt die String-Variable `HueCapabilities`. Sie enthält das JSON-Dokument mit:
+
+- `schema_version`
+- `generated_at`
+- `bridges[BRIDGEKEY].generated_at`
+- `bridges[BRIDGEKEY].light_count`
+- `bridges[BRIDGEKEY].lights[HUE_RESOURCE_ID]`
+
+Laufzeitwerte wie `mirek_valid` werden nicht gespeichert. Die bisherige Legacy-Datei bleibt unverändert.
+
+Beim `update_inventory` werden die Light-Resource-IDs aus den Device-Services mit `rtype=light` ermittelt. Bereits vorhandene Capability-Einträge werden übernommen; nur bisher unbekannte IDs werden einzeln über die Hue API gelesen. Nicht mehr vorhandene Light-IDs werden beim Neuaufbau des jeweiligen Bridge-Eintrags nicht weitergeführt.
+
+Kann eine erforderliche neue Capability nicht vollständig gelesen werden, wird der Aktualisierungslauf vor dem Speichern des neuen Inventory abgebrochen. Bei einem Fehler beim Speichern des Inventory wird versucht, den vorherigen Capability-JSON-Inhalt wiederherzustellen.
+
+### 62.3 Zentrale Grenzwertberechnung
+
+- `HW20_HueCapabilityManager::ApplyLimits()` enthält jetzt die gemeinsame Grenzwertlogik für Mindesthelligkeit und Mirek.
+- `HW20_HueControlManager` delegiert seine bisherige `ApplyCommonLimits()`-Funktion an den CapabilityManager.
+- Einzellicht- und Gruppen-Safe-Funktionen behalten ihren bisherigen Ablauf und ihre Live-Abfrage; die Grenzwertberechnung liegt nun zentral.
+
+### 62.4 Noch offene Integrationsschritte
+
+1. ProvisioningManager so umstellen, dass Variablenmasken aus dem zentralen Capability-Modell statt aus eigener Property-Prüfung entstehen.
+2. Safe-Steuerung und Capability-JSON konzeptionell verbinden: gespeicherte Daten als stabiler Bestand, Live-Daten weiterhin als unmittelbare Sicherheitsprüfung.
+3. Zentrale Gruppenprüfung und gemeinsame Fähigkeiten vollständig gegen gemischte Geräte testen.
+4. Fehlerfälle für ungültige/fehlende Capability-JSON, neue Light-ID, nicht erreichbare Bridge und fehlende Mirek-/Dimming-Grenzen testen.
+5. PHP-Syntaxprüfung, PHPStan, PHPUnit und Symbox-Laufzeittests durchführen.
+
+**Verifikation:** Die GitHub-Änderungen sind eingecheckt. Es wurden in dieser Sitzung keine PHP-Lint-, PHPStan-, PHPUnit- oder Symbox-Tests ausgeführt. Die Implementierung ist daher eine erste Integrationsstufe und noch nicht als abgeschlossen freigegeben.
