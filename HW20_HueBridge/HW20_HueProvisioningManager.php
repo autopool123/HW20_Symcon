@@ -783,7 +783,86 @@ class HW20_HueProvisioningManager
         if (!isset($Created[HW20_HUE_OBJECT_DATA_IDENT])) {
             throw new RuntimeException('HueData wurde bei der Provisionierung nicht angelegt.');
         }
+
+        $this->ConfigureVariableActions($Created);
         return $Created;
+    }
+
+    /**
+     * Bindet die nativen Bedienvariablen an das gemeinsame Hue-Aktionsskript.
+     * Das Skript wird nur initial befüllt oder aktualisiert, wenn es bereits
+     * durch den HW20-eigenen Versionsmarker gekennzeichnet ist.
+     */
+    private function ConfigureVariableActions(array $Variables): void
+    {
+        $ScriptsCategoryID = defined('HW20_FRAMEWORK_SCRIPTS_CATEGORY_ID')
+            ? (int)HW20_FRAMEWORK_SCRIPTS_CATEGORY_ID
+            : 0;
+
+        if ($ScriptsCategoryID <= 0 || !IPS_ObjectExists($ScriptsCategoryID)) {
+            throw new RuntimeException('Die zentrale HW20-Scriptkategorie fehlt.');
+        }
+
+        $ScriptID = @IPS_GetObjectIDByIdent(
+            'HW20_globalHueActionScript',
+            $ScriptsCategoryID
+        );
+
+        if ($ScriptID === false || !IPS_ObjectExists($ScriptID)) {
+            throw new RuntimeException('Das zentrale Script HW20_globalHueActionScript fehlt.');
+        }
+
+        if ((IPS_GetObject($ScriptID)['ObjectType'] ?? null) !== OBJECTTYPE_SCRIPT) {
+            throw new RuntimeException('HW20_globalHueActionScript ist kein Scriptobjekt.');
+        }
+
+        $ScriptPath = __DIR__ . DIRECTORY_SEPARATOR . 'HW20_globalHueActionScript.php';
+        if (!is_file($ScriptPath) || !is_readable($ScriptPath)) {
+            throw new RuntimeException('Die Quelldatei des zentralen Hue-Aktionsskripts fehlt.');
+        }
+
+        $ScriptContent = file_get_contents($ScriptPath);
+        if (!is_string($ScriptContent) || trim($ScriptContent) === '') {
+            throw new RuntimeException('Die Quelldatei des zentralen Hue-Aktionsskripts ist leer.');
+        }
+
+        $ExistingContent = IPS_GetScriptContent((int)$ScriptID);
+        if (
+            trim((string)$ExistingContent) !== ''
+            && strpos((string)$ExistingContent, 'HW20_GLOBAL_HUE_ACTION_V1') === false
+        ) {
+            throw new RuntimeException(
+                'Das vorhandene HW20_globalHueActionScript enthält eigenen Inhalt und wird nicht überschrieben.'
+            );
+        }
+
+        if (
+            trim((string)$ExistingContent) === ''
+            || (string)$ExistingContent !== $ScriptContent
+        ) {
+            if (!IPS_SetScriptContent((int)$ScriptID, $ScriptContent)) {
+                throw new RuntimeException('Das zentrale Hue-Aktionsskript konnte nicht aktualisiert werden.');
+            }
+        }
+
+        $ActionIdents = [
+            HW20_HUE_IDENT_ON,
+            HW20_HUE_IDENT_BRIGHTNESS,
+            HW20_HUE_IDENT_COLOR_X,
+            HW20_HUE_IDENT_COLOR_Y,
+            HW20_HUE_IDENT_COLOR_RGB,
+            HW20_HUE_IDENT_MIREK
+        ];
+
+        foreach ($ActionIdents as $Ident) {
+            if (!isset($Variables[$Ident])) {
+                continue;
+            }
+
+            if (!IPS_SetVariableCustomAction((int)$Variables[$Ident], (int)$ScriptID)) {
+                throw new RuntimeException('Custom Action konnte nicht gesetzt werden: ' . $Ident);
+            }
+        }
     }
 
     private function SetDefaultValue(int $VariableID, string $Type, mixed $Value): void
