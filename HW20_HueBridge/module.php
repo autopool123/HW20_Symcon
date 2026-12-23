@@ -1025,7 +1025,8 @@ $this->SendDebug(
                 $ProvisioningResults[$BridgeKey] = $ProvisioningManager->ProvisionBridge(
                     $BridgeKey,
                     $NewBridges[$BridgeKey],
-                    fn(string $Key, array $Paths): array => $this->HueRequestMultiple($Key, $Paths)
+                    fn(string $Key, array $Paths): array => $this->HueRequestMultiple($Key, $Paths),
+                    $CapabilityBridges[$BridgeKey]
                 );
             } catch (Throwable $Exception) {
                 $ProvisioningResults[$BridgeKey] = [
@@ -1057,6 +1058,26 @@ $this->SendDebug(
     /**
      * Prüft die zentrale Hue-Konfiguration aller eingetragenen Bridges.
      */
+    /**
+     * Liest den gespeicherten Capability-Bestand einer Bridge.
+     * Der ProvisioningManager erhält die Daten als Argument und greift nicht
+     * selbst auf Symcon-Variablen zu.
+     */
+    private function GetBridgeCapabilities(string $BridgeKey): array
+    {
+        $VariableID = $this->GetIDForIdent('HueCapabilities');
+        $Document = json_decode(GetValueString($VariableID), true);
+        if (
+            !is_array($Document)
+            || ($Document['schema_version'] ?? null) !== HW20_HueCapabilityManager::SCHEMA_VERSION
+            || !is_array($Document['bridges'] ?? null)
+            || !is_array($Document['bridges'][$BridgeKey] ?? null)
+        ) {
+            throw new RuntimeException('HueCapabilities für Bridge ' . $BridgeKey . ' fehlen oder sind ungültig.');
+        }
+        return $Document['bridges'][$BridgeKey];
+    }
+
     private function TestHueEnvironment(): void
     {
         $this->SendDebug('HueEnvironment', 'Hue Environment Test gestartet.', 0);
@@ -1621,10 +1642,12 @@ $this->SendDebug(
                 try {
                     $ProvisioningManager = new HW20_HueProvisioningManager();
 
+                    $BridgeCapabilities = $this->GetBridgeCapabilities($BridgeKey);
                     return $ProvisioningManager->ProvisionObject(
                         $ObjectID,
                         $Inventory['bridges'][$BridgeKey],
-                        fn(string $Key, array $Paths): array => $this->HueRequestMultiple($Key, $Paths)
+                        fn(string $Key, array $Paths): array => $this->HueRequestMultiple($Key, $Paths),
+                        $BridgeCapabilities
                     );
                 } catch (Throwable $Exception) {
                     $this->SendDebug(
