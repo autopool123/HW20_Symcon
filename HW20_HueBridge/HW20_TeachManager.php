@@ -988,11 +988,6 @@ class HW20_TeachManager
             return $Result;
         }
 
-        if ($Mode === 'execute' && $this->HueApi === null) {
-            $Result['message'] = 'Für Apply im Modus execute ist eine initialisierte Hue API erforderlich.';
-            return $Result;
-        }
-
         if ($SceneVariableID <= 0 || !IPS_ObjectExists($SceneVariableID)) {
             $Result['message'] = 'Die angegebene Szenenvariable existiert nicht.';
             return $Result;
@@ -1462,13 +1457,15 @@ class HW20_TeachManager
 
         if ($Mode === 'execute') {
             $HueApi = $this->HueApi;
-            if ($HueApi === null) {
+            if ($Plan['hue_instructions'] !== [] && $HueApi === null) {
                 $Result['ok'] = false;
                 $Result['plan'] = $Plan;
-                $Result['message'] = 'Die Hue API ist für die Ausführung nicht verfügbar.';
+                $Result['message'] = 'Für die Hue-Teilnehmer ist keine initialisierte Hue API verfügbar. Es wurde kein Teilnehmer geschaltet.';
                 return $Result;
             }
-            $ControlManager = new HW20_HueControlManager($HueApi);
+            $ControlManager = $HueApi !== null
+                ? new HW20_HueControlManager($HueApi)
+                : null;
             $Plan['execution']['executed'] = true;
             $Plan['execution']['executed_at'] = date('Y-m-d H:i:s');
 
@@ -1487,6 +1484,9 @@ class HW20_TeachManager
                 }
 
                 try {
+                    if ($ControlManager === null) {
+                        throw new RuntimeException('HueControlManager ist nicht initialisiert.');
+                    }
                     $ActionResult = $ControlManager->SetPowerSafe(
                         (int)$Instruction['id_Symcon'],
                         $Settings
