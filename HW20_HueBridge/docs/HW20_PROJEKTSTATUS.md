@@ -3958,7 +3958,7 @@ Sie beschreibt Parameter, Aufrufmuster, Wirkungen, Einschränkungen und die Tren
 
 ### 65.3 Wichtige Einschränkungen und offene API-Bausteine
 
-1. **Apply Execute fehlt:** `HW20_TeachManager::ApplyScene()` unterstützt aktuell ausschließlich `dry_run`. Der Modul-Dispatcher akzeptiert zwar auch den Textwert `execute`, die Manager-Methode weist diesen Modus jedoch ausdrücklich als nicht implementiert zurück. Reales Abspielen gespeicherter Szenen ist daher noch offen.
+1. **Apply Execute (Stand der damaligen Bestandsaufnahme):** Zu diesem Zeitpunkt unterstützte `HW20_TeachManager::ApplyScene()` ausschließlich `dry_run`. Dieser offene Punkt wurde inzwischen umgesetzt; siehe Abschnitt 66. Der praktische End-to-End-Test steht weiterhin aus.
 2. **Detail-Aggregator fehlt:** Eine zentrale öffentliche Methode, die `HueData`, `HueCapabilities`, aktuelle Symcon-Zustände und ggf. `GroupData` für Visu-Detailseiten zusammenführt, ist noch nicht nachgewiesen. Als nächster API-Baustein ist eine solche Objekt-/Gruppendetail-Abfrage zu spezifizieren.
 3. **Externe Schnittstellen klar trennen:** Modulbefehle sind der bevorzugte Einstieg für aufrufende Scripte. Öffentliche Methoden der Manager-Klassen sind nicht automatisch als dauerhaft stabile externe API freigegeben.
 4. **Variablenprofile:** Technische Fähigkeiten und Grenzwerte liegen in `HueCapabilities`; sie sind keine IP-Symcon-Variablenprofile. Die sichere Validierung bleibt unabhängig von der Visu im ControlManager.
