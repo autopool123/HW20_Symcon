@@ -179,9 +179,16 @@ try {
     $Result = json_decode(GetValueString($ResponseID), true);
     if (!is_array($Result) || empty($Result['ok'])) {
         $Message = is_array($Result)
-            ? (string)($Result['error'] ?? $Result['hue']['error'] ?? 'Hue-Steuerung fehlgeschlagen.')
+            ? (string)(
+                $Result['write_result']['error']
+                ?? $Result['error']
+                ?? $Result['hue']['error']
+                ?? 'Hue-Steuerung fehlgeschlagen.'
+            )
             : 'Das Modul lieferte keine gültige Steuerungsantwort.';
-        throw new RuntimeException($Message);
+
+        IPS_LogMessage('HW20 Hue Action', $Message);
+        return;
     }
 
     // Bedienvariablen erst nach bestätigtem Safe-Ergebnis aktualisieren.
