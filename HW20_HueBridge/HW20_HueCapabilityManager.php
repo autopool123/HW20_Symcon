@@ -89,6 +89,33 @@ class HW20_HueCapabilityManager
     }
 
     /**
+     * Ermittelt gemeinsame Bedienfähigkeiten; jeder Teilnehmer muss die Funktion unterstützen.
+     * @return array{on_off:bool,dimming:bool,xy_color:bool,color_temperature:bool}
+     */
+    public function GetCommonFeatures(array $Capabilities): array
+    {
+        $Features = ['on_off' => false, 'dimming' => false, 'xy_color' => false, 'color_temperature' => false];
+        if ($Capabilities === []) {
+            return $Features;
+        }
+        foreach ($Features as $Key => $_) {
+            $Features[$Key] = true;
+        }
+        foreach ($Capabilities as $ResourceID => $Capability) {
+            if (!is_array($Capability)) {
+                throw new InvalidArgumentException('Ungültiger Capability-Datensatz für Light ' . (string)$ResourceID . '.');
+            }
+            $Features['on_off'] = $Features['on_off'] && !empty($Capability['on_off']);
+            $Features['dimming'] = $Features['dimming'] && !empty($Capability['dimming']);
+            $Features['xy_color'] = $Features['xy_color'] && !empty($Capability['xy_color']);
+            $Features['color_temperature'] = $Features['color_temperature']
+                && !empty($Capability['color_temperature'])
+                && !empty($Capability['color_temperature_usable']);
+        }
+        return $Features;
+    }
+
+    /**
      * Prüft, ob die übergebenen Einstellungen von allen Teilnehmern unterstützt
      * werden. Der Schlüssel des Capabilities-Arrays ist jeweils die Hue-Resource-ID.
      *
