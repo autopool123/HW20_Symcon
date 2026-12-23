@@ -4012,3 +4012,79 @@ Die bisherige Einschränkung von `HW20_TeachManager::ApplyScene()` auf `dry_run`
 - Lokale Syntaxprüfung, PHPStan und PHPUnit nach der Implementierung.
 - Praktischer End-to-End-Test ist ausdrücklich dem geplanten HW20-Praxisprojekt vorbehalten. Bis dahin gilt Execute als implementiert, aber nicht praktisch verifiziert.
 - Insbesondere muss dort geprüft werden, wie die verwendeten KNX-Variablen auf Symbox auf `RequestAction()` reagieren und wie die Hue-/Versorgungssequenz im realen Aufbau abläuft.
+
+
+## 67. Inventory-Provisionierung auf der Symbox erfolgreich – 23.12.2026
+
+### 67.1 Anlass und Fehlerkorrektur
+
+Nach dem vorherigen Symbox-Lauf mit `ok=true`, `saved=true`, aber `provisioning_ok=false` wurde der Fehler `Ungültiger Capability-Datensatz für Light ok.` analysiert. Ursache war die Übergabe eines einzelnen Light-Capability-Datensatzes an `GetCommonFeatures()`, obwohl die Methode eine nach vollständiger Light Resource ID indizierte Sammlung erwartet.
+
+Der abgestimmte Minimalpatch verpackt den einzelnen Datensatz in `HW20_HueProvisioningManager.php` an beiden betroffenen Aufrufstellen in eine Sammlung mit `$LightRID` als Schlüssel. `GetCommonFeatures()`, das Capability-Datenmodell und die übrige Provisionierungslogik blieben unverändert.
+
+- Geänderte Datei: `HW20_HueBridge/HW20_HueProvisioningManager.php`
+- Commit: `2635611e133a092b8c977313acf3084478dc150f`
+- Der Patch wurde auf dem Branch `feature/dev-environment` verifiziert.
+- Der Nutzer bestätigte lokale Syntaxprüfung, PHPStan und PHPUnit als fehlerfrei.
+- Anschließend wurde ausschließlich diese PHP-Datei auf die Symbox übernommen.
+
+### 67.2 Erfolgreicher Symbox-Gesamttest
+
+**Datum/Uhrzeit:** 23.12.2026, 21:25:54 Uhr (+01:00)  
+**Modulinstanz:** 51040  
+**Bridge-Key:** `PENTHAUS`  
+**Request:**
+
+```json
+{
+  "bridge": "PENTHAUS",
+  "update_inventory": true
+}
+```
+
+**Gesamtergebnis:**
+
+| Feld | Ergebnis |
+|---|---|
+| `ok` | `true` |
+| `saved` | `true` |
+| `provisioning_ok` | `true` |
+| `bridge_count` | 2 |
+| PENTHAUS Devices | 41 |
+| PENTHAUS Rooms | 8 |
+| PENTHAUS Zones | 20 |
+
+**Provisionierung PENTHAUS:**
+
+| Typ | Erstellt | Aktualisiert | Übersprungen |
+|---|---:|---:|---:|
+| Devices | 0 | 35 | 6 |
+| Zones | 0 | 3 | 17 |
+
+Die übersprungenen Objekte hatten keine passende vorhandene Symcon-Kategorie. Das entspricht der verbindlichen Architektur: Der ProvisioningManager legt keine neuen übergeordneten Device-/Zone-Kategorien an. Die vorhandenen Kategorien wurden aktualisiert; es wurden keine neuen Kategorien erzeugt.
+
+### 67.3 Bewertung
+
+Der Inventory- und Provisionierungsablauf ist nach der Capability-Korrektur auf der realen Symbox erfolgreich bestätigt. Der konkrete Fehler `Ungültiger Capability-Datensatz für Light ok.` ist in diesem Lauf nicht mehr aufgetreten.
+
+Wichtig bleibt die getrennte Bewertung der drei Statusfelder: `ok` und `saved` bestätigen Inventory-Aktualisierung und Speicherung; erst `provisioning_ok=true` bestätigt zusätzlich die erfolgreiche Provisionierung.
+
+Der vollständige reproduzierbare Ablauf einschließlich Request, Aufruf, Auswertung, Testergebnis und Fehlerfall-Vorbereitung ist in `HW20_HueBridge/docs/HW20_WORKFLOW_INVENTORY.md` dokumentiert.
+
+### 67.4 Noch offen – Fehlerfalltest
+
+Als nächster Test ist die vorübergehende Nichterreichbarkeit einer konfigurierten Hue-Bridge zu prüfen. Vorher muss der bestehende Wert der `HueInventory`-Variable gesichert werden.
+
+Erwartung:
+
+- `ok=false`
+- `saved=false`
+- Die bestehende `HueInventory`-Variable bleibt unverändert.
+
+Der Fehlerfalltest ist noch nicht durchgeführt.
+
+### 67.5 Nächster Arbeitsschritt
+
+1. Fehlerfalltest mit vorheriger Sicherung der `HueInventory`-Variable durchführen.
+2. Danach gemäß vereinbarter Roadmap das HW20-Praxisprojekt mit Gruppenverwaltung sowie anschließend Teach und Apply fortsetzen.
+
