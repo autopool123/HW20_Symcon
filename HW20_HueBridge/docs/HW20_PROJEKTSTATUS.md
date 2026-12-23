@@ -3982,3 +3982,33 @@ Der nächste Entwicklungsabschnitt ist kein isolierter Funktionstest, sondern ei
 - Bestehende Ident-Konventionen, Datenverantwortlichkeiten und die read-only-Eigenschaft des Inventory-Scanners nicht verändern.
 - `main` und die Legacy-Dateien bleiben unangetastet.
 - Das Praxisprojekt wird Schritt für Schritt aufgebaut und jeder Schritt erst nach erfolgreicher Prüfung fortgesetzt.
+
+
+## 66. Apply Execute implementiert – 23.12.2026
+
+### 66.1 Umsetzung
+
+Die bisherige Einschränkung von `HW20_TeachManager::ApplyScene()` auf `dry_run` wurde aufgehoben. Die Modi sind jetzt:
+
+- `dry_run`: vollständige Validierung und Speicherung des Apply-Plans in `InstructionJson`; es werden keinerlei Schaltbefehle ausgelöst.
+- `execute`: vollständige Validierung vor der ersten Aktion. Bei Validierungsfehlern wird der Plan gespeichert, aber kein Teilnehmer geschaltet.
+
+### 66.2 Ausführungswege
+
+- Hue-Einzellichter und Hue-Zonen werden ausschließlich über `HW20_HueControlManager::SetPowerSafe()` ausgeführt. Damit bleiben Capability-Prüfung, Live-Sicherheitsprüfung und Versorgungsorchestrierung im bestehenden ControlManager.
+- KNX- und sonstige `otherObjects` werden ausschließlich über `RequestAction($VariableID, $DesiredState)` aufgerufen. Es wird kein `SetValue()` als Schaltbefehl verwendet.
+- Ein Fehler bei einem Teilnehmer stoppt die Verarbeitung der nachfolgenden Teilnehmer nicht. Einzelergebnisse und Fehler werden in `InstructionJson` dokumentiert.
+- Der Plan wird vor Beginn der Ausführung und nach jedem Teilnehmer fortgeschrieben. Damit bleibt der zuletzt gespeicherte Ausführungsstand nachvollziehbar.
+- Gespeicherte `transition`-Werte werden weiterhin als nicht unterstützte Einstellung gewarnt; sie werden nicht an den ControlManager übergeben.
+
+### 66.3 Geänderte Dateien und Commits
+
+- `HW20_HueBridge/HW20_TeachManager.php`: Apply-Ausführung ergänzt; Hue über Safe-ControlManager, KNX/OtherObjects über RequestAction. Commit: `1e22b7c76d20028e10c3b4ec94c8efe89a14bee4`.
+- `HW20_HueBridge/module.php`: initialisierte Hue API wird an den TeachManager weitergegeben. Commit: `927955aae244e8b45e168cafb3c06565968a13ec`.
+- `HW20_HueBridge/docs/HW20_HueBridge_SCRIPT_API.md`: API-Verhalten und Ausführungswege dokumentiert. Commit: `a06a474a2ae1ab3b9023cc9d57d7d20a3e997c72`.
+
+### 66.4 Noch ausstehend
+
+- Lokale Syntaxprüfung, PHPStan und PHPUnit nach der Implementierung.
+- Praktischer End-to-End-Test ist ausdrücklich dem geplanten HW20-Praxisprojekt vorbehalten. Bis dahin gilt Execute als implementiert, aber nicht praktisch verifiziert.
+- Insbesondere muss dort geprüft werden, wie die verwendeten KNX-Variablen auf Symbox auf `RequestAction()` reagieren und wie die Hue-/Versorgungssequenz im realen Aufbau abläuft.
