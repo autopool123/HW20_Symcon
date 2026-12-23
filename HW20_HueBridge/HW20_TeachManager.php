@@ -955,7 +955,7 @@ class HW20_TeachManager
      * @return array
      */
     /**
-     * Erstellt einen unverbindlichen Apply-Plan aus einer gespeicherten Szene.
+     * Validiert und verarbeitet eine gespeicherte Szene im Dry-Run- oder Execute-Modus.
      *
      * Die Sollwerte stammen ausschließlich aus dem Szenen-Slot. Aktuelle
      * HueData wird nur zur technischen Zuordnung und Versorgungsprüfung gelesen.
@@ -1461,7 +1461,14 @@ class HW20_TeachManager
         }
 
         if ($Mode === 'execute') {
-            $ControlManager = new HW20_HueControlManager($this->HueApi);
+            $HueApi = $this->HueApi;
+            if ($HueApi === null) {
+                $Result['ok'] = false;
+                $Result['plan'] = $Plan;
+                $Result['message'] = 'Die Hue API ist für die Ausführung nicht verfügbar.';
+                return $Result;
+            }
+            $ControlManager = new HW20_HueControlManager($HueApi);
             $Plan['execution']['executed'] = true;
             $Plan['execution']['executed_at'] = date('Y-m-d H:i:s');
 
