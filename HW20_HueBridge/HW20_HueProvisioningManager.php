@@ -57,7 +57,7 @@ class HW20_HueProvisioningManager
                 : [];
             $State = $this->ExtractState($LightResource);
             $LightCapabilities = $LightRID !== null
-                ? $this->GetLightCapabilities($BridgeCapabilities, $LightRID)
+                ? [$LightRID => $this->GetLightCapabilities($BridgeCapabilities, $LightRID)]
                 : [];
             $Mask = $this->GetDeviceMask($LightCapabilities, $LightRID !== null);
             $Groups = $this->GetDeviceGroupRefs($BridgeData, $Device['id'], $LightRID);
@@ -210,7 +210,7 @@ class HW20_HueProvisioningManager
                 : [];
             $State = $this->ExtractState($LightResource);
             $LightCapabilities = $LightRID !== null
-                ? $this->GetLightCapabilities($Context['bridge_capabilities'], $LightRID)
+                ? [$LightRID => $this->GetLightCapabilities($Context['bridge_capabilities'], $LightRID)]
                 : [];
             $Mask = $this->GetDeviceMask($LightCapabilities, $LightRID !== null);
             $Groups = $this->GetDeviceGroupRefs(
