@@ -3931,3 +3931,54 @@ Der Fehlerfall einer nicht erreichbaren Bridge wurde noch nicht getestet. Insbes
 6. Sicherstellen, dass die Provisionierung weiterhin ausschließlich bereits vorhandene Symcon-Kategorien aktualisiert.
 
 Bis zum Abschluss dieser Prüfungen ist die Integration implementiert, aber noch nicht als verifiziert freigegeben.
+
+
+## 65. Dokumentations-Meilenstein – externe Script-API und End-to-End-Praxisprojekt
+
+**Stand: 23.12.2026 – Dokumentationsarbeit auf `feature/dev-environment`.**
+
+### 65.1 Anlass und Ziel
+
+Die bisher implementierten und getesteten Hue-Funktionen werden vor Beginn des ersten vollständigen Praxisprojekts konsolidiert dokumentiert. Ziel ist eine nachvollziehbare Übersicht der von außen aufrufbaren Modulbefehle, der zentralen Variablen-Custom-Action und der direkt verwendbaren Manager-Methoden.
+
+Die ausführliche Schnittstellenbeschreibung liegt in:
+
+- `HW20_HueBridge/docs/HW20_HueBridge_SCRIPT_API.md`
+
+Sie beschreibt Parameter, Aufrufmuster, Wirkungen, Einschränkungen und die Trennung zwischen Modul-API und internen Manager-Methoden.
+
+### 65.2 Aktueller verifizierter Stand
+
+- Die zentrale Variablen-Custom-Action `HW20_globalHueActionScript` ist vorhanden und wurde an den Hue-Bedienvariablen provisionierter Geräte/Zonen getestet.
+- Einzellicht-Steuerung über die Safe-Logik wurde praktisch getestet: Ein/Aus, Helligkeit, Mirek und XY/RGB-Farbsteuerung.
+- Die Capability-gesteuerte Provisionierung wurde lokal mit PHP-Syntaxprüfung, PHPStan und PHPUnit geprüft; der Nutzer bestätigte die Läufe als fehlerfrei.
+- Die Symbox-Provisionierung eines einzelnen Geräts (WZI-Film) und einer Zone (Z-WziDeckeQLights) war erfolgreich. Die Capability-Datensätze der vier Zonenmitglieder zeigen übereinstimmend Ein/Aus, Dimmen, XY und Farbtemperatur; die gemeinsame Mirek-Spanne beträgt 200–370.
+- Der aktuelle Bestand PENTHAUS enthält 40 Light-Capability-Datensätze.
+- Die bestehende Hue-Teach-Funktion wurde bereits erfolgreich mit einer Szenenvariable und einer HW20-Gruppe getestet.
+
+### 65.3 Wichtige Einschränkungen und offene API-Bausteine
+
+1. **Apply Execute fehlt:** `HW20_TeachManager::ApplyScene()` unterstützt aktuell ausschließlich `dry_run`. Der Modul-Dispatcher akzeptiert zwar auch den Textwert `execute`, die Manager-Methode weist diesen Modus jedoch ausdrücklich als nicht implementiert zurück. Reales Abspielen gespeicherter Szenen ist daher noch offen.
+2. **Detail-Aggregator fehlt:** Eine zentrale öffentliche Methode, die `HueData`, `HueCapabilities`, aktuelle Symcon-Zustände und ggf. `GroupData` für Visu-Detailseiten zusammenführt, ist noch nicht nachgewiesen. Als nächster API-Baustein ist eine solche Objekt-/Gruppendetail-Abfrage zu spezifizieren.
+3. **Externe Schnittstellen klar trennen:** Modulbefehle sind der bevorzugte Einstieg für aufrufende Scripte. Öffentliche Methoden der Manager-Klassen sind nicht automatisch als dauerhaft stabile externe API freigegeben.
+4. **Variablenprofile:** Technische Fähigkeiten und Grenzwerte liegen in `HueCapabilities`; sie sind keine IP-Symcon-Variablenprofile. Die sichere Validierung bleibt unabhängig von der Visu im ControlManager.
+
+### 65.4 Nächstes Ziel: vollständiges HW20-Praxisprojekt
+
+Der nächste Entwicklungsabschnitt ist kein isolierter Funktionstest, sondern ein realer End-to-End-Aufbau:
+
+1. Geeignete vorhandene Hue-Devices und Zonen auswählen und in Symcon provisionieren.
+2. Mehrere HW20-Gruppen mit unterschiedlichen Kombinationen aus Devices und Zonen erstellen.
+3. Gruppen auflösen und Teach-Teilnehmer vorbereiten.
+4. Aktuelle Zustände lesen und mehrere Szenen teachen.
+5. Szenen zunächst über Dry-Run prüfen.
+6. Die fehlende Execute-Funktion abstimmen, implementieren und testen; anschließend Szenen tatsächlich abspielen.
+7. Die zentrale Objekt-/Gruppendetail-Abfrage ergänzen und als Grundlage für IPSView-Detailseiten verwenden.
+
+### 65.5 Verbindliche Vorgehensweise
+
+- Vor jedem Codeeingriff aktuellen GitHub-Stand prüfen.
+- Keine Codeänderung ohne vorherige Abstimmung und ausdrückliche Zustimmung.
+- Bestehende Ident-Konventionen, Datenverantwortlichkeiten und die read-only-Eigenschaft des Inventory-Scanners nicht verändern.
+- `main` und die Legacy-Dateien bleiben unangetastet.
+- Das Praxisprojekt wird Schritt für Schritt aufgebaut und jeder Schritt erst nach erfolgreicher Prüfung fortgesetzt.
