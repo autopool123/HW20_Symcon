@@ -959,12 +959,13 @@ class HW20_TeachManager
      *
      * Die Sollwerte stammen ausschließlich aus dem Szenen-Slot. Aktuelle
      * HueData wird nur zur technischen Zuordnung und Versorgungsprüfung gelesen.
-     * Diese Methode sendet keinerlei Hue-, KNX- oder Schaltbefehle.
+     * dry_run sendet keine Befehle. execute führt einen vollständig validierten
+     * Plan über HueControlManager und RequestAction aus.
      *
      * @param int         $SceneVariableID Symcon-ID der Szenen-Stringvariable
      * @param string|null $SceneName       Optionaler exakter Szenenname
      * @param int|null    $Slot            Optionaler Szenen-Slot
-     * @param string      $Mode            dry_run oder execute (execute noch nicht implementiert)
+     * @param string      $Mode            dry_run oder execute
      */
     public function ApplyScene(
         int $SceneVariableID,
@@ -982,9 +983,13 @@ class HW20_TeachManager
             'plan' => null
         ];
 
-        // Apply darf aktuell ausschließlich einen Dry-Run-Plan erstellen.
-        if ($Mode !== 'dry_run') {
-            $Result['message'] = 'Der Modus execute ist noch nicht implementiert. Unterstützt wird derzeit ausschließlich dry_run.';
+        if (!in_array($Mode, ['dry_run', 'execute'], true)) {
+            $Result['message'] = 'mode muss dry_run oder execute sein.';
+            return $Result;
+        }
+
+        if ($Mode === 'execute' && $this->HueApi === null) {
+            $Result['message'] = 'Für Apply im Modus execute ist eine initialisierte Hue API erforderlich.';
             return $Result;
         }
 
@@ -1417,10 +1422,14 @@ class HW20_TeachManager
             'execution' => [
                 'executed' => false,
                 'executed_at' => null,
-                'result' => null
+                'completed_at' => null,
+                'success_count' => 0,
+                'failure_count' => 0,
+                'results' => []
             ]
         ];
 
+        // Der validierte Plan wird vor jeder möglichen Aktion dauerhaft abgelegt.
         $PlanJSON = json_encode(
             $Plan,
             JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
@@ -1439,14 +1448,146 @@ class HW20_TeachManager
 
         $Result['saved'] = true;
         $Result['valid'] = $Errors === [];
-        $Result['ok'] = $Result['valid'];
-        $Result['plan'] = $Plan;
         $Result['instruction_variable_id'] = $InstructionVariableID;
-        $Result['message'] = $Result['valid']
-            ? 'Dry-Run-Plan wurde erstellt und gespeichert. Es wurden keine Schaltbefehle ausgeführt.'
-            : 'Dry-Run-Plan wurde mit Validierungsfehlern gespeichert. Es wurden keine Schaltbefehle ausgeführt.';
         $Result['errors'] = $Errors;
         $Result['warnings'] = $Warnings;
+
+        // Ein ungültiger Plan wird niemals teilweise ausgeführt.
+        if ($Errors !== []) {
+            $Result['ok'] = false;
+            $Result['plan'] = $Plan;
+            $Result['message'] = 'Apply-Plan wurde mit Validierungsfehlern gespeichert. Es wurden keine Schaltbefehle ausgeführt.';
+            return $Result;
+        }
+
+        if ($Mode === 'execute') {
+            $ControlManager = new HW20_HueControlManager($this->HueApi);
+            $Plan['execution']['executed'] = true;
+            $Plan['execution']['executed_at'] = date('Y-m-d H:i:s');
+
+            // Hue-Teilnehmer: ausschließlich über die bestehende sichere Steuerung.
+            foreach ($Plan['hue_instructions'] as $Instruction) {
+                $Desired = $Instruction['desired_state'];
+                $Settings = ['on' => ((int)$Desired['status'] === 1)];
+
+                if (array_key_exists('brightness', $Desired)) {
+                    $Settings['brightness'] = $Desired['brightness'];
+                }
+                if (($Desired['color_mode'] ?? 'none') === 'xy') {
+                    $Settings['xy'] = $Desired['xy'];
+                } elseif (($Desired['color_mode'] ?? 'none') === 'mirek') {
+                    $Settings['mirek'] = $Desired['mirek'];
+                }
+
+                try {
+                    $ActionResult = $ControlManager->SetPowerSafe(
+                        (int)$Instruction['id_Symcon'],
+                        $Settings
+                    );
+                    $Success = is_array($ActionResult) && !empty($ActionResult['ok']);
+                    $Plan['execution']['results'][] = [
+                        'type' => 'hue',
+                        'id_Symcon' => $Instruction['id_Symcon'],
+                        'name' => $Instruction['name'],
+                        'ok' => $Success,
+                        'result' => $ActionResult
+                    ];
+                    if ($Success) {
+                        $Plan['execution']['success_count']++;
+                    } else {
+                        $Plan['execution']['failure_count']++;
+                    }
+                } catch (Throwable $Exception) {
+                    $Plan['execution']['failure_count']++;
+                    $Plan['execution']['results'][] = [
+                        'type' => 'hue',
+                        'id_Symcon' => $Instruction['id_Symcon'],
+                        'name' => $Instruction['name'],
+                        'ok' => false,
+                        'error' => $Exception->getMessage()
+                    ];
+                }
+
+                // Fortschritt nach jedem Teilnehmer sichern.
+                SetValueString(
+                    $InstructionVariableID,
+                    json_encode($Plan, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                );
+            }
+
+            // Andere HW20-Teilnehmer (insbesondere KNX): ausschließlich RequestAction.
+            foreach ($Plan['other_instructions'] as $Instruction) {
+                try {
+                    if (!function_exists('RequestAction')) {
+                        throw new RuntimeException('RequestAction() ist in dieser Symcon-Umgebung nicht verfügbar.');
+                    }
+
+                    $ActionResult = RequestAction(
+                        (int)$Instruction['id_Symcon'],
+                        (bool)$Instruction['desired_state']
+                    );
+                    $Success = $ActionResult !== false;
+                    $Plan['execution']['results'][] = [
+                        'type' => 'other',
+                        'id_Symcon' => $Instruction['id_Symcon'],
+                        'name' => $Instruction['name'],
+                        'ok' => $Success,
+                        'result' => $ActionResult
+                    ];
+                    if ($Success) {
+                        $Plan['execution']['success_count']++;
+                    } else {
+                        $Plan['execution']['failure_count']++;
+                    }
+                } catch (Throwable $Exception) {
+                    $Plan['execution']['failure_count']++;
+                    $Plan['execution']['results'][] = [
+                        'type' => 'other',
+                        'id_Symcon' => $Instruction['id_Symcon'],
+                        'name' => $Instruction['name'],
+                        'ok' => false,
+                        'error' => $Exception->getMessage()
+                    ];
+                }
+
+                SetValueString(
+                    $InstructionVariableID,
+                    json_encode($Plan, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                );
+            }
+
+            $Plan['execution']['completed_at'] = date('Y-m-d H:i:s');
+        }
+
+        $FinalJSON = json_encode(
+            $Plan,
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
+        if ($FinalJSON === false) {
+            $Result['ok'] = false;
+            $Result['message'] = 'Ausführung abgeschlossen, aber der finale Apply-Plan konnte nicht kodiert werden.';
+            $Result['plan'] = $Plan;
+            return $Result;
+        }
+
+        try {
+            SetValueString($InstructionVariableID, $FinalJSON);
+        } catch (Throwable $Exception) {
+            $Result['ok'] = false;
+            $Result['message'] = 'Ausführung abgeschlossen, aber InstructionJson konnte nicht final gespeichert werden: ' . $Exception->getMessage();
+            $Result['plan'] = $Plan;
+            return $Result;
+        }
+
+        $Result['plan'] = $Plan;
+        $Result['ok'] = $Mode === 'dry_run'
+            || $Plan['execution']['failure_count'] === 0;
+        $Result['message'] = $Mode === 'dry_run'
+            ? 'Dry-Run-Plan wurde erstellt und gespeichert. Es wurden keine Schaltbefehle ausgeführt.'
+            : ($Plan['execution']['failure_count'] === 0
+                ? 'Apply erfolgreich abgeschlossen: ' . $Plan['execution']['success_count'] . ' Teilnehmer ausgeführt.'
+                : 'Apply mit Teilfehlern abgeschlossen: ' . $Plan['execution']['success_count']
+                    . ' erfolgreich, ' . $Plan['execution']['failure_count'] . ' fehlgeschlagen.');
 
         return $Result;
     }
