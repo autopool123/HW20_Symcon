@@ -3,7 +3,7 @@
 **Version:** 3.6  
 **Stand:** 23.12.2026 – Abgleich mit HW20_PROJEKTSTATUS.md, Abschnitte 63–66, und aktuellem Quellcode auf feature/dev-environment
 
-Diese Datei ist die gemeinsame technische Masterdokumentation für das GitHub-Repository. Die V3.5 baut auf V3.4 auf; die frühere Fassung bleibt unverändert erhalten.
+Diese Datei ist die gemeinsame technische Masterdokumentation für das GitHub-Repository. Die V3.6 baut auf V3.5 auf; die frühere Fassung bleibt unverändert erhalten.
 Sie führt das technische Handbuch und die Moduldokumentation zusammen.
 Aus dieser Markdown-Datei kann bei Bedarf eine Word-Fassung für das HW20-Visu-Handbuch erzeugt werden.
 
@@ -1438,7 +1438,7 @@ Die aktuelle Definitionsdatei enthält unter anderem die Hue-Variablenmasken und
 
 Die ursprüngliche Symcon-Definitionsdatei bleibt während der Migration eingebunden. Die Legacy-Kopie unter `HW20_HueBridge/docs/legacy/` ist ausschließlich Referenz. Der alte Include wird erst entfernt, wenn die benötigten Definitionen vollständig migriert und ihre Abhängigkeiten geprüft sind.
 
-## 18.25.14 Abgrenzung zum Projektstatus und Testnachweis
+## 18.25.10 Abgrenzung zum Projektstatus und Testnachweis
 
 Diese Gesamtdokumentation beschreibt die technische Architektur und den im Branch feature/dev-environment vorhandenen Funktionsumfang zum 23.12.2026. Sie ersetzt nicht die detaillierte Entwicklungshistorie und die einzelnen Testprotokolle.
 
