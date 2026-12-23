@@ -19,12 +19,14 @@ class HW20_HueProvisioningManager
     public function ProvisionBridge(
         string $BridgeKey,
         array $BridgeData,
-        callable $RequestMultiple
+        callable $RequestMultiple,
+        array $BridgeCapabilities = []
     ): array {
         $Context = $this->PrepareBridgeProvisioning(
             $BridgeKey,
             $BridgeData,
-            $RequestMultiple
+            $RequestMultiple,
+            $BridgeCapabilities
         );
 
         $BridgeKey = $Context['bridge_key'];
@@ -33,6 +35,7 @@ class HW20_HueProvisioningManager
         $ZoneRecords = $Context['zones'];
         $DeviceByLight = $Context['device_by_light'];
         $ApiResources = $Context['api_resources'];
+        $BridgeCapabilities = $Context['bridge_capabilities'];
         $BridgeParentID = $Context['bridge_parent_id'];
         $InventoryList = $Context['inventory_list'];
         $DeviceObjectIDs = [];
@@ -53,7 +56,10 @@ class HW20_HueProvisioningManager
                 ? $ApiResources['light/' . $LightRID]['data'][0]
                 : [];
             $State = $this->ExtractState($LightResource);
-            $Mask = $this->GetDeviceMask($LightResource, $LightRID !== null);
+            $LightCapabilities = $LightRID !== null
+                ? $this->GetLightCapabilities($Context['bridge_capabilities'], $LightRID)
+                : [];
+            $Mask = $this->GetDeviceMask($LightCapabilities, $LightRID !== null);
             $Groups = $this->GetDeviceGroupRefs($BridgeData, $Device['id'], $LightRID);
 
             $ObjectID = $this->CreateOrUpdateDevice(
@@ -82,7 +88,12 @@ class HW20_HueProvisioningManager
 
             $GroupedResource = $ApiResources['grouped_light/' . $Zone['grouped_light_id']]['data'][0];
             $State = $this->ExtractState($GroupedResource);
-            $Mask = $this->GetZoneMask($GroupedResource);
+            $ZoneCapabilities = $this->GetZoneLightCapabilities(
+            $Zone,
+            $Context['device_by_light'],
+            $Context['bridge_capabilities']
+        );
+        $Mask = $this->GetZoneMask($ZoneCapabilities);
 
             $Reference = $this->GetZoneReference($Zone, $DeviceByLight, $DeviceObjectIDs);
             $ObjectID = $this->CreateOrUpdateZone(
@@ -130,7 +141,8 @@ class HW20_HueProvisioningManager
     public function ProvisionObject(
         int $ObjectID,
         array $BridgeData,
-        callable $RequestMultiple
+        callable $RequestMultiple,
+        array $BridgeCapabilities = []
     ): array {
         if (!IPS_ObjectExists($ObjectID)
             || IPS_GetObject($ObjectID)['ObjectType'] !== OBJECTTYPE_CATEGORY) {
@@ -157,7 +169,8 @@ class HW20_HueProvisioningManager
         $Context = $this->PrepareBridgeProvisioning(
             $BridgeKey,
             $BridgeData,
-            $RequestMultiple
+            $RequestMultiple,
+            $BridgeCapabilities
         );
         $BridgeParentID = $Context['bridge_parent_id'];
         if ($BridgeParentID === null) {
@@ -281,7 +294,8 @@ class HW20_HueProvisioningManager
     public function PrepareBridgeProvisioning(
         string $BridgeKey,
         array $BridgeData,
-        callable $RequestMultiple
+        callable $RequestMultiple,
+        array $BridgeCapabilities = []
     ): array {
         $BridgeKey = strtoupper(trim($BridgeKey));
         if ($BridgeKey === '') {
@@ -517,6 +531,7 @@ class HW20_HueProvisioningManager
             'zones' => $ZoneRecords,
             'device_by_light' => $DeviceByLight,
             'api_resources' => $ApiResources,
+            'bridge_capabilities' => $BridgeCapabilities,
             'inventory_list' => $InventoryList
         ];
     }
@@ -986,7 +1001,51 @@ class HW20_HueProvisioningManager
         }
     }
 
-    private function GetDeviceMask(array $Light, bool $HasLight): int
+    private function GetLightCapabilities(array $BridgeCapabilities, string $LightRID): array
+    {
+        $Lights = $BridgeCapabilities['lights'] ?? null;
+        if (!is_array($Lights) || !isset($Lights[$LightRID]) || !is_array($Lights[$LightRID])) {
+            throw new RuntimeException('Capability-Datensatz fehlt für Light ' . $LightRID . '.');
+        }
+        $Capability = $Lights[$LightRID];
+        if (($Capability['resource_id'] ?? null) !== $LightRID || empty($Capability['ok'])) {
+            throw new RuntimeException('Capability-Datensatz ist ungültig oder gehört zu einer anderen Light-ID: ' . $LightRID);
+        }
+        return $Capability;
+    }
+
+    private function GetZoneLightCapabilities(array $Zone, array $DeviceByLight, array $BridgeCapabilities): array
+    {
+        $DeviceToLight = [];
+        foreach ($DeviceByLight as $LightRID => $Device) {
+            $DeviceID = (string)($Device['id'] ?? '');
+            if ($DeviceID !== '') {
+                $DeviceToLight[$DeviceID] = (string)$LightRID;
+            }
+        }
+
+        $LightIDs = [];
+        foreach (($Zone['children'] ?? []) as $Child) {
+            $ResourceType = strtolower((string)($Child['rtype'] ?? ''));
+            $ChildRID = trim((string)($Child['rid'] ?? ''));
+            if ($ChildRID === '') {
+                continue;
+            }
+            if ($ResourceType === 'light' && isset($DeviceByLight[$ChildRID])) {
+                $LightIDs[$ChildRID] = true;
+            } elseif ($ResourceType === 'device' && isset($DeviceToLight[$ChildRID])) {
+                $LightIDs[$DeviceToLight[$ChildRID]] = true;
+            }
+        }
+
+        $Capabilities = [];
+        foreach (array_keys($LightIDs) as $LightRID) {
+            $Capabilities[$LightRID] = $this->GetLightCapabilities($BridgeCapabilities, $LightRID);
+        }
+        return $Capabilities;
+    }
+
+    private function GetDeviceMask(array $Capabilities, bool $HasLight): int
     {
         $Mask = HW20_HUE_VAR_JSON
             | HW20_HUE_VAR_BRIDGE
@@ -998,45 +1057,42 @@ class HW20_HueProvisioningManager
             | HW20_HUE_VAR_LAST_SOURCE;
 
         if ($HasLight) {
+            $Features = (new HW20_HueCapabilityManager())->GetCommonFeatures($Capabilities);
             $Mask |= HW20_HUE_VAR_LIGHT_RID;
-            if (array_key_exists('on', $Light)) {
+            if ($Features['on_off']) {
                 $Mask |= HW20_HUE_VAR_ON;
             }
-            if (array_key_exists('dimming', $Light)) {
+            if ($Features['dimming']) {
                 $Mask |= HW20_HUE_VAR_BRIGHTNESS;
             }
-            if (array_key_exists('color', $Light)) {
-                $Mask |= HW20_HUE_VAR_COLOR_X
-                    | HW20_HUE_VAR_COLOR_Y
-                    | HW20_HUE_VAR_COLOR_RGB;
+            if ($Features['xy_color']) {
+                $Mask |= HW20_HUE_VAR_COLOR_X | HW20_HUE_VAR_COLOR_Y | HW20_HUE_VAR_COLOR_RGB;
             }
-            if (array_key_exists('color_temperature', $Light)) {
+            if ($Features['color_temperature']) {
                 $Mask |= HW20_HUE_VAR_MIREK | HW20_HUE_VAR_MIREK_VALID;
             }
         }
         return $Mask;
     }
 
-    private function GetZoneMask(array $GroupedLight): int
+    private function GetZoneMask(array $Capabilities): int
     {
         $Mask = HW20_HUE_VAR_JSON
             | HW20_HUE_VAR_BRIDGE
             | HW20_HUE_VAR_LAST_SEEN
             | HW20_HUE_VAR_LAST_UPDATE
             | HW20_HUE_VAR_LAST_SOURCE;
-
-        if (array_key_exists('on', $GroupedLight)) {
+        $Features = (new HW20_HueCapabilityManager())->GetCommonFeatures($Capabilities);
+        if ($Features['on_off']) {
             $Mask |= HW20_HUE_VAR_ON;
         }
-        if (array_key_exists('dimming', $GroupedLight)) {
+        if ($Features['dimming']) {
             $Mask |= HW20_HUE_VAR_BRIGHTNESS;
         }
-        if (array_key_exists('color', $GroupedLight)) {
-            $Mask |= HW20_HUE_VAR_COLOR_X
-                | HW20_HUE_VAR_COLOR_Y
-                | HW20_HUE_VAR_COLOR_RGB;
+        if ($Features['xy_color']) {
+            $Mask |= HW20_HUE_VAR_COLOR_X | HW20_HUE_VAR_COLOR_Y | HW20_HUE_VAR_COLOR_RGB;
         }
-        if (array_key_exists('color_temperature', $GroupedLight)) {
+        if ($Features['color_temperature']) {
             $Mask |= HW20_HUE_VAR_MIREK | HW20_HUE_VAR_MIREK_VALID;
         }
         return $Mask;
