@@ -57,7 +57,7 @@ class HW20_HueProvisioningManager
                 : [];
             $State = $this->ExtractState($LightResource);
             $LightCapabilities = $LightRID !== null
-                ? $this->GetLightCapabilities($Context['bridge_capabilities'], $LightRID)
+                ? $this->GetLightCapabilities($BridgeCapabilities, $LightRID)
                 : [];
             $Mask = $this->GetDeviceMask($LightCapabilities, $LightRID !== null);
             $Groups = $this->GetDeviceGroupRefs($BridgeData, $Device['id'], $LightRID);
@@ -89,11 +89,11 @@ class HW20_HueProvisioningManager
             $GroupedResource = $ApiResources['grouped_light/' . $Zone['grouped_light_id']]['data'][0];
             $State = $this->ExtractState($GroupedResource);
             $ZoneCapabilities = $this->GetZoneLightCapabilities(
-            $Zone,
-            $Context['device_by_light'],
-            $Context['bridge_capabilities']
-        );
-        $Mask = $this->GetZoneMask($ZoneCapabilities);
+                $Zone,
+                $DeviceByLight,
+                $BridgeCapabilities
+            );
+            $Mask = $this->GetZoneMask($ZoneCapabilities);
 
             $Reference = $this->GetZoneReference($Zone, $DeviceByLight, $DeviceObjectIDs);
             $ObjectID = $this->CreateOrUpdateZone(
@@ -209,7 +209,10 @@ class HW20_HueProvisioningManager
                 ? $Context['api_resources']['light/' . $LightRID]['data'][0]
                 : [];
             $State = $this->ExtractState($LightResource);
-            $Mask = $this->GetDeviceMask($LightResource, $LightRID !== null);
+            $LightCapabilities = $LightRID !== null
+                ? $this->GetLightCapabilities($Context['bridge_capabilities'], $LightRID)
+                : [];
+            $Mask = $this->GetDeviceMask($LightCapabilities, $LightRID !== null);
             $Groups = $this->GetDeviceGroupRefs(
                 $Context['bridge_data'],
                 $Device['id'],
@@ -256,7 +259,12 @@ class HW20_HueProvisioningManager
 
         $GroupedResource = $Context['api_resources']['grouped_light/' . $Zone['grouped_light_id']]['data'][0];
         $State = $this->ExtractState($GroupedResource);
-        $Mask = $this->GetZoneMask($GroupedResource);
+        $ZoneCapabilities = $this->GetZoneLightCapabilities(
+            $Zone,
+            $Context['device_by_light'],
+            $Context['bridge_capabilities']
+        );
+        $Mask = $this->GetZoneMask($ZoneCapabilities);
         $Reference = $this->GetZoneReference(
             $Zone,
             $Context['device_by_light'],
