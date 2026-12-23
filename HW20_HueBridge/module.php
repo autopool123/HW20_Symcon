@@ -1400,8 +1400,8 @@ $this->SendDebug(
                     ];
                 }
 
-                // Dry Run benötigt keine initialisierte Hue API.
-                $TeachManager = new HW20_TeachManager();
+                // Apply erhält die initialisierte Hue API; dry_run verwendet sie nicht.
+                $TeachManager = new HW20_TeachManager($this->HueApi);
 
                 return $TeachManager->ApplyScene(
                     $SceneVariableID,
