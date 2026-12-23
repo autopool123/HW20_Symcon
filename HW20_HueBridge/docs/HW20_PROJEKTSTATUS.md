@@ -3881,3 +3881,53 @@ Der Fehlerfall einer nicht erreichbaren Bridge wurde noch nicht getestet. Insbes
 - Capability-Bestand PENTHAUS: 40 Light-Ressourcen.
 - Nächste Aufgabe: zuerst GitHub-Stand prüfen, dann ProvisioningManager-Masken und Aufrufer untersuchen. Keine Codeänderung ohne vorherige Abstimmung und ausdrückliche Zustimmung.
 - `main`, verbindliche Hue-Ident-Konventionen und Legacy-Dateien bleiben unangetastet.
+
+## 64. ProvisioningManager – Variablenmasken aus zentralen Hue-Capabilities
+
+**Stand: 23.12.2026 – Implementierung auf `feature/dev-environment`; lokale und Symbox-Prüfungen stehen noch aus.**
+
+### 64.1 Datenfluss
+
+- Das HueBridge-Modul liest den passenden Bridge-Eintrag aus der Symcon-String-Variable `HueCapabilities`.
+- Der Capability-Datensatz wird als Argument an `HW20_HueProvisioningManager::ProvisionBridge()` bzw. `ProvisionObject()` übergeben.
+- Der ProvisioningManager greift nicht selbst auf Symcon-Variablen zu.
+- Die zentrale Interpretation gemeinsamer Funktionen liegt in `HW20_HueCapabilityManager::GetCommonFeatures()`.
+
+### 64.2 Einzelgeräte
+
+- Die Capability wird über die vollständige Light-Resource-ID des Device-Service `rtype=light` aufgelöst.
+- Fehlende, ungültige oder nicht zur angefragten Resource-ID passende Datensätze führen zum Abbruch der Provisionierung.
+- Geräte ohne Light-Service behalten ihre Basisvariablen; es werden keine Light-Bedienvariablen ergänzt.
+
+### 64.3 Zonen
+
+- Die Zone-Mitglieder werden über `children` aufgelöst.
+- `rtype=device` wird über die Device-ID auf den zugehörigen Light-Service abgebildet; `rtype=light` wird direkt über die Light-Resource-ID zugeordnet.
+- Geräte ohne Light-Service werden ignoriert.
+- Die Capability einer Zonenfunktion gilt nur dann als vorhanden, wenn alle ermittelten Light-Teilnehmer diese Funktion unterstützen.
+- Farbtemperatur wird nur dann als Bedienfunktion angeboten, wenn alle Teilnehmer einen plausiblen und nutzbaren Mirek-Bereich besitzen.
+- Bei einer Zone ohne ermittelte Light-Teilnehmer werden keine optionalen Light-Bedienvariablen aus den grouped_light-Properties abgeleitet.
+
+### 64.4 Unveränderte Sicherheitsgrenzen
+
+- Die Live-Abfragen und Safe-Prüfungen des `HW20_HueControlManager` vor Hue-Schreibzugriffen bleiben unverändert.
+- Die neue Capability-Auswertung steuert nur, welche Variablen bei der Provisionierung angelegt bzw. aktualisiert werden.
+- Es wurden keine Hue-Geräte gestoppt oder geschaltet; die Änderung betrifft ausschließlich den Codepfad der Provisionierung.
+- Keine Ident-Konventionen, Kategorien oder bestehenden Objektzuordnungen wurden geändert.
+
+### 64.5 Geänderte Dateien und Commits
+
+- `HW20_HueBridge/HW20_HueCapabilityManager.php` – gemeinsame Capability-Auswertung; Commit `4bfd0c7bb2463460717f181e2ce83764adcac3c2`.
+- `HW20_HueBridge/HW20_HueProvisioningManager.php` – Capability-Übergabe, Light-/Zonenauflösung und Capability-basierte Masken; Commits `43e2fae44717cbcfc06ff57616e83af99f1581d` und `27557863d2b1ac8feee1aaf87262b3c746f91d5b`.
+- `HW20_HueBridge/module.php` – Laden und Weiterreichen des Bridge-Capability-Bestands; Commit `ae0753c38c79704ca3f2592d97f493b5960055aa`.
+
+### 64.6 Noch ausstehende Verifikation
+
+1. PHP-Syntaxprüfung der drei geänderten Dateien.
+2. PHPStan und PHPUnit.
+3. Symbox-Provisionierung eines einzelnen Light-Devices und einer Zone.
+4. Prüfen, ob die Variablenmasken bei Einzelgeräten und gemischten Zonen den Capability-Datensätzen entsprechen.
+5. Prüfen, dass ein fehlender Capability-Datensatz sauber zum Provisionierungsfehler führt und keine Teil-Provisionierung auslöst.
+6. Sicherstellen, dass die Provisionierung weiterhin ausschließlich bereits vorhandene Symcon-Kategorien aktualisiert.
+
+Bis zum Abschluss dieser Prüfungen ist die Integration implementiert, aber noch nicht als verifiziert freigegeben.
