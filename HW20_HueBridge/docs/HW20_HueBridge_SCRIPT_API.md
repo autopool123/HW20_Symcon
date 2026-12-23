@@ -6,7 +6,7 @@
 
 Diese Dokumentation beschreibt die aktuell im Code vorhandenen Einstiegspunkte für aufrufende IP-Symcon-Scripte. Sie unterscheidet bewusst zwischen der stabil vorgesehenen Modul-Schnittstelle, den direkt verwendbaren Manager-Klassen und internen Fachmethoden.
 
-> **Wichtig:** Die Beschreibung bildet den implementierten Stand ab. Ein vorhandener API-Parameter bedeutet nicht automatisch, dass der gesamte dahinterliegende Lebenszyklus bereits produktiv freigegeben ist. Insbesondere ist das tatsächliche Ausführen einer gespeicherten Szene über `ApplyScene(..., 'execute')` derzeit noch nicht implementiert; aktuell wird nur `dry_run` unterstützt.
+> **Wichtig:** Die Beschreibung bildet den implementierten Stand ab. Ein vorhandener API-Parameter bedeutet nicht automatisch, dass der gesamte dahinterliegende Lebenszyklus bereits praktisch getestet oder produktiv freigegeben ist. `dry_run` und `execute` sind implementiert; der reale End-to-End-Test mit Hue- und KNX-Teilnehmern bleibt dem Praxisprojekt vorbehalten.
 
 ## 1. Empfohlener Einstieg: HueBridge-Modulinstanz
 
@@ -103,7 +103,7 @@ Die genaue Bedeutung und Einheit der Werte ist der Implementierung von `HW20_Hue
 | `prepare_teach_participants` | Array von Gruppen-Objekt-IDs | Bereitet die Teilnehmer-Stammdaten für den Teach auf. |
 | `read_teach_states` | Array von Gruppen-Objekt-IDs | Liest die aktuellen Zustände der Teach-Teilnehmer live von Hue (GET). |
 | `teach_hue_scene` | `scene_variable_id`, `group_ids`, optional `scene_name`, `slot` | Teacht eine Szene aus den ausgewählten HW20-Gruppen in eine vorhandene Szenen-Stringvariable. |
-| `apply_scene` | `scene_variable_id`, `scene_name` oder `slot`, `mode` | Prüft eine gespeicherte Szene und erstellt aktuell einen Apply-Plan im Modus `dry_run`. |
+| `apply_scene` | `scene_variable_id`, `scene_name` oder `slot`, `mode` | `dry_run` validiert und speichert nur den Plan. `execute` führt einen vollständig validierten Plan über HueControlManager bzw. `RequestAction()` aus und protokolliert Einzelergebnisse. |
 
 Beispiel für einen Szenen-Teach:
 
@@ -121,7 +121,7 @@ $Request = [
 
 Die Szenenvariable muss bereits existieren und vom Typ String sein. Der Teach aktualisiert die dort gespeicherten Szenendaten. Der Rückgabewert enthält unter anderem Status, aktualisierte/übersprungene Teilnehmer, JSON und Informationen zur Persistenz.
 
-**Wichtige Einschränkung für Apply:** Der Modul-Dispatcher akzeptiert formal `dry_run` und `execute`. Die aktuelle Implementierung von `HW20_TeachManager::ApplyScene()` weist `execute` jedoch ausdrücklich als noch nicht implementiert zurück. Derzeit ist nur die Erstellung eines Dry-Run-Plans verfügbar. Das tatsächliche Abspielen von Szenen ist deshalb ein verbindlicher Arbeitspunkt des anstehenden Praxisprojekts und darf nicht als bereits getestet oder verfügbar betrachtet werden.
+**Apply-Ausführung:** `dry_run` führt keinerlei Schaltbefehle aus. `execute` startet nur, wenn der gesamte Szenenplan fehlerfrei validiert wurde. Hue-Teilnehmer werden über `HW20_HueControlManager::SetPowerSafe()` gesteuert; KNX-/sonstige `otherObjects` ausschließlich über `RequestAction($VariableID, $DesiredState)`. Fehler eines einzelnen Teilnehmers werden protokolliert; die übrigen Teilnehmer werden weiterbearbeitet. `InstructionJson` wird vor der Ausführung und nach jedem Teilnehmer aktualisiert. Die technische Implementierung ist vorhanden, aber noch nicht im realen End-to-End-Praxisprojekt getestet. Gespeicherte `transition`-Werte bleiben Warnungen und werden vom ControlManager weiterhin nicht umgesetzt.
 
 ### 2.4 Allgemeine Einzelabfrage
 
@@ -246,7 +246,7 @@ Datei: `HW20_HueBridge/HW20_TeachManager.php`
 | `PrepareTeachParticipants(array $GroupIDs): array` | Bereitet die Stammdaten der Teach-Teilnehmer auf. |
 | `ReadTeachStates(array $GroupIDs): array` | Liest die aktuellen Zustände der Teilnehmer. |
 | `TeachHueScene(int $SceneVariableID, ?string $SceneName, ?int $Slot, array $GroupIDs): array` | Erstellt bzw. aktualisiert eine gespeicherte Szene. |
-| `ApplyScene(int $SceneVariableID, ?string $SceneName, ?int $Slot, string $Mode): array` | Validiert eine gespeicherte Szene und erstellt derzeit ausschließlich einen Dry-Run-Plan. |
+| `ApplyScene(int $SceneVariableID, ?string $SceneName, ?int $Slot, string $Mode): array` | Validiert die vollständige Szene; `dry_run` speichert den Plan ohne Aktionen, `execute` führt ihn über HueControlManager und `RequestAction()` aus. |
 
 Die Teach-/Apply-Methoden sind über die Modulbefehle erreichbar. Die direkte Instanziierung ist für allgemeine Anwendungsscripte nicht erforderlich.
 
