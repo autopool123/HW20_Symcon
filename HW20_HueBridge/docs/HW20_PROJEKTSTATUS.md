@@ -1,6 +1,6 @@
 # HW20 – Projektstatus
 
-**Stand:** 21.12.2026  
+**Stand:** 24.12.2026  
 **Status:** Arbeitsgrundlage für die weitere Entwicklung
 
 > Diese Datei ist der zentrale Einstiegspunkt für den aktuellen Entwicklungsstand.
@@ -4088,3 +4088,55 @@ Der Fehlerfalltest ist noch nicht durchgeführt.
 1. Fehlerfalltest mit vorheriger Sicherung der `HueInventory`-Variable durchführen.
 2. Danach gemäß vereinbarter Roadmap das HW20-Praxisprojekt mit Gruppenverwaltung sowie anschließend Teach und Apply fortsetzen.
 
+
+
+## 68. Hue-Aktionsskript – kontrollierte Fehlerbehandlung auf der Symbox bestätigt
+
+**Stand: 24.12.2026 – Commit `85a348109965d754595322f2bd661873ac0c41d5`; automatische Übertragung und Funktionstest erfolgreich.**
+
+### 68.1 Anlass
+
+Bei einer Hue-Leuchte mit zeitweiligen Kommunikationsproblemen meldete die Hue-API einen Fehler beim Schreiben der Helligkeit. Das gemeinsame Aktionsskript `HW20_globalHueActionScript` warf daraufhin eine `RuntimeException`, wodurch IP-Symcon einen Fatal Error ausgab.
+
+Die betroffene Hue-Resource-ID war:
+
+`7246b995-1698-4ff2-92d2-630330c29791`
+
+Die Leuchte reagierte im Fehlerzeitraum auch in der Hue-App nicht. Damit war die Ursache ein zeitweiliges Hue-/Zigbee-Kommunikationsproblem und kein fehlerhaftes HW20-Steuerungsformat.
+
+### 68.2 Abgestimmte Fehlerbehandlung
+
+In `HW20_HueBridge/HW20_globalHueActionScript.php` wurde ausschließlich die Behandlung einer fehlgeschlagenen bzw. ungültigen Safe-Steuerungsantwort angepasst:
+
+- Die konkrete Fehlermeldung wird bevorzugt aus `write_result.error` gelesen.
+- Die Meldung wird mit `IPS_LogMessage('HW20 Hue Action', $Message)` im Symcon-Log protokolliert.
+- Das Aktionsskript beendet die Verarbeitung kontrolliert mit `return;`, statt an dieser Stelle eine `RuntimeException` auszulösen.
+- Bedienvariablen werden weiterhin erst nach bestätigtem Safe-Ergebnis aktualisiert. Bei einem fehlgeschlagenen Schreibauftrag bleibt daher der letzte bestätigte Variablenwert erhalten.
+- Der vorhandene `finally`-Block gibt das Semaphore auch beim kontrollierten Abbruch frei.
+
+Andere Exceptions für vorgelagerte Programmier-, Konfigurations- und Eingabefehler bleiben bestehen. Es wird nicht pauschal jeder Fehler unterdrückt.
+
+### 68.3 Änderung und Übertragung
+
+- Geänderte Datei: `HW20_HueBridge/HW20_globalHueActionScript.php`
+- Commit auf `feature/dev-environment`: `85a348109965d754595322f2bd661873ac0c41d5`
+- Die Datei wurde nach dem Commit erneut von GitHub abgerufen und der neue Fehlerbehandlungsblock verifiziert.
+- Anschließend wurde das Modul über die IP-Symcon-Modulverwaltung mit dem aktuellen GitHub-Stand synchronisiert.
+- Der vorhandene Inventory-/Provisionierungsablauf wurde über `APIRequest` für `PENTHAUS` mit `update_inventory=true` erneut ausgeführt.
+- Der ProvisioningManager übertrug die aktualisierte lokale Vorlagendatei automatisch in das zentrale Symcon-Skript `HW20_globalHueActionScript`. Eine manuelle Änderung des zentralen Skripts war nicht erforderlich.
+- Die anschließende Kontrolle des zentralen Symcon-Skripts bestätigte den neuen Block mit `write_result.error`, `IPS_LogMessage(...)` und `return;`.
+
+### 68.4 Symbox-Funktionstest
+
+Der Nutzer führte anschließend einen Funktionstest mit der zuvor problematischen Hue-Leuchte durch und bestätigte: **„nun funktioniert es wie erwartet“**.
+
+Damit ist die kontrollierte Fehlerbehandlung auf der realen Symbox praktisch bestätigt. Der zuvor auftretende Fatal Error wird bei einem fehlgeschlagenen Hue-Schreibauftrag vermieden; die abgestimmte Fehlerbehandlung ist aktiv.
+
+### 68.5 Ergebnis und Status
+
+- GitHub-Änderung: umgesetzt.
+- Automatische Übertragung durch Provisionierung: bestätigt.
+- Zentrales Symcon-Aktionsskript: neue Version kontrolliert.
+- Symbox-Funktionstest: vom Nutzer als erwartungsgemäß erfolgreich bestätigt.
+
+**Status: abgeschlossen und auf der Symbox getestet.**
