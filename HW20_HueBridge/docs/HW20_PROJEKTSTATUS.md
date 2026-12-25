@@ -4265,3 +4265,38 @@ Die Implementierung aus Abschnitt 70 ist jetzt zusätzlich in der technischen Do
 **Lokale Prüfungen und Symbox-Verifikation: noch ausstehend.**
 
 Die neue Variable und die tatsächliche JSON-Ausgabe dürfen erst nach PHP-Syntaxprüfung, PHPStan/PHPUnit und anschließendem Symbox-Test als praktisch bestätigt gelten. Die Testschritte sind in `HW20_PROVISIONING_OVERVIEW.md` Abschnitt 9 festgehalten.
+
+
+
+## 72. Symcon-Workflow – HW20-Gruppen und Teach
+
+**Stand: 25.12.2026 – Workflow-Skript auf `feature/dev-environment` angelegt.**
+
+### 72.1 Neue Datei
+
+`HW20_HueBridge/SymconScripts/Workflows/HW20_Workflow_Groups_Teach.php`
+
+Das eigenständige Symcon-Skript verbindet die vorhandene Gruppenverwaltung mit den vorhandenen Teach-Schnittstellen:
+
+1. Vorhandene HW20-Gruppen mit `GetAllGroups()` anzeigen.
+2. Zielgruppe über `GroupNameExists()` ermitteln.
+3. Eine fehlende Gruppe nur bei gesetztem `CreateGroupIfMissing = true` anlegen.
+4. Mitglieder bei Bedarf einzeln über `AddMember()` ergänzen.
+5. Gruppe über `teach_groups` auflösen.
+6. Teilnehmer über `prepare_teach_participants` vorbereiten.
+7. aktuelle Hue-Zustände über `read_teach_states` lesen.
+8. Szenen-Teach optional über `teach_hue_scene` ausführen.
+
+### 72.2 Sicherheits- und Änderungsgrenzen
+
+- Standardkonfiguration verwendet die bekannte Gruppe `HW20_Testgruppe2`; die Anlage einer fehlenden Gruppe ist deaktiviert.
+- Die Mitgliederliste ist zunächst leer. Es werden daher keine Mitglieder verändert, solange sie nicht ausdrücklich in der Konfiguration eingetragen werden.
+- Es wird bewusst `AddMember()` statt `SetMembers()` verwendet; eine bestehende Mitgliederliste wird nicht ersetzt.
+- Der Szenen-Teach ist standardmäßig deaktiviert (`RunSceneTeach = false`).
+- Die Schritte bis einschließlich `read_teach_states` lesen Teach-Daten bzw. aktuelle Hue-Zustände. Es werden keine Hue-Steuerbefehle ausgelöst.
+- Bridge-Instanz, Gruppen-Parent, Szenenvariable und optionale Schreibschritte sind vor dem Symbox-Lauf zu prüfen.
+
+### 72.3 Verifikation
+
+Das Skript ist auf GitHub angelegt. Lokale PHP-Syntaxprüfung, PHPStan/PHPUnit und Symbox-Laufzeittest stehen noch aus. Der Workflow gilt daher erst nach dem praktischen Test als verifiziert.
+
