@@ -1456,7 +1456,12 @@ $this->SendDebug(
                     ];
                 }
 
-                // Apply erhält die initialisierte Hue API; dry_run verwendet sie nicht.
+                // Im Execute-Modus muss die Hue API vor dem Apply initialisiert werden.
+                // Dry-Run benötigt keine Hue API und bleibt unverändert.
+                if ($Mode === 'execute') {
+                    $this->EnsureHueApi();
+                }
+
                 $TeachManager = new HW20_TeachManager($this->HueApi);
 
                 return $TeachManager->ApplyScene(
