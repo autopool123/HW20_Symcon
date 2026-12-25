@@ -127,6 +127,78 @@ class HW20_HueProvisioningManager
     }
 
     /**
+     * Erstellt eine kompakte Übersicht vorhandener und noch fehlender Hue-Objekte.
+     * Die Methode liest ausschließlich das HueInventory und die Symcon-Objektstruktur.
+     *
+     * @return array{existing: array<int, array{ident: string, name: string, symcon_id: int}>, missing: array<int, array{ident: string, name: string}>}
+     */
+    public function BuildProvisioningOverview(string $BridgeKey, array $BridgeData): array
+    {
+        $BridgeKey = strtoupper(trim($BridgeKey));
+        if ($BridgeKey === '') {
+            throw new InvalidArgumentException('BridgeKey darf nicht leer sein.');
+        }
+
+        foreach (['devices', 'zones'] as $Field) {
+            if (!isset($BridgeData[$Field]) || !is_array($BridgeData[$Field])) {
+                throw new InvalidArgumentException('BridgeInventory enthält kein gültiges Feld: ' . $Field);
+            }
+        }
+
+        $BridgeParentID = $this->FindBridgeParentID($BridgeKey);
+        $Overview = [
+            'existing' => [],
+            'missing' => []
+        ];
+
+        foreach (['devices', 'zones'] as $ResourceType) {
+            foreach ($BridgeData[$ResourceType] as $Resource) {
+                if (!is_array($Resource)
+                    || !is_string($Resource['id'] ?? null)
+                    || trim($Resource['id']) === ''
+                    || !is_string($Resource['name'] ?? null)
+                    || trim($Resource['name']) === '') {
+                    throw new InvalidArgumentException(
+                        'Ungültiger Inventory-Eintrag für Provisioning-Übersicht: ' . $ResourceType
+                    );
+                }
+
+                $ResourceID = trim($Resource['id']);
+                $Prefix = $ResourceType === 'zone' ? '_ZONE_' : '_';
+                $Ident = 'HUE_' . $BridgeKey . $Prefix . $this->SanitizeIdent($ResourceID);
+                $ObjectID = $BridgeParentID !== null
+                    ? @IPS_GetObjectIDByIdent($Ident, $BridgeParentID)
+                    : false;
+
+                $Entry = [
+                    'ident' => $Ident,
+                    'name' => trim($Resource['name'])
+                ];
+
+                if ($ObjectID !== false) {
+                    if (IPS_GetObject($ObjectID)['ObjectType'] !== OBJECTTYPE_CATEGORY) {
+                        throw new RuntimeException('Vorhandenes Hue-Ident gehört nicht zu einer Kategorie: ' . $Ident);
+                    }
+                    $Entry['symcon_id'] = (int)$ObjectID;
+                    $Overview['existing'][] = $Entry;
+                } else {
+                    $Overview['missing'][] = $Entry;
+                }
+            }
+        }
+
+        foreach (['existing', 'missing'] as $Section) {
+            usort(
+                $Overview[$Section],
+                static fn(array $A, array $B): int =>
+                    strcasecmp($A['name'], $B['name']) ?: strcmp($A['ident'], $B['ident'])
+            );
+        }
+
+        return $Overview;
+    }
+
+    /**
      * Aktualisiert genau ein bereits vorhandenes Hue-Objekt anhand seiner Symcon-ID.
      *
      * Die vollständige Bridge-Vorbereitung bleibt vorgeschaltet. Dadurch gelten
