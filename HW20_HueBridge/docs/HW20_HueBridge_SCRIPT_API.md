@@ -139,7 +139,7 @@ Die genaue Bedeutung und Einheit der Werte ist der Implementierung von `HW20_Hue
 
 **Empfehlung:** Für neue aufrufende Scripte `set_power_safe` verwenden. Die expliziten Einzellicht-/Zonenbefehle bleiben für Kompatibilität und gezielte Aufrufe bestehen.
 
-### 2.3 Teach-Vorbereitung und Szenen
+### 2.4 Teach-Vorbereitung und Szenen
 
 | Befehl | Parameter | Aufgabe |
 |---|---|---|
@@ -167,7 +167,7 @@ Die Szenenvariable muss bereits existieren und vom Typ String sein. Der Teach ak
 
 **Apply-Ausführung:** `dry_run` führt keinerlei Schaltbefehle aus. `execute` startet nur, wenn der gesamte Szenenplan fehlerfrei validiert wurde. Hue-Teilnehmer werden über `HW20_HueControlManager::SetPowerSafe()` gesteuert; KNX-/sonstige `otherObjects` ausschließlich über `RequestAction($VariableID, $DesiredState)`. Fehler eines einzelnen Teilnehmers werden protokolliert; die übrigen Teilnehmer werden weiterbearbeitet. `InstructionJson` wird vor der Ausführung und nach jedem Teilnehmer aktualisiert. Die technische Implementierung ist vorhanden, aber noch nicht im realen End-to-End-Praxisprojekt getestet. Gespeicherte `transition`-Werte bleiben Warnungen und werden vom ControlManager weiterhin nicht umgesetzt.
 
-### 2.4 Allgemeine Einzelabfrage
+### 2.5 Allgemeine Einzelabfrage
 
 Wenn kein benannter Befehl erkannt wird, verwendet das Modul die allgemeinen Felder:
 
