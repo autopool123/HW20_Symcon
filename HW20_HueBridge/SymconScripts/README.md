@@ -8,7 +8,7 @@ der automatisch geladenen Moduldateien.
 
 ## Verzeichnisstruktur
 
-- `Workflows/`: Manuell oder gezielt gestartete fachliche Abläufe und Tests.
+- `Workflows/`: Manuell oder gezielt gestartete fachliche Abläufe und Tests, einschließlich kontrollierter Datenmigrationen.
 - `Maintenance/`: Wartungs- und Diagnose-Skripte.
 - `EventHandlers/`: Skripte, die durch IP-Symcon-Ereignisse gestartet werden.
 
