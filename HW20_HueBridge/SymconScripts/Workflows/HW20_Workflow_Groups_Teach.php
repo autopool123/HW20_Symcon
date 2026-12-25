@@ -4,7 +4,7 @@
  * HW20 WORKFLOW – GROUPS / TEACH
  * ============================================================================
  *
- * Version: 1.0
+ * Version: 1.1
  *
  * Zweck:
  *   Verbindet die vorhandene HW20-Gruppenverwaltung mit den bereits
@@ -19,12 +19,15 @@
  *   6. Teilnehmer-Stammdaten über prepare_teach_participants lesen.
  *   7. Aktuelle Hue-Zustände über read_teach_states live lesen.
  *   8. Optional: Szene mit teach_hue_scene in eine Szenenvariable schreiben.
+ *   9. Optional: gespeicherte Szene mit apply_scene im Modus dry_run prüfen.
  *
  * Sicherheit:
  *   - Standardmäßig werden keine Gruppen angelegt und keine Mitglieder geändert.
  *   - SetMembers() wird bewusst nicht verwendet, da es die gesamte Liste ersetzt.
  *   - Der Szenen-Teach ist standardmäßig deaktiviert, da er Szenendaten ändert.
- *   - Keine Hue-Schreibbefehle; read_teach_states verwendet GET.
+ *   - read_teach_states verwendet GET.
+ *   - Apply läuft standardmäßig nur als dry_run und löst keine Schaltbefehle aus.
+ *   - execute ist in diesem Workflow bewusst nicht freigegeben.
  *
  * Vor der Ausführung die Konfiguration prüfen.
  * ============================================================================
@@ -68,6 +71,9 @@ $RunSceneTeach = false;
 $SceneVariableID = 25905;
 $SceneName       = 'HW20_Workflow_Test';
 $SceneSlot       = 2;
+
+// Apply zunächst ausschließlich als Dry-Run ausführen.
+$RunApplyDryRun = true;
 
 
 /* ============================================================================
@@ -247,7 +253,26 @@ try {
         echo "\nSzenen-Teach übersprungen (RunSceneTeach = false).\n";
     }
 
-    echo "\nHW20 Groups/Teach-Workflow erfolgreich beendet.\n";
+    /* ========================================================================
+     * 09 – OPTIONAL: APPLY-PLAN ERSTELLEN (AUSSCHLIESSLICH DRY_RUN)
+     * ====================================================================== */
+
+    if ($RunApplyDryRun) {
+        HW20_WorkflowAPIRequest(
+            $BridgeInstanceID,
+            $BridgeKey,
+            'apply_scene',
+            [
+                'scene_variable_id' => $SceneVariableID,
+                'slot' => $SceneSlot,
+                'mode' => 'dry_run'
+            ]
+        );
+    } else {
+        echo "\nApply-Dry-Run übersprungen (RunApplyDryRun = false).\n";
+    }
+
+    echo "\nHW20 Groups/Teach/Apply-Dry-Run-Workflow erfolgreich beendet.\n";
 
 } catch (Throwable $Exception) {
     echo "\nWORKFLOW-ABBRUCH: " . $Exception->getMessage() . "\n";
