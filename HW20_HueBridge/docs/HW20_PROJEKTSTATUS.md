@@ -4300,3 +4300,46 @@ Das eigenständige Symcon-Skript verbindet die vorhandene Gruppenverwaltung mit 
 
 Das Skript ist auf GitHub angelegt. Lokale PHP-Syntaxprüfung, PHPStan/PHPUnit und Symbox-Laufzeittest stehen noch aus. Der Workflow gilt daher erst nach dem praktischen Test als verifiziert.
 
+
+
+
+## 73. Apply-Dry-Run in den Gruppen-/Teach-Workflow integriert
+
+**Stand: 25.12.2026 – Workflow-Erweiterung auf `feature/dev-environment`.**
+
+### 73.1 Umsetzung
+
+Der bestehende Workflow `HW20_HueBridge/SymconScripts/Workflows/HW20_Workflow_Groups_Teach.php` wurde von Version 1.0 auf 1.1 erweitert.
+
+Nach den bisherigen Gruppen-/Teach-Schritten kann er jetzt zusätzlich den vorhandenen Modulbefehl `apply_scene` im Modus `dry_run` aufrufen.
+
+Der Request verwendet:
+- `scene_variable_id`: die konfigurierte Szenenvariable (Standard: 25905)
+- `slot`: den konfigurierten Szenenslot (Standard: 2)
+- `mode`: fest auf `dry_run`
+
+### 73.2 Sicherheitsgrenzen
+
+- `RunApplyDryRun` ist standardmäßig aktiviert.
+- Der Workflow übergibt ausschließlich `mode => dry_run`; es gibt in diesem Workflow keinen Execute-Schalter.
+- Der Dry-Run validiert die gespeicherte Szene und erstellt bzw. speichert den Apply-Plan gemäß bestehender Implementierung.
+- Es werden dabei keine Hue-Schaltbefehle und keine KNX-`RequestAction()`-Aufrufe ausgeführt.
+- Die bestehende Apply-Implementierung in `HW20_TeachManager::ApplyScene()` wurde nicht verändert.
+- Gruppen- und Mitgliederdaten werden durch diese Erweiterung nicht verändert.
+- Der bereits erfolgreich gespeicherte Szenenslot 2 wird als Testziel verwendet.
+
+### 73.3 Änderung
+
+- Datei: `HW20_HueBridge/SymconScripts/Workflows/HW20_Workflow_Groups_Teach.php`
+- Version: 1.1
+- Commit: `0e428508c21298df1576c913bc4ee8a0ab1d5ceb`
+
+### 73.4 Noch ausstehende Verifikation
+
+1. Lokale PHP-Syntaxprüfung des erweiterten Workflows.
+2. Workflow auf der Symbox ausführen.
+3. `apply_scene`-Antwort auf `ok`, Validierungsfehler und Teilnehmer prüfen.
+4. Den erzeugten `InstructionJson`-Plan kontrollieren.
+5. Bestätigen, dass keine Hue- oder KNX-Schaltaktion ausgelöst wurde.
+
+Der Apply-Dry-Run ist damit in den Workflow integriert, aber noch nicht praktisch verifiziert. `execute` bleibt bis zu einer gesonderten Abstimmung und Freigabe außen vor.
