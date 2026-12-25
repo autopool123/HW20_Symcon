@@ -1061,7 +1061,9 @@ $this->SendDebug(
         // und der aktuellen Symcon-Objektstruktur erzeugen.
         $ProvisioningOverview = [];
         $OverviewErrors = [];
-        foreach ($BridgeKeys as $BridgeKey) {
+        $OverviewBridgeKeys = array_keys($NewBridges);
+        sort($OverviewBridgeKeys, SORT_STRING);
+        foreach ($OverviewBridgeKeys as $BridgeKey) {
             try {
                 $ProvisioningOverview[$BridgeKey] = $ProvisioningManager->BuildProvisioningOverview(
                     $BridgeKey,
@@ -1074,7 +1076,7 @@ $this->SendDebug(
         }
 
         $OverviewSaved = false;
-        if ($OverviewErrors === [] && count($ProvisioningOverview) === count($BridgeKeys)) {
+        if ($OverviewErrors === [] && count($ProvisioningOverview) === count($OverviewBridgeKeys)) {
             $OverviewJSON = json_encode(
                 $ProvisioningOverview,
                 JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
@@ -1082,6 +1084,9 @@ $this->SendDebug(
             if ($OverviewJSON !== false) {
                 $OverviewID = $this->GetCoreDataVariableID('HueProvisioningOverview');
                 $OverviewSaved = SetValueString($OverviewID, $OverviewJSON);
+                if (!$OverviewSaved) {
+                    $OverviewErrors[] = 'HueProvisioningOverview konnte nicht in die Symcon-Variable geschrieben werden.';
+                }
             } else {
                 $OverviewErrors[] = 'HueProvisioningOverview konnte nicht als JSON kodiert werden: ' . json_last_error_msg();
             }
@@ -1099,7 +1104,9 @@ $this->SendDebug(
             'bridges' => $Counts,
             'bridge_count' => count($NewBridges),
             'provisioning_ok' => $ProvisioningOK,
-            'provisioning' => $ProvisioningResults
+            'provisioning' => $ProvisioningResults,
+            'overview_saved' => $OverviewSaved,
+            'overview_errors' => $OverviewErrors
         ];
     }
 
