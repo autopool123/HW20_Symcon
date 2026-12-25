@@ -164,7 +164,7 @@ class HW20_HueProvisioningManager
                 }
 
                 $ResourceID = trim($Resource['id']);
-                $Prefix = $ResourceType === 'zone' ? '_ZONE_' : '_';
+                $Prefix = $ResourceType === 'zones' ? '_ZONE_' : '_';
                 $Ident = 'HUE_' . $BridgeKey . $Prefix . $this->SanitizeIdent($ResourceID);
                 $ObjectID = $BridgeParentID !== null
                     ? @IPS_GetObjectIDByIdent($Ident, $BridgeParentID)
