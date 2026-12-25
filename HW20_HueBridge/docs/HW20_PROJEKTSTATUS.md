@@ -4162,7 +4162,7 @@ Frameworkweite Hue-Datenbestände werden zentral durch die einzige Instanz von `
 
 ### 69.3 Datenbestand und Übernahme
 
-Die bisherigen Variablen unter den HueBridge-Instanzen werden durch die Codeänderung nicht aktiv gelöscht oder überschrieben. Sie bleiben zunächst als bisherige Bestandsdaten erhalten. Die neuen zentralen Core-Variablen sind die künftig maßgebliche Datenhaltung. Vor dem produktiven Weiterbetrieb muss der vorhandene Datenbestand kontrolliert in die Core-Variablen übernommen werden; bis dahin keine lokale Altvariable löschen.
+Die bisherigen Variablen unter den HueBridge-Instanzen werden durch die Codeänderung nicht aktiv gelöscht oder überschrieben. Sie bleiben zunächst als bisherige Bestandsdaten erhalten. Die neuen zentralen Core-Variablen sind die künftig maßgebliche Datenhaltung. Für die kontrollierte Übernahme liegt `HW20_HueBridge/SymconScripts/Workflows/HW20_Workflow_MigrateHueDataToCore.php` vor. Das Skript startet im Dry-Run (`$Execute = false`), vergleicht alle vorhandenen Bridge-Kopien und schreibt bei abweichenden Daten nichts. Erst nach Prüfung des Dry-Run-Ergebnisses wird `$Execute` ausdrücklich auf `true` gesetzt. Die alten Bridge-Variablen werden vom Skript nicht gelöscht oder verändert.
 
 ### 69.4 Grenzen der Änderung
 
