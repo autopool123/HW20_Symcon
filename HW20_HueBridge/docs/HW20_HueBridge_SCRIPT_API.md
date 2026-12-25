@@ -165,7 +165,7 @@ $Request = [
 
 Die Szenenvariable muss bereits existieren und vom Typ String sein. Der Teach aktualisiert die dort gespeicherten Szenendaten. Der Rückgabewert enthält unter anderem Status, aktualisierte/übersprungene Teilnehmer, JSON und Informationen zur Persistenz.
 
-**Apply-Ausführung:** `dry_run` führt keinerlei Schaltbefehle aus. `execute` startet nur, wenn der gesamte Szenenplan fehlerfrei validiert wurde. Hue-Teilnehmer werden über `HW20_HueControlManager::SetPowerSafe()` gesteuert; KNX-/sonstige `otherObjects` ausschließlich über `RequestAction($VariableID, $DesiredState)`. Fehler eines einzelnen Teilnehmers werden protokolliert; die übrigen Teilnehmer werden weiterbearbeitet. `InstructionJson` wird vor der Ausführung und nach jedem Teilnehmer aktualisiert. Die technische Implementierung ist vorhanden, aber noch nicht im realen End-to-End-Praxisprojekt getestet. Gespeicherte `transition`-Werte bleiben Warnungen und werden vom ControlManager weiterhin nicht umgesetzt.
+**Apply-Ausführung:** `dry_run` führt keinerlei Schaltbefehle aus. `execute` startet nur, wenn der gesamte Szenenplan fehlerfrei validiert wurde. Hue-Teilnehmer werden über `HW20_HueControlManager::SetPowerSafe()` gesteuert; KNX-/sonstige `otherObjects` ausschließlich über `RequestAction($VariableID, $DesiredState)`. Fehler eines einzelnen Teilnehmers werden protokolliert; die übrigen Teilnehmer werden weiterbearbeitet. `InstructionJson` wird vor der Ausführung und nach jedem Teilnehmer aktualisiert. Der Execute-Pfad wurde auf der Symbox erfolgreich praktisch getestet. Ein Testlauf für `WohnzimmerEin` (Szenenvariable 25905, Slot 1) führte zwei Teilnehmer erfolgreich aus (`success_count = 2`, `failure_count = 0`); die Hue-Bridge bestätigte den Hue-Schreibzugriff mit HTTP 200, und der KNX-Aufruf über `RequestAction()` war erfolgreich. Zusätzlich wurde der Gruppen-/Teach-/Apply-Lebenszyklus mit einer neu angelegten HW20-Gruppe vom Nutzer als funktionierend bestätigt; Details stehen in `HW20_PROJEKTSTATUS.md`, Abschnitt 75. Gespeicherte `transition`-Werte bleiben Warnungen und werden vom ControlManager weiterhin nicht umgesetzt.
 
 ### 2.5 Allgemeine Einzelabfrage
 
@@ -328,8 +328,8 @@ Das nächste Projekt soll den vollständigen Lebenszyklus mit echten Symcon-Obje
 3. **Teach vorbereiten:** Gruppen auflösen, Teilnehmer-Stammdaten vorbereiten und aktuelle Zustände lesen.
 4. **Szenen teachen:** Mehrere Szenen mit unterschiedlichen Gruppen-/Teilnehmerkombinationen in einer vorhandenen Szenenvariable anlegen.
 5. **Apply planen:** Gespeicherte Szenen validieren und Dry-Run-Pläne prüfen.
-6. **Apply ausführen:** Die fehlende Execute-Implementierung ergänzen, abstimmen und testen. Erst nach erfolgreicher Prüfung Szenen tatsächlich abspielen.
-7. **Detailseiten anbinden:** Die Objekt-/Gruppendetail-Abfrage als einheitliche Schnittstelle bereitstellen und in IPSView verwenden.
+6. **Apply ausführen:** `execute` ist implementiert und auf der Symbox erfolgreich getestet. Der vollständige Gruppen-/Teach-/Apply-Lebenszyklus mit einer neu angelegten HW20-Gruppe wurde praktisch bestätigt.
+7. **Detailseiten anbinden:** Als separates nächstes Arbeitspaket die Objekt-/Gruppendetail-Abfrage als einheitliche Schnittstelle bereitstellen und in IPSView verwenden.
 
 ## 7. Verbindliche Architekturregeln
 
