@@ -39,6 +39,13 @@ class HW20_Core extends IPSModule
             '~TextBox',
             91
         );
+
+        $this->RegisterVariableString(
+            'HueProvisioningOverview',
+            'Hue Provisioning Overview',
+            '~TextBox',
+            92
+        );
     }
 
     /**
@@ -63,6 +70,13 @@ class HW20_Core extends IPSModule
             'Hue Capabilities',
             '~TextBox',
             91
+        );
+
+        $this->RegisterVariableString(
+            'HueProvisioningOverview',
+            'Hue Provisioning Overview',
+            '~TextBox',
+            92
         );
 
 
