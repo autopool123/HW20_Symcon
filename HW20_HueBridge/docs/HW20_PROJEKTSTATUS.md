@@ -4343,3 +4343,46 @@ Der Request verwendet:
 5. Bestätigen, dass keine Hue- oder KNX-Schaltaktion ausgelöst wurde.
 
 Der Apply-Dry-Run ist damit in den Workflow integriert, aber noch nicht praktisch verifiziert. `execute` bleibt bis zu einer gesonderten Abstimmung und Freigabe außen vor.
+
+
+## 74. Apply-Execute: Hue-API-Initialisierung vor dem Szenenlauf
+
+**Stand: 25.12.2026 – Fehlerursache eingegrenzt und Korrektur eingecheckt.**
+
+### 74.1 Symbox-Test und Befund
+
+Der erste praktische Execute-Aufruf für Szenenvariable 25905, Slot 1 (`WohnzimmerEin`), lieferte:
+
+- `ok = false`, `valid = true`, `saved = true`
+- Meldung: Für die Hue-Teilnehmer sei keine initialisierte Hue API verfügbar.
+- `execution.executed = false`, `success_count = 0`, `failure_count = 0`
+
+Der Apply-Plan wurde vollständig validiert und in `InstructionJson` gespeichert. Die Ausführung brach vor der Teilnehmerverarbeitung ab. Damit wurden weder Hue-Befehle noch KNX-`RequestAction()`-Aufrufe ausgeführt.
+
+### 74.2 Ursache und Korrektur
+
+Im Dispatcher `case 'apply_scene'` wurde `HW20_TeachManager` bisher direkt mit `$this->HueApi` erzeugt. Anders als bei anderen Hue-Aktionen wurde die API für den Execute-Modus zuvor nicht über `EnsureHueApi()` initialisiert.
+
+Korrektur in `HW20_HueBridge/module.php`:
+
+- Bei `mode = execute` wird vor der Erzeugung des TeachManagers `EnsureHueApi()` aufgerufen.
+- Bei `mode = dry_run` bleibt das bisherige Verhalten unverändert; dafür wird keine Hue API benötigt.
+- `HW20_TeachManager::ApplyScene()`, die Planvalidierung, die Teilnehmerverarbeitung und die Steuerlogik wurden nicht verändert.
+- Schlägt die Initialisierung fehl, erhält Apply weiterhin eine nicht initialisierte API und kann mit seiner vorhandenen Schutzprüfung abbrechen, ohne Teilnehmer zu schalten.
+
+### 74.3 Änderung
+
+- Datei: `HW20_HueBridge/module.php`
+- Commit: `ff18a0e6cbd088e8365ad2ce018b7620f3a7c74e`
+- Branch: `feature/dev-environment`
+- `main` blieb unverändert.
+
+### 74.4 Noch ausstehende Verifikation
+
+1. Lokale PHP-Syntaxprüfung sowie PHPStan/PHPUnit.
+2. Änderung auf die Symbox übernehmen.
+3. Denselben Execute-Test für Szenenvariable 25905, Slot 1 erneut ausführen.
+4. APIResponse und `InstructionJson` prüfen.
+5. Bei erfolgreicher Hue-API-Initialisierung kontrolliert prüfen, ob Hue-Zone und KNX-Teilnehmer den Sollzustand erreichen und der Ausführungsstatus korrekt gespeichert wird.
+
+Bis zum erneuten Symbox-Test ist die Korrektur nur eingecheckt, nicht praktisch bestätigt.
