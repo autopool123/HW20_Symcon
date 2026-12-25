@@ -4377,12 +4377,57 @@ Korrektur in `HW20_HueBridge/module.php`:
 - Branch: `feature/dev-environment`
 - `main` blieb unverändert.
 
-### 74.4 Noch ausstehende Verifikation
+### 74.4 Erfolgreicher Execute-Retest
 
-1. Lokale PHP-Syntaxprüfung sowie PHPStan/PHPUnit.
-2. Änderung auf die Symbox übernehmen.
-3. Denselben Execute-Test für Szenenvariable 25905, Slot 1 erneut ausführen.
-4. APIResponse und `InstructionJson` prüfen.
-5. Bei erfolgreicher Hue-API-Initialisierung kontrolliert prüfen, ob Hue-Zone und KNX-Teilnehmer den Sollzustand erreichen und der Ausführungsstatus korrekt gespeichert wird.
+Nach Übernahme der Änderung auf die Symbox wurde derselbe Execute-Aufruf für Szenenvariable `25905`, Slot `1` (`WohnzimmerEin`) erneut ausgeführt.
 
-Bis zum erneuten Symbox-Test ist die Korrektur nur eingecheckt, nicht praktisch bestätigt.
+Ergebnis laut Symbox-APIResponse:
+
+- `ok = true`, `saved = true`, `valid = true`
+- Meldung: `Apply erfolgreich abgeschlossen: 2 Teilnehmer ausgeführt.`
+- `execution.executed = true`
+- `success_count = 2`, `failure_count = 0`
+- Keine Fehler und keine Warnungen.
+- Hue-Zonenbefehl wurde von der Hue-Bridge mit HTTP 200 angenommen; zusätzlich wurde der KNX-Teilnehmer über `RequestAction()` erfolgreich angefordert.
+- `InstructionJson` wurde aktualisiert.
+
+Damit ist der konkrete Execute-Test für diese Szene erfolgreich. Die Rückmeldung bestätigt die erfolgreiche Befehlsausführung bzw. Annahme; sie ist nicht mit einer separaten optischen Vor-Ort-Kontrolle jedes Leuchtmittels gleichzusetzen.
+
+### 74.5 Status
+
+**Apply Execute ist auf der Symbox praktisch erfolgreich getestet.** Die Ursache war ausschließlich die fehlende Initialisierung der Hue-API im Dispatcher; die Korrektur in `module.php` hat den Fehler behoben. Die vollständige Gruppen-/Teach-/Apply-Kette mit einer neu angelegten HW20-Gruppe ist zusätzlich in Abschnitt 75 dokumentiert.
+
+
+## 75. Erfolgreicher End-to-End-Test – neue HW20-Gruppe, Teach und Apply
+
+**Stand: 25.12.2026 – erfolgreicher Symbox-Praxistest vom Nutzer bestätigt.**
+
+### 75.1 Neue HW20-Gruppe
+
+Die neu angelegte Gruppe `HW20_PH-Wohnzimmer` (Symcon-Objekt-ID `22130`) wurde in den Workflow aufgenommen. Sie enthält 14 Teilnehmer:
+
+- 11 Hue-Teilnehmer (Leuchten und eine Hue-Zone)
+- 3 KNX-Schaltvariablen
+
+Die Gruppenverwaltung erkennt die Gruppe und ihre Mitglieder. `teach_groups`, `prepare_teach_participants` und `read_teach_states` liefen erfolgreich; die Teilnehmerauflösung meldete keine Fehler und keine zurückgestellten Teilnehmer.
+
+### 75.2 Teach und Apply
+
+Der Szenen-Teach wurde für die neue Gruppe erfolgreich ausgeführt. Die Szene wurde in der Szenenvariable `59210` unter dem Namen `HW20_PH-Wzi-complete`, Slot `1`, gespeichert. Der Teach meldete 14 aktualisierte Teilnehmer und 0 übersprungene Teilnehmer.
+
+Der Apply-Dry-Run für diese Szene wurde erfolgreich validiert und gespeichert (`ok=true`, `saved=true`, `valid=true`), ohne Schaltbefehle auszulösen.
+
+Zusätzlich wurde der Execute-Pfad praktisch erfolgreich getestet (siehe Abschnitt 74): Für die Szene `WohnzimmerEin`, Szenenvariable `25905`, Slot `1`, wurden zwei Teilnehmer ausgeführt, beide erfolgreich und ohne Fehler/Warnungen.
+
+Der Nutzer bestätigt nun, dass der vollständige Workflow einschließlich Apply und der neu angelegten HW20-Gruppe funktioniert.
+
+### 75.3 Bewertung und Abgrenzung
+
+- Gruppenanlage und Mitgliederverwaltung funktionieren mit der neuen Gruppe.
+- Die Teach-Vorbereitung löst Hue- und KNX-Teilnehmer korrekt auf.
+- Der Szenen-Teach speichert die Teilnehmerzustände in der Szenenvariable.
+- Apply-Dry-Run validiert den Szenenplan.
+- Apply-Execute ist über den separaten erfolgreichen Symbox-Test aus Abschnitt 74 bestätigt.
+- Es wurden keine Änderungen an `main` vorgenommen; Entwicklungsbranch bleibt `feature/dev-environment`.
+
+**Gesamtbewertung:** Der praktische Gruppen-/Teach-/Apply-Lebenszyklus ist vom Nutzer als funktionierend bestätigt. Die noch geplanten IPSView-Detailseiten und eine weitergehende Detail-/Aggregator-Schnittstelle bleiben separate nächste Arbeitspakete und sind nicht Bestandteil dieses Tests.
