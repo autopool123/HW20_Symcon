@@ -3257,14 +3257,50 @@ Die Execute-Funktion wurde am 23.12.2026 implementiert. Die Änderungen betreffe
 - module.php: Übergabe der initialisierten Hue API an den TeachManager; Commit 927955aae244e8b45e168cafb3c06565968a13ec.
 - HW20_HueBridge_SCRIPT_API.md: Aktualisierung der externen API-Beschreibung; Commit a06a474a2ae1ab3b9023cc9d57d7d20a3e997c72.
 
-**Wichtig: Implementiert bedeutet noch nicht End-to-End-verifiziert.** Der praktische Lauf mit einer realen HW20-Funktionsgruppe und einer gemischten Teilnehmermenge aus Hue und KNX ist ausdrücklich dem geplanten HW20-Praxisprojekt vorbehalten.
+**Nachtrag 25.12.2026: Apply Execute ist inzwischen auf der Symbox praktisch erfolgreich getestet.** Der ursprüngliche offene Verifikationshinweis vom 23.12. ist damit überholt. Die Testergebnisse sind in Abschnitt 20.7 sowie chronologisch in `HW20_PROJEKTSTATUS.md`, Abschnitt 74, dokumentiert.
 
-Dort sind insbesondere zu prüfen:
+Die damals aufgeführten Prüfziele sind nicht pauschal alle als erledigt anzusehen: Der erfolgreiche Execute-Test bestätigt den konkreten Hue-/KNX-Ausführungsfall; Fehlerfortsetzung und reine KNX-Pläne ohne Hue API bleiben gesonderte Testfälle.
 
-- Reaktion der verwendeten KNX-Variablen auf RequestAction().
-- Zusammenspiel der Hue-Safe-Steuerung mit der realen Versorgungsorchestrierung.
-- Fortschreibung von InstructionJson vor und nach jedem Teilnehmer.
-- Verhalten bei einem Fehler eines einzelnen Teilnehmers und Fortsetzung mit den nachfolgenden Teilnehmern.
-- Verhalten eines reinen KNX-Plans ohne initialisierte Hue API.
 
-Für die chronologische Umsetzung, vollständigen Testdaten und die Sitzungsentscheidungen bleibt HW20_PROJEKTSTATUS.md die maßgebliche Quelle.
+## 20.7 Symbox-Verifikation von Apply Execute – 25.12.2026
+
+Der zunächst fehlgeschlagene Execute-Aufruf hatte die fehlende Initialisierung der Hue API im Dispatcher als Ursache. Die Korrektur initialisiert die Hue API im Modus `execute` vor der Übergabe an den TeachManager; der Dry-Run bleibt davon unberührt. Änderung in `HW20_HueBridge/module.php`, Commit `ff18a0e6cbd088e8365ad2ce018b7620f3a7c74e`.
+
+Nach Übernahme auf die Symbox wurde der Auftrag für Szenenvariable `25905`, Szene `WohnzimmerEin`, Slot `1`, Modus `execute` erfolgreich ausgeführt:
+
+- `ok=true`, `saved=true`, `valid=true`
+- `execution.executed=true`
+- 2 Teilnehmer ausgeführt, `success_count=2`, `failure_count=0`
+- keine Fehler und keine Warnungen
+- Hue-Zonen-Schreibzugriff von der Bridge mit HTTP 200 angenommen
+- KNX-Teilnehmer erfolgreich über `RequestAction()` angefordert
+- `InstructionJson` aktualisiert
+
+Der Nachweis bestätigt die erfolgreiche Ausführung bzw. Annahme der Befehle durch die jeweiligen Schnittstellen. Er ersetzt keine separate optische Kontrolle jedes einzelnen Leuchtmittels.
+
+## 21. End-to-End-Workflow mit neu angelegter HW20-Gruppe – 25.12.2026
+
+### 21.1 Gruppenanlage und Teilnehmer
+
+Im praktischen Symbox-Test wurde die neue HW20-Gruppe `HW20_PH-Wohnzimmer` (Symcon-Objekt-ID `22130`) angelegt und verwendet. Sie umfasst 14 Teilnehmer:
+
+- 11 Hue-Teilnehmer (Leuchten und eine Hue-Zone)
+- 3 KNX-Schaltvariablen
+
+Die Gruppenverwaltung lieferte die Gruppe und ihre Mitglieder korrekt zurück. Die Aufrufe `teach_groups`, `prepare_teach_participants` und `read_teach_states` liefen erfolgreich; es wurden keine Teilnehmerfehler und keine zurückgestellten Teilnehmer gemeldet.
+
+### 21.2 Teach und gespeicherte Szene
+
+Der Szenen-Teach für die Gruppe war erfolgreich. Gespeichert wurde in Szenenvariable `59210`, Szenenname `HW20_PH-Wzi-complete`, Slot `1`. Das Ergebnis meldete 14 aktualisierte und 0 übersprungene Teilnehmer.
+
+### 21.3 Apply Dry-Run
+
+Der Apply-Dry-Run für die gespeicherte Szene wurde erfolgreich validiert und gespeichert: `ok=true`, `saved=true`, `valid=true`. Wie vorgesehen wurden dabei keine Schaltbefehle ausgelöst.
+
+### 21.4 Gesamtbewertung und Abgrenzung
+
+Der Nutzer hat den vollständigen Workflow einschließlich Apply und der neu angelegten HW20-Gruppe am 25.12.2026 als funktionierend bestätigt. Zusammen mit dem separaten erfolgreichen Execute-Test aus Abschnitt 20.7 ist damit der praktische Gruppen-/Teach-/Apply-Lebenszyklus bestätigt.
+
+Nicht Bestandteil dieses Tests waren die noch geplanten IPSView-Detailseiten und eine weitergehende Detail-/Aggregator-Schnittstelle. Fehlerfortsetzung bei einem Teilnehmerfehler sowie reine KNX-Pläne ohne Hue API bleiben separate Testfälle.
+
+**Maßgebliche chronologische Quelle:** `HW20_PROJEKTSTATUS.md`, Abschnitte 74 und 75. Die API-Einzelheiten stehen in `HW20_HueBridge_SCRIPT_API.md`; der manuelle Ablauf ist in `HW20_Workflow_Groups_Teach.php` dokumentiert.
