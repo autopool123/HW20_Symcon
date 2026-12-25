@@ -66,7 +66,51 @@ $Request = [
 
 **Architekturgrenze:** Der ProvisioningManager aktualisiert nur passende, bereits vorhandene Symcon-Objekte/Kategorien. Er ist nicht dafür vorgesehen, die übergeordnete Symcon-Kategoriestruktur neu aufzubauen. Die vollständige Liste erkannter Hue-Ressourcen stammt aus dem Inventory, nicht aus der Menge bereits provisionierter Symcon-Objekte.
 
-### 2.2 Sichere Steuerung
+### 2.2 Dauerhafte Provisioning-Übersicht
+
+Ein erfolgreicher `update_inventory`-Lauf aktualisiert zusätzlich die zentrale JSON-Variable `HueProvisioningOverview` im einzigen `HW20_Core`.
+
+Die Übersicht wird aus dem vollständigen zentralen `HueInventory` und der aktuellen Symcon-Objektstruktur aufgebaut. Sie ist damit unabhängig davon, welcher Request zuletzt in `APIResponse` steht.
+
+**Die Variable befindet sich unter der HW20_Core-Instanz:**
+
+- Ident: `HueProvisioningOverview`
+- Typ: String / JSON
+- Inhalt je Bridge: zuerst `existing`, danach `missing`
+- `existing`: `ident`, `name`, `symcon_id`
+- `missing`: `ident`, `name`
+
+Beispiel für einen vollständigen Inventory-Lauf:
+
+```php
+$Request = [
+    'update_inventory' => true
+    // bridge bewusst weglassen: alle konfigurierten Bridges aktualisieren
+];
+
+IPS_RequestAction(
+    $BridgeInstanceID,
+    'APIRequest',
+    json_encode($Request, JSON_THROW_ON_ERROR)
+);
+```
+
+Auch bei einem gezielten Lauf mit `'bridge' => 'PENTHAUS'` wird die Übersicht anschließend aus dem vollständigen resultierenden Inventory für alle enthaltenen Bridges neu erzeugt. Die Einträge der anderen Bridges bleiben daher erhalten.
+
+**Speicherstatus in APIResponse:**
+
+| Feld | Bedeutung |
+|---|---|
+| `overview_saved` | `true`, wenn die neue Übersicht vollständig erzeugt und in die Core-Variable geschrieben wurde |
+| `overview_errors` | Fehlerliste; bei erfolgreicher Erzeugung leer |
+
+`overview_saved` ist getrennt von `ok`, `saved` und `provisioning_ok` zu betrachten. Das Inventory kann erfolgreich gespeichert sein, auch wenn die abgeleitete Übersicht wegen eines separaten Fehlers nicht aktualisiert werden konnte. In diesem Fall bleibt der vorherige Inhalt von `HueProvisioningOverview` erhalten.
+
+**Verwendung:** Die Liste dient als Dokumentation und Arbeitsübersicht für fehlende Symcon-Kategorien. Fehlende Einträge werden nicht automatisch angelegt. Nach manuellem Anlegen einer passenden Kategorie wird sie beim nächsten Inventory-Lauf anhand des Ident als `existing` erkannt und mit der Symcon-ID aufgenommen.
+
+Weitere technische Einzelheiten und das JSON-Schema stehen in `docs/HW20_PROVISIONING_OVERVIEW.md`.
+
+### 2.3 Sichere Steuerung
 
 | Befehl | Parameter | Verwendung |
 |---|---|---|
