@@ -49,6 +49,22 @@ class HW20_Core extends IPSModule
         //Never delete this line!
         parent::ApplyChanges();
 
+        // Auch bei bereits vorhandenen Core-Instanzen nach einem Modulupdate
+        // sicherstellen, dass die zentralen Datenvariablen registriert sind.
+        $this->RegisterVariableString(
+            'HueInventory',
+            'Hue Inventory',
+            '~TextBox',
+            90
+        );
+
+        $this->RegisterVariableString(
+            'HueCapabilities',
+            'Hue Capabilities',
+            '~TextBox',
+            91
+        );
+
 
 
 
