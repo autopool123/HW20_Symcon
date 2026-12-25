@@ -197,3 +197,97 @@ Dieser Fehlerfalltest ist noch nicht durchgeführt und darf erst nach gesicherte
 - Codeänderungen werden erst nach Prüfung des aktuellen GitHub-Stands und ausdrücklicher Abstimmung vorgenommen.
 - Nach einer Codeänderung werden Commit, betroffene Dateien, lokale Prüfungen, Symbox-Übernahme und Symbox-Ergebnis getrennt dokumentiert.
 - Der Workflow wird schrittweise erweitert. Es werden keine späteren Schritte als erledigt markiert, bevor der jeweilige Test tatsächlich ausgeführt und bewertet wurde.
+
+
+## 8. Dauerhafte Provisioning-Übersicht im HW20_Core
+
+**Stand:** 25.12.2026 – Implementierung auf `feature/dev-environment`; Symbox-Test noch ausstehend.
+
+### 8.1 Zweck
+
+Die Liste der vorhandenen und fehlenden Hue-Objekte ist nicht mehr ausschließlich in `APIResponse` verfügbar. Nach einem Inventory-Lauf wird sie zusätzlich in der zentralen Core-Variable abgelegt. Damit bleibt sie auch nach anderen Requests griffbereit.
+
+### 8.2 Wo ist die Liste zu finden?
+
+1. Im Symcon-Objektbaum die einzige Instanz `HW20_Core` öffnen.
+2. Unter dieser Instanz die Stringvariable **Hue Provisioning Overview** suchen.
+3. Den Variableninhalt öffnen. Er enthält das JSON mit allen Bridges.
+
+Die Variable hat den Ident `HueProvisioningOverview`. Sie liegt direkt unter `HW20_Core`, nicht unter einer einzelnen `HW20_HueBridge`-Instanz.
+
+### 8.3 Aufbau und Bedeutung
+
+Je Bridge enthält die JSON-Struktur zwei Listen:
+
+- `existing`: Symcon-Kategorieobjekt ist vorhanden. Jeder Eintrag enthält `ident`, `name` und `symcon_id`.
+- `missing`: erwartetes Symcon-Kategorieobjekt fehlt. Jeder Eintrag enthält `ident` und `name`.
+
+Die Bridges werden alphabetisch sortiert. Innerhalb jeder Bridge kommt `existing` vor `missing`; beide Listen sind nach Name sortiert.
+
+Beispiel:
+
+```json
+{
+  "PENTHAUS": {
+    "existing": [
+      {
+        "ident": "HUE_PENTHAUS_...",
+        "name": "Wohnzimmer Decke",
+        "symcon_id": 12345
+      }
+    ],
+    "missing": [
+      {
+        "ident": "HUE_PENTHAUS_ZONE_...",
+        "name": "Terrasse"
+      }
+    ]
+  }
+}
+```
+
+### 8.4 Inventory-Aufruf und Aktualisierung
+
+Für den vollständigen Lauf über alle konfigurierten Bridges wird `bridge` weggelassen:
+
+```php
+$Request = [
+    'update_inventory' => true
+];
+```
+
+Ein gezielter Lauf kann weiterhin mit Bridge-Key erfolgen:
+
+```php
+$Request = [
+    'bridge' => 'PENTHAUS',
+    'update_inventory' => true
+];
+```
+
+Auch bei einem gezielten Bridge-Lauf wird die Übersicht anschließend für alle Bridges des vollständigen resultierenden zentralen Inventory neu aufgebaut. Die anderen Bridges bleiben somit in der Übersicht enthalten.
+
+### 8.5 Statuskontrolle
+
+In der `APIResponse` sind zusätzlich diese Felder zu prüfen:
+
+| Feld | Erwartung / Bedeutung |
+|---|---|
+| `overview_saved` | `true`, wenn die neue Übersicht gespeichert wurde |
+| `overview_errors` | Leeres Array bei erfolgreicher Erstellung; sonst Fehlerbeschreibung |
+
+Die Felder sind unabhängig von `ok`, `saved` und `provisioning_ok`. Ein erfolgreich gespeichertes Inventory wird nicht zurückgerollt, wenn die abgeleitete Übersicht nicht erzeugt werden konnte. In diesem Fall bleibt der vorherige Inhalt der Core-Variable erhalten.
+
+### 8.6 Fehlende Kategorie anlegen und erneut prüfen
+
+1. In der Liste `missing` den gewünschten Eintrag auswählen.
+2. Den vollständigen Wert aus `ident` exakt übernehmen.
+3. Den zugehörigen Symcon-Kategorieeintrag mit dem dokumentierten Namen aus `name` und diesem Ident manuell anlegen.
+4. Beim nächsten Inventory-Lauf wird die Kategorie anhand ihres Idents gesucht.
+5. Bei erfolgreicher Erkennung erscheint der Eintrag unter `existing` und enthält zusätzlich seine aktuelle `symcon_id`.
+
+Die Provisionierung legt weiterhin keine übergeordneten Kategorien automatisch an. Die Übersicht dokumentiert nur den Bestand und verändert keine Symcon-Objektstruktur.
+
+### 8.7 Technische Referenz
+
+Das JSON-Schema, die Erkennungsregeln, die Datenhoheit und die Fehlerbehandlung sind ausführlicher in `HW20_PROVISIONING_OVERVIEW.md` dokumentiert.
