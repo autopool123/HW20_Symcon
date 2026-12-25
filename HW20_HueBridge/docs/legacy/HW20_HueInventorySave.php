@@ -1,5 +1,5 @@
 <?php
-
+//Hinweis: Dieses Script zur Inventarversorgung wurde inzwischen durch den neuen HW20_Workflow_Inventory bzw. die neue HW20-Inventararchitektur abgelöst wird.
 //==============================================================
 // HW20 Hue Inventory Save
 // Geräte, Räume und Zonen aller Bridges speichern
