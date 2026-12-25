@@ -29,3 +29,13 @@ Unterverzeichnisse werden bei Bedarf angelegt.
 
 Workflow-Skripte werden in IP-Symcon als eigenständige Skriptobjekte angelegt.
 Ihre Konfiguration (z. B. Instanz-IDs) ist vor der Ausführung zu prüfen.
+
+
+## Zentrale Datenhaltung
+
+Frameworkweite Datenbestände liegen in der einzigen Instanz von `HW20_Core`.
+`HueInventory` enthält das gemeinsame Inventory aller konfigurierten Hue-Bridges;
+`HueCapabilities` enthält die dazugehörigen Capability-Daten aller Bridges.
+Die einzelnen `HW20_HueBridge`-Instanzen verwalten nur ihre API-Kommunikation
+und greifen für diese gemeinsamen Daten auf die Variablen der Core-Instanz zu.
+Es darf genau eine `HW20_Core`-Instanz existieren.
