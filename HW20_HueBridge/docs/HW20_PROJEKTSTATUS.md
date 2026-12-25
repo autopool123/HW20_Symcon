@@ -4174,3 +4174,52 @@ Die bisherigen Variablen unter den HueBridge-Instanzen werden durch die Codeänd
 - Keine Änderung an Ident-Konventionen oder Kategorien.
 - Keine Symbox-Aktion durch diese Repository-Änderung.
 - `main` bleibt unverändert.
+
+
+## 70. Zentrale Hue-Provisioning-Übersicht im HW20_Core
+
+**Stand: 25.12.2026 – Implementierung auf `feature/dev-environment`.**
+
+### 70.1 Ziel
+
+Die nach jedem Inventory-Lauf benötigte Übersicht über bereits angelegte und noch fehlende Hue-Objekte wird unabhängig von der jeweils letzten `APIResponse` dauerhaft im zentralen `HW20_Core` bereitgestellt.
+
+### 70.2 Datenhaltung und Aufbau
+
+- Neue zentrale Stringvariable: `HueProvisioningOverview`.
+- Die Variable wird in `HW20_Core::Create()` und `ApplyChanges()` registriert.
+- Die Übersicht wird aus dem gespeicherten `HueInventory` und der aktuellen Symcon-Objektstruktur neu erzeugt.
+- Die Bridges stehen alphabetisch sortiert als oberste JSON-Schlüssel.
+- Je Bridge stehen zuerst `existing`, danach `missing`.
+- Vorhandene Objekte enthalten ausschließlich `ident`, `name` und `symcon_id`.
+- Fehlende Objekte enthalten ausschließlich `ident` und `name`.
+- Die Einträge innerhalb beider Listen werden nach Name, bei Gleichstand nach Ident sortiert.
+- Es werden keine Hue-IDs, Ressourcentypen, Capability-Daten oder Laufzeitstatus in diese Arbeitsübersicht übernommen.
+
+### 70.3 Aktualisierung
+
+Nach jedem erfolgreich gespeicherten Inventory-Lauf wird die Übersicht für alle Bridges aufgebaut, die im resultierenden zentralen Inventory enthalten sind. Das gilt auch bei einem gezielten Update nur einer Bridge: Die anderen Bridges bleiben in der Übersicht enthalten und werden anhand des vollständigen gespeicherten Inventars erneut ausgewertet.
+
+Die Übersicht wird nur dann überschrieben, wenn sie vollständig für alle enthaltenen Bridges erzeugt und als JSON kodiert werden konnte. Fehler werden in der API-Antwort unter `overview_errors` ausgewiesen; `overview_saved` zeigt den Speichervorgang an. Ein Fehler der Übersicht macht das bereits erfolgreich gespeicherte HueInventory nicht rückgängig.
+
+### 70.4 Architekturgrenzen
+
+- `HueInventory` bleibt die alleinige Quelle der Hue-Strukturdaten.
+- `HueProvisioningOverview` ist eine abgeleitete, jederzeit neu erzeugbare Dokumentations- und Arbeitsübersicht.
+- Die vorhandene Provisionierungslogik, Ident-Konventionen und Kategorien werden nicht verändert.
+- Die Übersichtsanalyse führt ausschließlich lesende Symcon-Objektabfragen aus.
+- `APIResponse` bleibt die Antwort des jeweils letzten Requests und ist nicht länger die einzige Stelle, an der die Übersicht über vorhandene/fehlende Objekte nachvollzogen werden kann.
+
+### 70.5 Geänderte Dateien und Commits
+
+- `HW20_Core/module.php`: Registrierung der zentralen Variable. Commit `ea92762396b6fd4bfd00d29785779c39709359bd`.
+- `HW20_HueBridge/HW20_HueProvisioningManager.php`: Aufbau der vorhandenen/fehlenden Einträge einschließlich Symcon-ID. Commits `59f542081bf2e1538e6174de1f3472a5b08a69e3` und `3465743cfa7c0130091626dc2f1ad0c75e9ec4cc`.
+- `HW20_HueBridge/module.php`: Aktualisierung der zentralen Übersicht nach dem Inventory-Lauf. Commits `9c2ec78f59daec2c449f4c56c68f78ad2523a009` und `341515f5669b7a2ed40e0b37c938cc7b5c8534b8`.
+
+### 70.6 Noch ausstehende Verifikation
+
+1. Lokale PHP-Syntaxprüfung der drei geänderten Dateien.
+2. PHPStan und PHPUnit.
+3. Modul-Synchronisierung und ApplyChanges der HW20_Core-Instanz auf der Symbox.
+4. Vollständigen Inventory-Lauf ausführen und Inhalt der neuen Core-Variable kontrollieren.
+5. Gezielt nur eine Bridge aktualisieren und sicherstellen, dass die Übersicht weiterhin beide Bridges enthält.
