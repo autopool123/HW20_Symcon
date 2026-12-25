@@ -4223,3 +4223,45 @@ Die Übersicht wird nur dann überschrieben, wenn sie vollständig für alle ent
 3. Modul-Synchronisierung und ApplyChanges der HW20_Core-Instanz auf der Symbox.
 4. Vollständigen Inventory-Lauf ausführen und Inhalt der neuen Core-Variable kontrollieren.
 5. Gezielt nur eine Bridge aktualisieren und sicherstellen, dass die Übersicht weiterhin beide Bridges enthält.
+
+
+## 71. Dokumentationsstand – zentrale Hue-Provisioning-Übersicht
+
+**Stand: 25.12.2026 – Dokumentation auf `feature/dev-environment` ergänzt.**
+
+Die Implementierung aus Abschnitt 70 ist jetzt zusätzlich in der technischen Dokumentation, der Script-/Schnittstellen-API und der praktischen Inventory-Anleitung beschrieben.
+
+### 71.1 Ergänzte Dokumente
+
+- `HW20_HueBridge/docs/HW20_PROVISIONING_OVERVIEW.md`
+  - Eigenständige technische Beschreibung der Datenhoheit, JSON-Struktur, Ident-Ermittlung, Symcon-ID-Auflösung, Aktualisierungslogik, Fehlerbehandlung und Verifikation.
+- `HW20_HueBridge/docs/HW20_HueBridge_SCRIPT_API.md`
+  - Neuer Abschnitt zur dauerhaften Provisioning-Übersicht und zur Verwendung von `HueProvisioningOverview` nach `update_inventory`.
+  - Statusfelder `overview_saved` und `overview_errors` erläutert.
+- `HW20_HueBridge/docs/HW20_WORKFLOW_INVENTORY.md`
+  - Praktischer Symcon-Weg zur Core-Variable ergänzt.
+  - Vollständiger und gezielter Inventory-Aufruf sowie Prüfung und Verwendung der `existing`-/`missing`-Einträge dokumentiert.
+
+### 71.2 Dokumentationsregeln und Architekturgrenzen
+
+- `HueInventory` bleibt die Quelle der Hue-Strukturdaten.
+- `HueProvisioningOverview` ist eine abgeleitete Bestands- und Arbeitsübersicht.
+- `APIResponse` bleibt requestbezogen und ist nicht die dauerhafte Ablage.
+- Die Provisionierung legt weiterhin keine übergeordneten Symcon-Kategorien an.
+- Die Übersicht selbst verändert keine Symcon-Objekte.
+- Vorhandene Objekte werden mit Ident, Name und Symcon-ID geführt; fehlende Objekte mit Ident und Name.
+- Ein Fehler beim Erzeugen der Übersicht wird separat gemeldet und macht ein bereits erfolgreich gespeichertes Inventory nicht rückgängig.
+
+### 71.3 Dokumentations-Commits
+
+- Technische Dokumentation: `13ddcd5e4fc9a65d04e653d6a1a197bcf2afa076`
+- Script-/Schnittstellen-API: `2140cb20fba1304ea52f5e0461497e33b33d945f`, Nummerierung korrigiert mit `b0e0bf2e2de9ccf76cb1c58cd3eb30908b01008b`
+- Inventory-Workflow: `99f288e3203d483b4a632bd64ad54d394de42f99`
+
+### 71.4 Gesamtstatus
+
+**Dokumentation: abgeschlossen.**  
+**Implementierung: auf GitHub eingecheckt.**  
+**Lokale Prüfungen und Symbox-Verifikation: noch ausstehend.**
+
+Die neue Variable und die tatsächliche JSON-Ausgabe dürfen erst nach PHP-Syntaxprüfung, PHPStan/PHPUnit und anschließendem Symbox-Test als praktisch bestätigt gelten. Die Testschritte sind in `HW20_PROVISIONING_OVERVIEW.md` Abschnitt 9 festgehalten.
