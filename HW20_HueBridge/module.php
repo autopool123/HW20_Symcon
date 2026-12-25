@@ -54,20 +54,9 @@ class HW20_HueBridge extends IPSModule
             '~TextBox',
             91
         );
+        // HueInventory und HueCapabilities gehören zentral zu HW20_Core.
+        // Diese Bridge-Instanz hält ausschließlich ihre API-Kommunikationsvariablen.
 
-        $this->RegisterVariableString(
-            'HueInventory',
-            'Hue Inventory',
-            '~TextBox',
-            92
-        );
-
-        $this->RegisterVariableString(
-            'HueCapabilities',
-            'Hue Capabilities',
-            '~TextBox',
-            93
-        );
 
 
     }
@@ -830,6 +819,36 @@ $this->SendDebug(
 
 
     /**
+     * Ermittelt eine frameworkweite Datenvariable der zentralen HW20_Core-Instanz.
+     * Es muss genau eine Core-Instanz vorhanden sein; eine mehrdeutige Zuordnung
+     * wird bewusst nicht durch eine beliebige Instanz aufgelöst.
+     *
+     * @param string $Ident
+     * @return int
+     */
+    private function GetCoreDataVariableID(string $Ident): int
+    {
+        $CoreInstances = IPS_GetInstanceListByModuleID('{9B403F7F-29CA-4EF8-263E-DD8F896F56E8}');
+
+        if (count($CoreInstances) !== 1) {
+            throw new RuntimeException(
+                'Es muss genau eine HW20_Core-Instanz vorhanden sein. Gefunden: '
+                . count($CoreInstances)
+            );
+        }
+
+        $VariableID = @IPS_GetObjectIDByIdent($Ident, $CoreInstances[0]);
+        if ($VariableID === false) {
+            throw new RuntimeException(
+                'Zentrale HW20_Core-Datenvariable nicht gefunden: ' . $Ident
+            );
+        }
+
+        return $VariableID;
+    }
+
+
+    /**
      * Aktualisiert alle konfigurierten Bridges oder gezielt eine Bridge.
      * Bei einer Teilaktualisierung wird das vollständige vorhandene Inventory
      * geprüft, bevor unveränderte Bridge-Datensätze übernommen werden.
@@ -867,7 +886,7 @@ $this->SendDebug(
             }
         }
 
-        $InventoryID = $this->GetIDForIdent('HueInventory');
+        $InventoryID = $this->GetCoreDataVariableID('HueInventory');
         $ExistingJSON = GetValueString($InventoryID);
         $Existing = [];
 
@@ -922,7 +941,7 @@ $this->SendDebug(
 
         // Capability-Bestand getrennt vom Inventory laden. Vorhandene
         // Light-IDs werden wiederverwendet; nur neue Light-IDs werden abgefragt.
-        $CapabilitiesID = $this->GetIDForIdent('HueCapabilities');
+        $CapabilitiesID = $this->GetCoreDataVariableID('HueCapabilities');
         $ExistingCapabilitiesJSON = GetValueString($CapabilitiesID);
         $ExistingCapabilities = [];
         if (trim($ExistingCapabilitiesJSON) !== '') {
@@ -1065,7 +1084,7 @@ $this->SendDebug(
      */
     private function GetBridgeCapabilities(string $BridgeKey): array
     {
-        $VariableID = $this->GetIDForIdent('HueCapabilities');
+        $VariableID = $this->GetCoreDataVariableID('HueCapabilities');
         $Document = json_decode(GetValueString($VariableID), true);
         if (
             !is_array($Document)
@@ -1612,7 +1631,7 @@ $this->SendDebug(
                     ];
                 }
 
-                $InventoryJSON = GetValueString($this->GetIDForIdent('HueInventory'));
+                $InventoryJSON = GetValueString($this->GetCoreDataVariableID('HueInventory'));
                 $Inventory = json_decode($InventoryJSON, true);
 
                 if (
