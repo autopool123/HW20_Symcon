@@ -1057,6 +1057,36 @@ $this->SendDebug(
             }
         }
 
+        // Kompakte, requestunabhängige Übersicht aus dem gespeicherten Inventory
+        // und der aktuellen Symcon-Objektstruktur erzeugen.
+        $ProvisioningOverview = [];
+        $OverviewErrors = [];
+        foreach ($BridgeKeys as $BridgeKey) {
+            try {
+                $ProvisioningOverview[$BridgeKey] = $ProvisioningManager->BuildProvisioningOverview(
+                    $BridgeKey,
+                    $NewBridges[$BridgeKey]
+                );
+            } catch (Throwable $Exception) {
+                $OverviewErrors[] = $BridgeKey . ': ' . $Exception->getMessage();
+                $this->SendDebug('Hue Provisioning Overview', $BridgeKey . ': ' . $Exception->getMessage(), 0);
+            }
+        }
+
+        $OverviewSaved = false;
+        if ($OverviewErrors === [] && count($ProvisioningOverview) === count($BridgeKeys)) {
+            $OverviewJSON = json_encode(
+                $ProvisioningOverview,
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+            );
+            if ($OverviewJSON !== false) {
+                $OverviewID = $this->GetCoreDataVariableID('HueProvisioningOverview');
+                $OverviewSaved = SetValueString($OverviewID, $OverviewJSON);
+            } else {
+                $OverviewErrors[] = 'HueProvisioningOverview konnte nicht als JSON kodiert werden: ' . json_last_error_msg();
+            }
+        }
+
         $ProvisioningOK = count(array_filter(
             $ProvisioningResults,
             static fn(array $Result): bool => !empty($Result['ok'])
