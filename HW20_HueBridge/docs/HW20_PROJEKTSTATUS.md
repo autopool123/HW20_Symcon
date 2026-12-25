@@ -4160,9 +4160,13 @@ Frameworkweite Hue-Datenbestände werden zentral durch die einzige Instanz von `
 - Bei keiner oder mehreren Core-Instanzen wird kontrolliert abgebrochen; es wird keine beliebige Instanz ausgewählt.
 - Alle bisherigen Lese- und Schreibstellen für Inventory und Capabilities wurden auf die zentrale Datenhaltung umgestellt, einschließlich Inventory-Update, Capability-Lesen und Einzelobjekt-Provisionierung.
 
-### 69.3 Datenbestand und Übernahme
+### 69.3 Initialer Neuaufbau der zentralen Daten
 
-Die bisherigen Variablen unter den HueBridge-Instanzen werden durch die Codeänderung nicht aktiv gelöscht oder überschrieben. Sie bleiben zunächst als bisherige Bestandsdaten erhalten. Die neuen zentralen Core-Variablen sind die künftig maßgebliche Datenhaltung. Für die kontrollierte Übernahme liegt `HW20_HueBridge/SymconScripts/Workflows/HW20_Workflow_MigrateHueDataToCore.php` vor. Das Skript startet im Dry-Run (`$Execute = false`), vergleicht alle vorhandenen Bridge-Kopien und schreibt bei abweichenden Daten nichts. Erst nach Prüfung des Dry-Run-Ergebnisses wird `$Execute` ausdrücklich auf `true` gesetzt. Die alten Bridge-Variablen werden vom Skript nicht gelöscht oder verändert.
+Eine Übernahme der bisherigen Bridge-Kopien ist nicht vorgesehen. Nach Aktualisierung beider Module auf der Symbox und erfolgreichem `ApplyChanges` der einzigen `HW20_Core`-Instanz werden die zentralen Variablen `HueInventory` und `HueCapabilities` durch einen vollständigen Inventory-Lauf über alle konfigurierten Bridges neu aufgebaut.
+
+Dafür muss der Aufruf `update_inventory` **ohne** das Feld `bridge` erfolgen. Ein Aufruf mit `bridge: PENTHAUS` aktualisiert nur diese Bridge und ist für den initialen vollständigen Neuaufbau nicht ausreichend.
+
+Die bisherigen Variablen unter den HueBridge-Instanzen werden durch die Codeänderung nicht automatisch gelöscht. Sie bleiben bis zur erfolgreichen Prüfung der zentralen Daten als Altbestand erhalten. Erst danach können sie bei Bedarf manuell entfernt werden.
 
 ### 69.4 Grenzen der Änderung
 
