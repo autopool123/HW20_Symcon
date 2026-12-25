@@ -24,6 +24,21 @@ class HW20_Core extends IPSModule
     {
         //Never delete this line!
         parent::Create();
+
+        // Frameworkweite Hue-Daten werden zentral durch HW20_Core verwaltet.
+        $this->RegisterVariableString(
+            'HueInventory',
+            'Hue Inventory',
+            '~TextBox',
+            90
+        );
+
+        $this->RegisterVariableString(
+            'HueCapabilities',
+            'Hue Capabilities',
+            '~TextBox',
+            91
+        );
     }
 
     /**
