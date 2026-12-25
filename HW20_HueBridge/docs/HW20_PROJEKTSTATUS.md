@@ -4140,3 +4140,33 @@ Damit ist die kontrollierte Fehlerbehandlung auf der realen Symbox praktisch bes
 - Symbox-Funktionstest: vom Nutzer als erwartungsgemäß erfolgreich bestätigt.
 
 **Status: abgeschlossen und auf der Symbox getestet.**
+
+
+## 69. Zentrale Datenhaltung in HW20_Core – Implementierung auf feature/dev-environment
+
+### 69.1 Architekturentscheidung
+
+Frameworkweite Hue-Datenbestände werden zentral durch die einzige Instanz von `HW20_Core` verwaltet:
+
+- `HueInventory`: gemeinsames normalisiertes Inventory aller konfigurierten Hue-Bridges.
+- `HueCapabilities`: gemeinsamer Capability-Bestand aller konfigurierten Hue-Bridges.
+- `HW20_HueBridge`: zuständig für Bridge-Konfiguration, Hue-API-Kommunikation und die Ausführung der Bridge-bezogenen Abläufe; keine eigenen Kopien der frameworkweiten Datenvariablen.
+
+### 69.2 Implementierung
+
+- `HW20_Core/module.php` registriert `HueInventory` und `HueCapabilities` als zentrale Stringvariablen.
+- `HW20_HueBridge/module.php` registriert diese Variablen nicht mehr je Bridge-Instanz.
+- Die Bridge-Implementierung ermittelt die zentrale Core-Instanz anhand der Modul-ID und greift über die zentralen Variablen-Idents auf die Daten zu.
+- Bei keiner oder mehreren Core-Instanzen wird kontrolliert abgebrochen; es wird keine beliebige Instanz ausgewählt.
+- Alle bisherigen Lese- und Schreibstellen für Inventory und Capabilities wurden auf die zentrale Datenhaltung umgestellt, einschließlich Inventory-Update, Capability-Lesen und Einzelobjekt-Provisionierung.
+
+### 69.3 Datenbestand und Übernahme
+
+Die bisherigen Variablen unter den HueBridge-Instanzen werden durch die Codeänderung nicht aktiv gelöscht oder überschrieben. Sie bleiben zunächst als bisherige Bestandsdaten erhalten. Die neuen zentralen Core-Variablen sind die künftig maßgebliche Datenhaltung. Vor dem produktiven Weiterbetrieb muss der vorhandene Datenbestand kontrolliert in die Core-Variablen übernommen werden; bis dahin keine lokale Altvariable löschen.
+
+### 69.4 Grenzen der Änderung
+
+- Keine Änderung an Hue-API-Aufrufen, Normalisierung, Capability-Schema oder Provisionierungslogik.
+- Keine Änderung an Ident-Konventionen oder Kategorien.
+- Keine Symbox-Aktion durch diese Repository-Änderung.
+- `main` bleibt unverändert.
