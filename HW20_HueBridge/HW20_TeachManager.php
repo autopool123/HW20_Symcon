@@ -1319,8 +1319,8 @@ class HW20_TeachManager
                 'uniqueRefId' => $UniqueRefID,
                 'desired_state' => $DesiredState,
                 'power' => [
-                    // Bei Hue AUS bleibt die Versorgung unverändert; bei Hue EIN wird sie nach switch_allowed orchestriert.
-                    'supply_action' => (($Status ?? null) === 1) ? 'ensure_on' : 'no_change',
+                    // Bei Hue EIN/AUS wird die Versorgung nach switch_allowed passend mitgeschaltet.
+                    'supply_action' => (($Status ?? null) === 1) ? 'ensure_on' : 'ensure_off',
                     'supplies' => $PowerSupplies,
                     'switch_allowed' => $SwitchAllowed
                 ],
