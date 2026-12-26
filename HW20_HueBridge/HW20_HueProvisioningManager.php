@@ -10,6 +10,119 @@ declare(strict_types=1);
 class HW20_HueProvisioningManager
 {
     /**
+     * Aktualisiert ausschließlich die PowerSupply-Zuordnungen eines vorhandenen
+     * Hue-Devices oder einer vorhandenen Hue-Zone.
+     *
+     * @param int   $HueObjectID Symcon-Objekt-ID des Hue-Devices oder der Zone
+     * @param array $PowerSupplies Liste der PowerSupply-Zuordnungen
+     * @return array
+     */
+    public function SetPowerSupplyConfig(int $HueObjectID, array $PowerSupplies): array
+    {
+        if ($HueObjectID <= 0 || !IPS_ObjectExists($HueObjectID)) {
+            throw new InvalidArgumentException(
+                'HueObjectID muss auf ein vorhandenes Symcon-Objekt verweisen.'
+            );
+        }
+
+        $HueObject = IPS_GetObject($HueObjectID);
+        if (($HueObject['ObjectType'] ?? null) !== OBJECTTYPE_CATEGORY) {
+            throw new InvalidArgumentException(
+                'Das ausgewählte Hue-Objekt muss eine vorhandene Kategorie sein.'
+            );
+        }
+
+        $HueDataID = @IPS_GetObjectIDByIdent(
+            HW20_HUE_OBJECT_DATA_IDENT,
+            $HueObjectID
+        );
+        if ($HueDataID === false) {
+            throw new RuntimeException(
+                'Die direkte HueData-Variable des ausgewählten Objekts fehlt.'
+            );
+        }
+
+        $HueDataObject = IPS_GetObject($HueDataID);
+        if (
+            ($HueDataObject['ObjectType'] ?? null) !== OBJECTTYPE_VARIABLE
+            || (IPS_GetVariable($HueDataID)['VariableType'] ?? null) !== VARIABLETYPE_STRING
+        ) {
+            throw new RuntimeException(
+                'HueData muss eine direkte String-Variable des Hue-Objekts sein.'
+            );
+        }
+
+        $HueData = $this->ReadHueData($HueDataID);
+        if ($HueData === []) {
+            throw new RuntimeException('HueData ist leer oder enthält kein gültiges Datenobjekt.');
+        }
+
+        $IsDevice = is_string($HueData['device_id'] ?? null)
+            && trim($HueData['device_id']) !== '';
+        $ResourceType = strtolower(trim((string)($HueData['resource_type'] ?? '')));
+        $IsZone = $ResourceType === 'zone'
+            && is_string($HueData['resource_id'] ?? null)
+            && trim($HueData['resource_id']) !== ''
+            && is_string($HueData['grouped_light_id'] ?? null)
+            && trim($HueData['grouped_light_id']) !== '';
+
+        if ($IsDevice === $IsZone) {
+            throw new InvalidArgumentException(
+                'HueData muss eindeutig zu einem Hue-Device oder einer Hue-Zone gehören.'
+            );
+        }
+
+        if (!array_is_list($PowerSupplies)) {
+            throw new InvalidArgumentException('power_supplies muss eine Liste sein.');
+        }
+
+        $Normalized = [];
+        foreach ($PowerSupplies as $Index => $Supply) {
+            if (!is_array($Supply)) {
+                throw new InvalidArgumentException(
+                    'power_supplies[' . $Index . '] muss ein Objekt sein.'
+                );
+            }
+
+            $ID = $Supply['symcon_id'] ?? null;
+            if (!is_int($ID) && !(is_string($ID) && ctype_digit($ID))) {
+                throw new InvalidArgumentException(
+                    'power_supplies[' . $Index . '].symcon_id muss eine positive Objekt-ID sein.'
+                );
+            }
+            $ID = (int)$ID;
+            if ($ID <= 0) {
+                throw new InvalidArgumentException(
+                    'power_supplies[' . $Index . '].symcon_id muss größer 0 sein.'
+                );
+            }
+
+            $Allowed = $Supply['switch_allowed'] ?? 0;
+            if (!is_int($Allowed) || $Allowed < 0 || $Allowed > 3) {
+                throw new InvalidArgumentException(
+                    'power_supplies[' . $Index . '].switch_allowed muss eine Integer-Bitmaske von 0 bis 3 sein.'
+                );
+            }
+
+            $Supply['symcon_id'] = $ID;
+            $Supply['switch_allowed'] = $Allowed;
+            $Normalized[] = $Supply;
+        }
+
+        // Ausschließlich dieses Feld ändern; sämtliche übrigen HueData-Daten bleiben erhalten.
+        $HueData['power_supplies'] = $Normalized;
+        $this->WriteHueData($HueDataID, $HueData);
+
+        return [
+            'ok' => true,
+            'step' => 'set_power_supply_config',
+            'object_id' => $HueObjectID,
+            'power_supplies' => $Normalized,
+            'count' => count($Normalized)
+        ];
+    }
+
+    /**
      * Provisioniert eine Bridge anhand des normalisierten HueInventory.
      *
      * @param string   $BridgeKey
