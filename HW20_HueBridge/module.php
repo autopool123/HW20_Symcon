@@ -1230,6 +1230,7 @@ $this->SendDebug(
                 'read_teach_states',
                 'teach_hue_scene',
                 'apply_scene',
+                'set_power_supply_config',
                 'set_power_safe',
                 'set_zone_safe',
                 'set_light_safe',
@@ -1247,6 +1248,56 @@ $this->SendDebug(
         }
 
         switch ($Command) {
+            // Ändert ausschließlich die PowerSupply-Zuordnung in der HueData.
+            case 'set_power_supply_config':
+                $ConfigRequest = $Request['set_power_supply_config'];
+
+                if (!is_array($ConfigRequest)) {
+                    return [
+                        'ok' => false,
+                        'error' => 'set_power_supply_config muss ein Objekt mit object_id und power_supplies enthalten.'
+                    ];
+                }
+
+                $ObjectID = $ConfigRequest['object_id'] ?? null;
+                $PowerSupplies = $ConfigRequest['power_supplies'] ?? null;
+
+                if (!is_int($ObjectID) || $ObjectID <= 0) {
+                    return [
+                        'ok' => false,
+                        'error' => 'object_id muss eine positive Integer-Objekt-ID sein.'
+                    ];
+                }
+
+                if (!is_array($PowerSupplies)) {
+                    return [
+                        'ok' => false,
+                        'error' => 'power_supplies muss ein Array sein.'
+                    ];
+                }
+
+                try {
+                    $ProvisioningManager = new HW20_HueProvisioningManager();
+                    return $ProvisioningManager->SetPowerSupplyConfig(
+                        $ObjectID,
+                        $PowerSupplies
+                    );
+                } catch (Throwable $Exception) {
+                    $this->SendDebug(
+                        'SetPowerSupplyConfig',
+                        'Objekt ' . $ObjectID . ': ' . $Exception->getMessage(),
+                        0
+                    );
+
+                    return [
+                        'ok' => false,
+                        'step' => 'set_power_supply_config',
+                        'object_id' => $ObjectID,
+                        'error' => $Exception->getMessage()
+                    ];
+                }
+
+
             // Einheitliche sichere Steuerung anhand des Ressourcentyps in HueData.
             case 'set_power_safe':
                 $PowerRequest = $Request['set_power_safe'];
