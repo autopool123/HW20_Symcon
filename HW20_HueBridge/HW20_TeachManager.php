@@ -1219,7 +1219,6 @@ class HW20_TeachManager
             $UniqueID = '';
             $UniqueRefID = '';
             $PowerSupplies = [];
-            $SwitchAllowed = [];
 
             if (is_int($ObjectID) && $ObjectID > 0 && IPS_ObjectExists($ObjectID)) {
                 $HueDataID = @IPS_GetObjectIDByIdent('HueData', $ObjectID);
@@ -1297,11 +1296,18 @@ class HW20_TeachManager
                             $EntryErrors[] = 'power_supplies[' . $SupplyIndex . '].switch_allowed muss eine Bitmaske von 0 bis 3 sein.';
                             continue;
                         }
+                        $Allowed = (int)$Allowed;
                         $PowerSupplies[] = [
                             'id_Symcon' => (int)$SupplyID,
-                            'switch_allowed' => (int)$Allowed
+                            'switch_on_allowed' => ($Allowed & 1) === 1,
+                            'switch_off_allowed' => ($Allowed & 2) === 2,
+                            'permission_text' => match ($Allowed) {
+                                0 => 'EIN und AUS nicht freigegeben',
+                                1 => 'Nur EIN freigegeben',
+                                2 => 'Nur AUS freigegeben',
+                                3 => 'EIN und AUS freigegeben'
+                            }
                         ];
-                        $SwitchAllowed[] = (int)$Allowed;
                     }
                 }
             }
@@ -1319,10 +1325,16 @@ class HW20_TeachManager
                 'uniqueRefId' => $UniqueRefID,
                 'desired_state' => $DesiredState,
                 'power' => [
-                    // Bei Hue EIN/AUS wird die Versorgung nach switch_allowed passend mitgeschaltet.
-                    'supply_action' => (($Status ?? null) === 1) ? 'ensure_on' : 'ensure_off',
-                    'supplies' => $PowerSupplies,
-                    'switch_allowed' => $SwitchAllowed
+                    // Ohne zugeordnete Versorgung wird ausdrücklich keine Versorgungsaktion geplant.
+                    'supply_action' => $PowerSupplies === []
+                        ? 'no_supplies'
+                        : ((($Status ?? null) === 1) ? 'ensure_on' : 'ensure_off'),
+                    'supply_action_text' => $PowerSupplies === []
+                        ? 'Keine Versorgung zugeordnet – es wird nichts geschaltet.'
+                        : ((($Status ?? null) === 1)
+                            ? 'Versorgung bei Hue EIN einschalten, sofern freigegeben.'
+                            : 'Versorgung nach erfolgreichem Hue AUS ausschalten, sofern freigegeben.'),
+                    'supplies' => $PowerSupplies
                 ],
                 'validation' => [
                     'valid' => $EntryErrors === [],
