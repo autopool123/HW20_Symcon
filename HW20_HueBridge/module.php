@@ -1231,6 +1231,7 @@ $this->SendDebug(
                 'teach_hue_scene',
                 'apply_scene',
                 'set_power_supply_config',
+                'set_zone_limit_config',
                 'set_power_safe',
                 'set_zone_safe',
                 'set_light_safe',
@@ -1292,6 +1293,62 @@ $this->SendDebug(
                     return [
                         'ok' => false,
                         'step' => 'set_power_supply_config',
+                        'object_id' => $ObjectID,
+                        'error' => $Exception->getMessage()
+                    ];
+                }
+
+
+            // Ändert ausschließlich InhibitLimits in der HueData einer vorhandenen Hue-Zone.
+            case 'set_zone_limit_config':
+                $ConfigRequest = $Request['set_zone_limit_config'];
+
+                if (!is_array($ConfigRequest)) {
+                    return [
+                        'ok' => false,
+                        'error' => 'set_zone_limit_config muss ein Objekt mit object_id und inhibit_limits enthalten.'
+                    ];
+                }
+
+                $ObjectID = $ConfigRequest['object_id'] ?? null;
+                if (!is_int($ObjectID) || $ObjectID <= 0) {
+                    return [
+                        'ok' => false,
+                        'error' => 'object_id muss eine positive Integer-Objekt-ID sein.'
+                    ];
+                }
+
+                if (!array_key_exists('inhibit_limits', $ConfigRequest)) {
+                    return [
+                        'ok' => false,
+                        'error' => 'inhibit_limits muss vorhanden sein und true, false oder null enthalten.'
+                    ];
+                }
+
+                $InhibitLimits = $ConfigRequest['inhibit_limits'];
+                if ($InhibitLimits !== null && !is_bool($InhibitLimits)) {
+                    return [
+                        'ok' => false,
+                        'error' => 'inhibit_limits muss true, false oder null sein.'
+                    ];
+                }
+
+                try {
+                    $ProvisioningManager = new HW20_HueProvisioningManager();
+                    return $ProvisioningManager->SetZoneLimitConfig(
+                        $ObjectID,
+                        $InhibitLimits
+                    );
+                } catch (Throwable $Exception) {
+                    $this->SendDebug(
+                        'SetZoneLimitConfig',
+                        'Objekt ' . $ObjectID . ': ' . $Exception->getMessage(),
+                        0
+                    );
+
+                    return [
+                        'ok' => false,
+                        'step' => 'set_zone_limit_config',
                         'object_id' => $ObjectID,
                         'error' => $Exception->getMessage()
                     ];
