@@ -1,6 +1,6 @@
 # HW20 – Projektstatus
 
-**Stand:** 24.12.2026  
+**Stand:** 26.12.2026  
 **Status:** Arbeitsgrundlage für die weitere Entwicklung
 
 > Diese Datei ist der zentrale Einstiegspunkt für den aktuellen Entwicklungsstand.
@@ -10,52 +10,35 @@
 
 ## 1. Aktueller Projektstand
 
-### 1.1 Umgesetzt und getestet
+### 1.1 Umgesetzt und praktisch bestätigt
 
-- Die Gruppenfunktionen und die Gruppenverwaltung sind abgeschlossen.
-  - `HW20_GroupManager.php` liegt jetzt als gemeinsame Bibliotheksklasse unter `libs/`.
-  - `libs/HW20_Definitions.php` stellt zunächst die vom GroupManager benötigten Definitionen bereit.
-  - Der lesende Laufzeittest auf der Symbox war erfolgreich: `GetAllGroups()` fand die Gruppen 45474 und 58879; `GetGroupData()` las beide Datensätze korrekt.
-  - Die bestehenden Gruppenfunktionen sollen bei der Teach-Entwicklung grundsätzlich wiederverwendet und nicht unnötig verändert werden.
-- Die neue Klasse `HW20_HueApi.php` wurde in `HW20_HueBridge` integriert.
-- `HW20_HueBridge` delegiert die Hue-Kommunikation über die neue API-Klasse.
-- Die API-Klasse erhält einen Resolver-Callback zur Auflösung der Bridge-Konfiguration.
-- Eine bedarfsgesteuerte Initialisierung der API-Klasse wurde ergänzt.
-- Ein GET-Aufruf über `APIRequest` / `APIResponse` wurde erfolgreich getestet
-  (HTTP 200, gültige Antwort der Hue Bridge).
-- `HW20_TeachManager.php` wurde als eigenständige Klasse angelegt.
-- `TeachGroups(array $GroupIDs): array` liest Gruppen über den
-  `HW20_GroupManager`, validiert Gruppen-IDs und erstellt eine nach
-  Symcon-Objekt-ID eindeutige Teilnehmerliste.
-- Beide Klassen werden im aktuellen `HW20_HueBridge/module.php` im
-  Modul-Header eingebunden.
-- Der lesende Symbox-Laufzeittest von `TeachGroups()` war erfolgreich:
-  Gruppe 58879 (`HW20_Testgruppe2`) wurde mit den Teilnehmern
-  33841 (`KNX_SWITCH`) und 35301 (`HUE_LIGHT`) korrekt aufgelöst.
+- Die gemeinsame Gruppenverwaltung über `libs/HW20_GroupManager.php` ist abgeschlossen und im Symcon-Kontext getestet.
+- `HW20_HueApi` ist in `HW20_HueBridge` integriert; die Kommunikation wird über die Modulinstanz orchestriert.
+- `HW20_TeachManager` ist als eigenständige Klasse eingebunden. Gruppenauflösung, Teach-Vorbereitung und Live-Zustandsabfrage sind vorhanden.
+- Der Gruppen-/Teach-/Apply-Lebenszyklus wurde mit der neu angelegten HW20-Gruppe `HW20_PH-Wohnzimmer` (Objekt-ID 22130, 14 Teilnehmer) praktisch erfolgreich durchlaufen. Teach speicherte 14 Teilnehmer in Szenenvariable 59210, Slot 1.
+- Apply-Dry-Run wurde für die neu geteachte Szene erfolgreich validiert und gespeichert.
+- Apply-Execute wurde separat für Szenenvariable 25905, Slot 1 (`WohnzimmerEin`) erfolgreich auf der Symbox getestet: zwei Teilnehmer ausgeführt, zwei erfolgreich, keine Fehler oder Warnungen.
+- Die Korrektur zur Initialisierung der Hue-API vor `apply_scene` im Execute-Modus ist in `module.php` eingecheckt.
+- Die Gruppen-/Teach-Workflow-Datei und ihre Dry-Run-Erweiterung sind im Repository dokumentiert (siehe Abschnitte 72–75).
 
-### 1.2 Beschlossen, aber noch nicht umgesetzt
+### 1.2 Beschlossenes Bedienkonzept – Szenen-Button
 
-- Die eigenständige Klasse `HW20_TeachManager.php` ist angelegt; der erste
-  Baustein `TeachGroups(array $GroupIDs): array` ist implementiert.
-- Die Teachfunktion wird nicht in `HW20_HueDeviceManager` integriert.
-- Der TeachManager koordiniert den Ablauf und soll vorhandene
-  Manager-/Modulfunktionen wiederverwenden.
-- Die Teach-Klasse baut keine eigene Hue-Verbindung auf.
-- Benötigte Hue-API-Funktionen sollen bei Bedarf schrittweise nach
-  `HW20_HueApi` übertragen und dort optimiert werden.
+- Eine Integer-Statusvariable soll Play und Teach über denselben Button auslösen.
+- Werte 1–20 stehen für Apply/Play des gleich nummerierten Szenenslots.
+- Werte 101–120 stehen für Teach des Slots `Wert - 100`.
+- Wert 0 ist der Ruhezustand; nach einer Aktion wird die Statusvariable zurückgesetzt.
+- Das Aktionsskript erhält Bridge-Instanz-ID, Szenenvariable-ID und Teach-Gruppen-IDs als explizite Konfiguration.
+- Bei mehreren Hue Bridges darf keine automatische Bridge-Auswahl erfolgen.
+- Das Aktionsskript ruft ausschließlich die vorhandenen Modulbefehle `teach_hue_scene` bzw. `apply_scene` auf. TeachManager, Apply-Logik und ControlManager werden dadurch nicht ersetzt oder verändert.
 
-### 1.3 Noch offen / nicht als umgesetzt bestätigt
+### 1.3 Noch nicht umgesetzt / zu verifizieren
 
-- Erweiterte Eingabe- und Fehlerfalltests für `TeachGroups()`.
-- Aufbereitung der aufgelösten HW20-Teilnehmer für die eigentliche Teach-Verarbeitung.
-- Festlegung der konkreten Schnittstellen zwischen TeachManager,
-  GroupManager, HueDeviceManager, HueBridge und HueApi.
-- Ermittlung der Hue-spezifischen Adressdaten der relevanten Teilnehmer und
-  anschließendes frisches Auslesen der benötigten Zustände direkt von der Bridge.
-- Aufbau und Aktualisierung der Szenendaten im JSON.
-- Backup- und Wiederherstellungsstrategie sowie Tests des Teach-Ablaufs.
-- Weitere Übertragung und Optimierung benötigter Funktionen aus der bisherigen
-  Hue-API-Implementierung in `HW20_HueApi`.
+- Das separate Szenen-Button-Aktionsskript liegt noch nicht als Datei im Repository vor und ist noch nicht in IP-Symcon eingebunden.
+- Die Statusvariable und das Aktionsskript wurden noch nicht auf der Symbox getestet.
+- Die historischen Test-IDs (Bridge 51040, Szenenvariable 25905, Gruppe 58879) müssen vor Verwendung in der aktuellen Installation geprüft und ausdrücklich konfiguriert werden.
+- Die gemeinsame `APIResponse`-Variable kann bei parallelen API-Aufrufen überschrieben werden. Vor dem produktiven Einsatz ist eine belastbare Serialisierung bzw. Zuordnung von Request und Response zu prüfen.
+- Fehlerbehandlung, Rückmeldung an die Visu und das Zurücksetzen der Statusvariable sind praktisch zu testen.
+- Einheitliche Objekt-/Gruppendetail-Aggregator-Schnittstelle und IPSView-Detailseiten bleiben separate nächste Arbeitspakete.
 
 ## 2. Architekturüberblick
 
@@ -65,7 +48,7 @@
 | `HW20_HueApi` | Kapselt die HTTP-Kommunikation mit der Hue Bridge |
 | `HW20_GroupManager` | Bestehende Gruppenverwaltung; gilt als abgeschlossen |
 | `HW20_HueDeviceManager` | Verwaltung bzw. Zuordnung der Symcon-Geräte und ihrer Zustände |
-| `HW20_TeachManager` | Eigenständige Klasse; Gruppen-/Teilnehmerauflösung implementiert, weitere Teach-Schritte offen |
+| `HW20_TeachManager` | Eigenständige Klasse für Teach, Szenenaufbau und Apply; Gruppen-/Teach-/Apply-Ablauf praktisch bestätigt |
 
 Die genaue Aufgabenteilung und die Methoden-Schnittstellen sind vor der Implementierung
 anhand des aktuellen Quellcodes zu prüfen. Die Tabelle beschreibt die vorgesehene
@@ -81,25 +64,21 @@ Rollenverteilung, nicht den Nachweis bereits vorhandener Methoden.
 - Die alte Datei `HW20_Core/HW20_GroupManager.php` wurde nach der Verlagerung entfernt. Die Legacy-Dateien unter `docs/legacy/` blieben unverändert.
 - Zwei Symbox-Tests waren erfolgreich: der direkte lesende Aufruf aus einem Symcon-Skript und anschließend der Aufruf über `APIRequest` / `RequestAction()` im laufenden `HW20_HueBridge`-Modul. Der zweite Test bestätigte das Laden der Klasse im Modulkontext und das Lesen der Gruppe 58879.
 
-## 3. Nächstes Vorhaben: Teachfunktion
+## 3. Nächste Arbeitspakete
 
-### Ziel
+Der grundlegende Gruppen-/Teach-/Apply-Lebenszyklus ist praktisch bestätigt. Als nächster kleiner Schritt ist das separate Szenen-Button-Aktionsskript fertigzustellen und kontrolliert zu testen.
 
-Eine Teachfunktion entwickeln, die anhand der ausgewählten Gruppen die relevanten
-Mitglieder und deren aktuelle Zustände ermittelt und daraus die Szenendaten aufbaut
-bzw. aktualisiert.
+Geplante Reihenfolge:
 
-### Geplante Vorgehensweise
+1. Den dokumentierten Entwurf des Szenen-Button-Aktionsskripts nochmals gegen den aktuellen GitHub-Quellcode prüfen.
+2. Die konkrete Bridge-Instanz, Szenenvariable und Teach-Gruppen explizit konfigurieren; keine automatische Bridge-Ermittlung verwenden.
+3. Request-/Response-Synchronisierung für die gemeinsame `APIResponse`-Variable klären.
+4. Erst danach das separate Aktionsskript als Datei anlegen und die Statusvariable in IP-Symcon zuordnen.
+5. Zunächst Teach eines Testslots auslösen und Szenen-JSON sowie Rückmeldung prüfen.
+6. Danach Apply/Play eines bereits gespeicherten Testslots kontrolliert testen.
+7. Im Anschluss die geplanten IPSView-Detailseiten und eine gemeinsame Objekt-/Gruppendetail-Abfrage bearbeiten.
 
-1. Aktuelle Projekt- und Klassenstruktur prüfen.
-2. Bestehende Gruppenfunktionen und verfügbare Schnittstellen identifizieren.
-3. Schnittstellen und Verantwortlichkeiten für `HW20_TeachManager` festlegen.
-4. Benötigte Hue-API-Funktionen einzeln identifizieren und bei Bedarf schrittweise
-   nach `HW20_HueApi` übertragen bzw. dort optimieren.
-5. Zustände der relevanten Gruppenmitglieder ermitteln.
-6. Szenendaten aufbauen und validieren.
-7. Änderungen erst nach erfolgreicher Sicherung in das Szenen-JSON übernehmen.
-8. Teach-Ablauf schrittweise testen und dokumentieren.
+Es wurden für dieses Arbeitspaket noch keine Laufzeitdateien geändert und keine Symbox-Aktionen ausgeführt.
 
 ## 4. Sicherheitsanforderung für Szenendaten
 
@@ -4431,3 +4410,53 @@ Der Nutzer bestätigt nun, dass der vollständige Workflow einschließlich Apply
 - Es wurden keine Änderungen an `main` vorgenommen; Entwicklungsbranch bleibt `feature/dev-environment`.
 
 **Gesamtbewertung:** Der praktische Gruppen-/Teach-/Apply-Lebenszyklus ist vom Nutzer als funktionierend bestätigt. Die noch geplanten IPSView-Detailseiten und eine weitergehende Detail-/Aggregator-Schnittstelle bleiben separate nächste Arbeitspakete und sind nicht Bestandteil dieses Tests.
+
+## 76. Szenen-Button – Play und Teach über eine Integer-Statusvariable
+
+**Stand: 26.12.2026 – Bedienkonzept und Skriptentwurf dokumentiert; noch nicht implementiert.**
+
+### 76.1 Gewünschte Bedienung
+
+Ein gemeinsames Integer-Statusfeld löst je nach Wert entweder das Abspielen einer vorhandenen Szene oder das erneute Teachen eines Szenenslots aus:
+
+| Statuswert | Aktion | Szenenslot |
+|---:|---|---:|
+| 0 | Ruhezustand / keine Aktion | – |
+| 1–20 | Apply / Play | gleicher Wert |
+| 101–120 | Teach | Wert minus 100 |
+
+Die Slot-Grenze 20 stammt aus `HW20_MAX_SCENE_SLOTS`. Werte außerhalb der Bereiche werden abgewiesen. Nach Bearbeitung soll das Statusfeld wieder auf 0 stehen, auch nach einem Fehler.
+
+### 76.2 Explizite Skriptkonfiguration
+
+Das separate Aktionsskript soll diese drei Werte am Anfang enthalten:
+
+- `BridgeInstanceID`: die konkret zu verwendende HW20_HueBridge-Instanz.
+- `SceneVariableID`: die bereits vorhandene Szenen-Stringvariable.
+- `GroupIDs`: feste HW20-Gruppenliste für den Teach.
+
+Historische Testwerte aus der bisherigen Arbeitssitzung: Bridge-Instanz 51040, Szenenvariable 25905, Gruppe 58879. Diese Werte sind Beispiele und vor einer Verwendung in der aktuellen Installation zu verifizieren.
+
+**Verbindlich:** Die Bridge wird niemals automatisch gesucht oder ausgewählt. Das ist wegen der mehreren vorhandenen bzw. geplanten Hue-Bridge-Instanzen erforderlich.
+
+### 76.3 Aufruf der bestehenden Modul-API
+
+- Teach verwendet `teach_hue_scene` mit Szenenvariable, fest konfigurierten Gruppen und berechnetem Slot. `scene_name = null` adressiert den Slot, ohne einen bestehenden Namen vorzugeben.
+- Play verwendet `apply_scene` mit Szenenvariable, Slot und `mode = execute`.
+- Die bestehende Teach-/Apply- und Safe-Steuerlogik wird nicht verändert. Das neue Skript ist ausschließlich der Auslöser über `APIRequest` / `APIResponse`.
+- Das zentrale `HW20_globalHueActionScript.php` für die normalen Hue-Bedienvariablen bleibt unverändert.
+
+### 76.4 Offene technische Prüfung
+
+Die Antwort wird aktuell über die gemeinsame Stringvariable `APIResponse` der Modulinstanz bereitgestellt. Vor dem produktiven Einsatz muss geprüft und abgesichert werden, dass kein paralleler API-Aufruf die Antwort zwischen Request und Auslesen überschreibt. Außerdem sind Variablentyp, Action-Zuordnung, Rückgabewerte, Fehlerprotokollierung und das Zurücksetzen des Statusfelds auf der Symbox zu testen.
+
+### 76.5 Umsetzungsstatus
+
+- Das Bedienkonzept und der vollständige Skriptentwurf wurden im Chat erarbeitet.
+- Die API- und Statusdokumentation wurde ergänzt.
+- Eine neue PHP-Datei wurde noch nicht im Repository angelegt.
+- Das Skript wurde noch nicht in Symcon eingebunden.
+- PHP-Syntaxprüfung, PHPStan/PHPUnit und Symbox-Test wurden für diesen Entwurf noch nicht ausgeführt.
+- Es wurden keine Laufzeitdateien geändert.
+
+**Nächster konkreter Schritt:** Vor der Implementierung die Request-/Response-Synchronisierung klären und danach das separate Skript in einem kleinen, kontrollierten Schritt anlegen.
