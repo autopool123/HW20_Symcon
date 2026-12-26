@@ -264,6 +264,44 @@ Besonderheit XY/RGB: Änderungen an X oder Y werden lokal übernommen und aktual
 
 Das zentrale Action-Script ist der bevorzugte Weg für direkte IPSView-Bedienvariablen. Ein aufrufendes Anwendungsscript sollte für programmatische Steuerung dagegen die Modulaktion `set_power_safe` verwenden.
 
+### 3.1 Szenen-Button über eine Integer-Statusvariable (Entwurf)
+
+Für einen Szenen-Button ist ein separates Symcon-Aktionsskript vorgesehen. Es ergänzt das zentrale Variablen-Aktionsskript für Hue-Leuchten/Zonen; `HW20_globalHueActionScript.php` wird dafür nicht verändert.
+
+Die Integer-Statusvariable codiert Aktion und Szenenslot:
+
+| Statuswert | Bedeutung |
+|---:|---|
+| `0` | Ruhezustand / keine Aktion |
+| `1` bis `20` | Gespeicherten Szenenslot mit derselben Nummer über `apply_scene` ausführen |
+| `101` bis `120` | Szenenslot `Statuswert - 100` mit `teach_hue_scene` neu teachen/aktualisieren |
+
+Die Obergrenze 20 entspricht `HW20_MAX_SCENE_SLOTS` in `libs/HW20_Definitions.php`. Werte außerhalb der genannten Bereiche werden als ungültig behandelt. Nach der Verarbeitung wird die Statusvariable auf `0` zurückgesetzt; auch ein Fehler soll keinen alten Aktionswert stehen lassen.
+
+**Explizite Konfiguration je Aktionsskript:**
+
+- `BridgeInstanceID`: konkrete HW20_HueBridge-Instanz-ID. Eine automatische Ermittlung oder Auswahl einer Bridge ist ausdrücklich ausgeschlossen, da mehrere Bridge-Instanzen betrieben werden.
+- `SceneVariableID`: vorhandene Szenen-Stringvariable.
+- `GroupIDs`: feste Liste der HW20-Gruppen, die beim Teach verwendet werden. Für Apply wird die in der gespeicherten Szene hinterlegte Teilnehmerliste verwendet.
+
+Beispielwerte aus früheren Tests (vor Verwendung in der eigenen Installation prüfen):
+
+```php
+$BridgeInstanceID = 51040;
+$SceneVariableID = 25905;
+$GroupIDs = [58879];
+```
+
+Das Skript übergibt den Auftrag an die konfigurierte Modulinstanz über `APIRequest` / `APIResponse`:
+
+- Teach: `teach_hue_scene` mit `scene_variable_id`, `group_ids` und `slot`; `scene_name` bleibt `null`, damit der Slot adressiert wird und ein bestehender Szenenname erhalten bleibt.
+- Play: `apply_scene` mit `scene_variable_id`, `slot` und `mode = execute`.
+- Die bestehende Teach-/Apply-Implementierung und die Safe-Steuerung bleiben unverändert; das Aktionsskript ist nur der Auslöser.
+
+**Status:** Ablauf und vollständiger Skriptentwurf wurden am 26.12.2026 besprochen. Das separate Aktionsskript ist noch nicht als Datei im Repository angelegt, nicht in Symcon eingebunden und nicht auf der Symbox getestet. Die genannten IDs sind historische Testwerte und keine automatische oder dauerhaft bestätigte Konfiguration.
+
+**Vor einem Symbox-Einsatz noch zu prüfen:** Typ und Action-Konfiguration der Statusvariable, tatsächliche Bridge-/Szenen-/Gruppen-IDs, Rückgabewert und Inhalt von `APIResponse`, Fehler- und Reset-Verhalten sowie konkurrierende API-Aufrufe. Da `APIResponse` eine gemeinsame Antwortvariable der Modulinstanz ist, muss insbesondere ausgeschlossen werden, dass ein paralleler API-Aufruf die Antwort zwischen Request und Auslesen überschreibt.
+
 ## 4. Direkt verwendbare Manager-Klassen
 
 Die folgenden Methoden sind im aktuellen Quellcode öffentlich. Öffentlich bedeutet nicht automatisch, dass sie bereits als langfristig stabile externe API freigegeben sind. Für neue Anwendungsscripte ist nach Möglichkeit die HueBridge-Modul-API vorzuziehen.
