@@ -174,6 +174,31 @@ Der Befehl konfiguriert ausschließlich die Zuordnung in `HueData`. Er schaltet 
 
 Die interne Zuständigkeit liegt beim bestehenden `HW20_HueProvisioningManager`; eine zusätzliche Manager-Klasse ist nicht erforderlich. `HW20_HueBridge::ProcessAPIRequest()` nimmt den Auftrag über die vorhandene `APIRequest`-Variable entgegen und delegiert ihn an den ProvisioningManager. Der Aufruf aus einem Anwendungsscript verwendet weiterhin den in Abschnitt 1 beschriebenen Weg über `IPS_RequestAction()`. Eine leere Liste `power_supplies => []` entfernt alle Zuordnungen. Ungültige Objekt-IDs, ungültige HueData-Identitäten und Werte außerhalb der Schaltmaske 0 bis 3 werden abgewiesen. Die Methode prüft, dass die referenzierte HueData zu einem vorhandenen Device oder einer vorhandenen Zone gehört, und verändert keine anderen HueData-Felder.
 
+#### 2.4.1 Konfiguration der Zonengrenzwerte
+
+Für eine vorhandene Hue-Zone kann das Feld `HueData.InhibitLimits` über den API-Befehl `set_zone_limit_config` gesetzt werden. Die Implementierung liegt in `HW20_HueProvisioningManager::SetZoneLimitConfig()`; eine zusätzliche Manager-Klasse ist nicht erforderlich.
+
+Beispiel:
+
+```php
+$Request = [
+    'set_zone_limit_config' => [
+        'object_id' => 55412,
+        'inhibit_limits' => false
+    ]
+];
+```
+
+- `object_id`: positive Symcon-Objekt-ID einer bereits vorhandenen Hue-Zone.
+- `inhibit_limits`: Boolean oder `null`.
+  - `true`: keine gemeinsame Min-/Max-Anpassung durch den ControlManager.
+  - `false`: gemeinsame Min-/Max-Grenzen der beteiligten Lampen werden angewendet.
+  - `null`: Standardverhalten; entspricht aktuell `true`.
+
+Der Befehl akzeptiert ausschließlich Hue-Zonen, keine einzelnen Hue-Devices oder Räume. Die Methode prüft die vorhandene Objektkategorie, die direkte Stringvariable `HueData` sowie die Zonenidentität anhand von `resource_type`, `resource_id` und `grouped_light_id`. Es wird ausschließlich das Feld `InhibitLimits` geändert; alle übrigen HueData-Felder bleiben erhalten. Es findet keine Steuerung der Lampen und keine erneute Provisionierung statt.
+
+**Wichtiger Hinweis zum derzeitigen Steuerungsverhalten:** Bei `InhibitLimits = true` wird ein Mirek-Wert aktuell weiterhin gegen die individuellen Bereiche aller Zonenlampen geprüft. Liegt er außerhalb eines einzelnen Bereichs, wird der Gruppenbefehl derzeit abgebrochen. Diese Konfigurationsänderung ändert ausdrücklich nicht das Verhalten des ControlManagers; die Behandlung überschreitender Werte wird separat praktisch getestet.
+
 ### 2.5 Teach-Vorbereitung und Szenen
 
 | Befehl | Parameter | Aufgabe |
