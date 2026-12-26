@@ -123,6 +123,81 @@ class HW20_HueProvisioningManager
     }
 
     /**
+     * Aktualisiert ausschließlich die InhibitLimits-Einstellung einer vorhandenen Hue-Zone.
+     *
+     * @param int       $ZoneObjectID Symcon-Objekt-ID der Hue-Zone
+     * @param bool|null $InhibitLimits Zoneneinstellung; null stellt den Standard wieder her
+     * @return array
+     */
+    public function SetZoneLimitConfig(int $ZoneObjectID, ?bool $InhibitLimits): array
+    {
+        if ($ZoneObjectID <= 0 || !IPS_ObjectExists($ZoneObjectID)) {
+            throw new InvalidArgumentException(
+                'ZoneObjectID muss auf ein vorhandenes Symcon-Objekt verweisen.'
+            );
+        }
+
+        $ZoneObject = IPS_GetObject($ZoneObjectID);
+        if (($ZoneObject['ObjectType'] ?? null) !== OBJECTTYPE_CATEGORY) {
+            throw new InvalidArgumentException(
+                'Das ausgewählte Hue-Zonenobjekt muss eine vorhandene Kategorie sein.'
+            );
+        }
+
+        $HueDataID = @IPS_GetObjectIDByIdent(
+            HW20_HUE_OBJECT_DATA_IDENT,
+            $ZoneObjectID
+        );
+        if ($HueDataID === false) {
+            throw new RuntimeException(
+                'Die direkte HueData-Variable der ausgewählten Zone fehlt.'
+            );
+        }
+
+        $HueDataObject = IPS_GetObject($HueDataID);
+        if (
+            ($HueDataObject['ObjectType'] ?? null) !== OBJECTTYPE_VARIABLE
+            || (IPS_GetVariable($HueDataID)['VariableType'] ?? null) !== VARIABLETYPE_STRING
+        ) {
+            throw new RuntimeException(
+                'HueData muss eine direkte String-Variable des Zonenobjekts sein.'
+            );
+        }
+
+        $HueData = $this->ReadHueData($HueDataID);
+        if ($HueData === []) {
+            throw new RuntimeException('HueData ist leer oder enthält kein gültiges Datenobjekt.');
+        }
+
+        $ResourceType = strtolower(trim((string)($HueData['resource_type'] ?? '')));
+        $ResourceID = $HueData['resource_id'] ?? null;
+        $GroupedLightID = $HueData['grouped_light_id'] ?? null;
+
+        if (
+            $ResourceType !== 'zone'
+            || !is_string($ResourceID)
+            || trim($ResourceID) === ''
+            || !is_string($GroupedLightID)
+            || trim($GroupedLightID) === ''
+        ) {
+            throw new InvalidArgumentException(
+                'HueData muss eindeutig zu einer vorhandenen Hue-Zone gehören.'
+            );
+        }
+
+        // Ausschließlich InhibitLimits ändern; alle übrigen HueData-Felder bleiben erhalten.
+        $HueData['InhibitLimits'] = $InhibitLimits;
+        $this->WriteHueData($HueDataID, $HueData);
+
+        return [
+            'ok' => true,
+            'step' => 'set_zone_limit_config',
+            'object_id' => $ZoneObjectID,
+            'InhibitLimits' => $InhibitLimits
+        ];
+    }
+
+    /**
      * Provisioniert eine Bridge anhand des normalisierten HueInventory.
      *
      * @param string   $BridgeKey
