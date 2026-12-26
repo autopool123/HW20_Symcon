@@ -1,6 +1,6 @@
 # HW20 HueBridge – Script- und Schnittstellen-API
 
-**Stand: 23.12.2026**  
+**Stand: 26.12.2026**  
 **Repository:** `autopool123/HW20_Symcon`  
 **Branch:** `feature/dev-environment`
 
@@ -139,7 +139,42 @@ Die genaue Bedeutung und Einheit der Werte ist der Implementierung von `HW20_Hue
 
 **Empfehlung:** Für neue aufrufende Scripte `set_power_safe` verwenden. Die expliziten Einzellicht-/Zonenbefehle bleiben für Kompatibilität und gezielte Aufrufe bestehen.
 
-### 2.4 Teach-Vorbereitung und Szenen
+### 2.4 PowerSupply-Konfiguration (beschlossen, noch nicht implementiert)
+
+Für die Zuordnung eines Symcon-PowerSupply-Objekts zu einem Hue-Objekt wird die bestehende Modul-API um den Befehl `set_power_supply_config` erweitert. Die Konfiguration wird in der `HueData` des angegebenen Hue-Objekts gespeichert.
+
+**Wichtig: Dieser Befehl ist am Dokumentationsstand 26.12.2026 noch nicht im PHP-Code implementiert und kann deshalb noch nicht aufgerufen werden.** Die folgende Beschreibung hält die vereinbarte Schnittstelle für die anschließende Implementierung fest.
+
+Geplante Request-Struktur:
+
+```php
+$Request = [
+    'set_power_supply_config' => [
+        'object_id' => 55412,
+        'power_supplies' => [
+            [
+                'symcon_id' => 39812,
+                'switch_allowed' => 3
+            ]
+        ]
+    ]
+];
+```
+
+- `object_id`: positive Symcon-Objekt-ID des Hue-Devices oder der Hue-Zone, deren `HueData` geändert werden soll.
+- `power_supplies`: Liste der zugeordneten Symcon-PowerSupply-Objekte.
+- `symcon_id`: positive Symcon-Objekt-ID des PowerSupply-Objekts.
+- `switch_allowed`: Schaltberechtigung als Integer:
+  - `0`: weder EIN noch AUS
+  - `1`: nur EIN
+  - `2`: nur AUS
+  - `3`: EIN und AUS
+
+Der Befehl konfiguriert ausschließlich die Zuordnung in `HueData`. Er schaltet das PowerSupply-Objekt nicht und startet keine automatische Provisionierung. Die übrigen Felder der vorhandenen `HueData` müssen erhalten bleiben.
+
+Die geplante interne Zuständigkeit liegt beim bestehenden `HW20_HueProvisioningManager`; eine zusätzliche Manager-Klasse ist dafür nicht vorgesehen. `HW20_HueBridge::ProcessAPIRequest()` nimmt den Auftrag über die vorhandene `APIRequest`-Variable entgegen und delegiert ihn an den ProvisioningManager. Der Aufruf aus einem Anwendungsscript verwendet damit weiterhin den in Abschnitt 1 beschriebenen Weg über `IPS_RequestAction()`.
+
+### 2.5 Teach-Vorbereitung und Szenen
 
 | Befehl | Parameter | Aufgabe |
 |---|---|---|
@@ -167,7 +202,7 @@ Die Szenenvariable muss bereits existieren und vom Typ String sein. Der Teach ak
 
 **Apply-Ausführung:** `dry_run` führt keinerlei Schaltbefehle aus. `execute` startet nur, wenn der gesamte Szenenplan fehlerfrei validiert wurde. Hue-Teilnehmer werden über `HW20_HueControlManager::SetPowerSafe()` gesteuert; KNX-/sonstige `otherObjects` ausschließlich über `RequestAction($VariableID, $DesiredState)`. Fehler eines einzelnen Teilnehmers werden protokolliert; die übrigen Teilnehmer werden weiterbearbeitet. `InstructionJson` wird vor der Ausführung und nach jedem Teilnehmer aktualisiert. Der Execute-Pfad wurde auf der Symbox erfolgreich praktisch getestet. Ein Testlauf für `WohnzimmerEin` (Szenenvariable 25905, Slot 1) führte zwei Teilnehmer erfolgreich aus (`success_count = 2`, `failure_count = 0`); die Hue-Bridge bestätigte den Hue-Schreibzugriff mit HTTP 200, und der KNX-Aufruf über `RequestAction()` war erfolgreich. Zusätzlich wurde der Gruppen-/Teach-/Apply-Lebenszyklus mit einer neu angelegten HW20-Gruppe vom Nutzer als funktionierend bestätigt; Details stehen in `HW20_PROJEKTSTATUS.md`, Abschnitt 75. Gespeicherte `transition`-Werte bleiben Warnungen und werden vom ControlManager weiterhin nicht umgesetzt.
 
-### 2.5 Allgemeine Einzelabfrage
+### 2.6 Allgemeine Einzelabfrage
 
 Wenn kein benannter Befehl erkannt wird, verwendet das Modul die allgemeinen Felder:
 
