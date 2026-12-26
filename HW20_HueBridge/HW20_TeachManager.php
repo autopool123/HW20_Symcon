@@ -560,63 +560,76 @@ class HW20_TeachManager
                 $Participant['status'] = $State['on'] ? 1 : 0;
             }
 
-            if (array_key_exists('brightness', $State) && is_numeric($State['brightness'])) {
-                $Brightness = (float)$State['brightness'];
-                if ($Brightness < 0 || $Brightness > 100) {
-                    $Result['skipped']++;
-                    $Result['errors'][] = [
-                        'object_id' => $ObjectID,
-                        'error' => 'Ungültige Helligkeit außerhalb 0 bis 100.'
-                    ];
-                    continue;
-                }
-                $Participant['brightness'] = (int)round($Brightness);
-            }
-
-            $XY = $State['color']['xy'] ?? null;
-            $Mirek = $State['color_temperature']['mirek'] ?? null;
-            $HasXY = is_array($XY)
-                && is_numeric($XY['x'] ?? null)
-                && is_numeric($XY['y'] ?? null)
-                && (float)$XY['x'] > 0
-                && (float)$XY['y'] > 0
-                && ((float)$XY['x'] + (float)$XY['y']) <= 1.0001;
-            $HasMirek = is_numeric($Mirek) && (int)$Mirek > 0;
-
-            if ($HasMirek) {
-                $Participant['color_mode'] = 'mirek';
-                $Participant['colortemp'] = (int)$Mirek;
-                $Participant['color'] = null;
-                $Participant['xy'] = null;
-            } elseif ($HasXY) {
-                $X = (float)$XY['x'];
-                $Y = (float)$XY['y'];
-                $ColorBrightness = (float)($Participant['brightness'] ?? 100);
-                $RGB = $this->XYToRGB($X, $Y, $ColorBrightness);
-
-                $Participant['color_mode'] = 'xy';
-                $Participant['xy'] = [
-                    'x' => round($X, 4),
-                    'y' => round($Y, 4)
-                ];
-                $Participant['color'] = $RGB;
-                $Participant['colortemp'] = 0;
+            if (($State['on'] ?? null) === false) {
+                // AUS-Szenen speichern ausschließlich den Schaltzustand.
+                // Eventuell vorhandene Einstellwerte aus älteren Szenen entfernen.
+                unset(
+                    $Participant['brightness'],
+                    $Participant['color_mode'],
+                    $Participant['colortemp'],
+                    $Participant['color'],
+                    $Participant['xy'],
+                    $Participant['transition']
+                );
             } else {
-                $Participant['color_mode'] = 'none';
-                $Participant['colortemp'] = 0;
-                $Participant['xy'] = null;
-                $Participant['color'] = null;
-            }
+                if (array_key_exists('brightness', $State) && is_numeric($State['brightness'])) {
+                    $Brightness = (float)$State['brightness'];
+                    if ($Brightness < 0 || $Brightness > 100) {
+                        $Result['skipped']++;
+                        $Result['errors'][] = [
+                            'object_id' => $ObjectID,
+                            'error' => 'Ungültige Helligkeit außerhalb 0 bis 100.'
+                        ];
+                        continue;
+                    }
+                    $Participant['brightness'] = (int)round($Brightness);
+                }
 
-            // Transition bleibt eine Symcon-Einstellung des Hue-Objekts.
-            if (
-                function_exists('GetChildVariableByIdent')
-                && function_exists('IPS_ObjectExists')
-                && IPS_ObjectExists($ObjectID)
-            ) {
-                $TransitionID = GetChildVariableByIdent($ObjectID, 'transition');
-                if ($TransitionID) {
-                    $Participant['transition'] = GetValue($TransitionID);
+                $XY = $State['color']['xy'] ?? null;
+                $Mirek = $State['color_temperature']['mirek'] ?? null;
+                $HasXY = is_array($XY)
+                    && is_numeric($XY['x'] ?? null)
+                    && is_numeric($XY['y'] ?? null)
+                    && (float)$XY['x'] > 0
+                    && (float)$XY['y'] > 0
+                    && ((float)$XY['x'] + (float)$XY['y']) <= 1.0001;
+                $HasMirek = is_numeric($Mirek) && (int)$Mirek > 0;
+
+                if ($HasMirek) {
+                    $Participant['color_mode'] = 'mirek';
+                    $Participant['colortemp'] = (int)$Mirek;
+                    $Participant['color'] = null;
+                    $Participant['xy'] = null;
+                } elseif ($HasXY) {
+                    $X = (float)$XY['x'];
+                    $Y = (float)$XY['y'];
+                    $ColorBrightness = (float)($Participant['brightness'] ?? 100);
+                    $RGB = $this->XYToRGB($X, $Y, $ColorBrightness);
+
+                    $Participant['color_mode'] = 'xy';
+                    $Participant['xy'] = [
+                        'x' => round($X, 4),
+                        'y' => round($Y, 4)
+                    ];
+                    $Participant['color'] = $RGB;
+                    $Participant['colortemp'] = 0;
+                } else {
+                    $Participant['color_mode'] = 'none';
+                    $Participant['colortemp'] = 0;
+                    $Participant['xy'] = null;
+                    $Participant['color'] = null;
+                }
+
+                // Transition bleibt eine Symcon-Einstellung des Hue-Objekts.
+                if (
+                    function_exists('GetChildVariableByIdent')
+                    && function_exists('IPS_ObjectExists')
+                    && IPS_ObjectExists($ObjectID)
+                ) {
+                    $TransitionID = GetChildVariableByIdent($ObjectID, 'transition');
+                    if ($TransitionID) {
+                        $Participant['transition'] = GetValue($TransitionID);
+                    }
                 }
             }
 
@@ -1138,60 +1151,64 @@ class HW20_TeachManager
                 $DesiredState['status'] = $Status;
             }
 
-            if (array_key_exists('brightness', $Participant)) {
-                $Brightness = $Participant['brightness'];
-                if (
-                    (!is_int($Brightness) && !is_float($Brightness))
-                    || !is_finite((float)$Brightness)
-                    || $Brightness < 0
-                    || $Brightness > 100
-                ) {
-                    $EntryErrors[] = 'brightness muss zwischen 0 und 100 liegen.';
-                } else {
-                    $DesiredState['brightness'] = $Brightness;
+            // Zusatzwerte sind nur bei eingeschaltetem Teilnehmer relevant.
+            // Bei OFF werden auch Altwerte aus bestehenden Szenen-JSONs ignoriert.
+            if ($Status === 1) {
+                if (array_key_exists('brightness', $Participant)) {
+                    $Brightness = $Participant['brightness'];
+                    if (
+                        (!is_int($Brightness) && !is_float($Brightness))
+                        || !is_finite((float)$Brightness)
+                        || $Brightness < 0
+                        || $Brightness > 100
+                    ) {
+                        $EntryErrors[] = 'brightness muss zwischen 0 und 100 liegen.';
+                    } else {
+                        $DesiredState['brightness'] = $Brightness;
+                    }
                 }
-            }
 
-            $ColorMode = $Participant['color_mode'] ?? 'none';
-            if (!in_array($ColorMode, ['none', 'xy', 'mirek'], true)) {
-                $EntryErrors[] = 'color_mode muss none, xy oder mirek sein.';
-            } else {
-                $DesiredState['color_mode'] = $ColorMode;
-            }
-
-            if ($ColorMode === 'xy') {
-                $XY = $Participant['xy'] ?? null;
-                if (
-                    !is_array($XY)
-                    || !is_numeric($XY['x'] ?? null)
-                    || !is_numeric($XY['y'] ?? null)
-                    || !is_finite((float)$XY['x'])
-                    || !is_finite((float)$XY['y'])
-                    || (float)$XY['x'] < 0
-                    || (float)$XY['x'] > 1
-                    || (float)$XY['y'] < 0
-                    || (float)$XY['y'] > 1
-                ) {
-                    $EntryErrors[] = 'color_mode xy benötigt gültige x- und y-Werte zwischen 0 und 1.';
+                $ColorMode = $Participant['color_mode'] ?? 'none';
+                if (!in_array($ColorMode, ['none', 'xy', 'mirek'], true)) {
+                    $EntryErrors[] = 'color_mode muss none, xy oder mirek sein.';
                 } else {
-                    $DesiredState['xy'] = [
-                        'x' => (float)$XY['x'],
-                        'y' => (float)$XY['y']
-                    ];
+                    $DesiredState['color_mode'] = $ColorMode;
                 }
-            } elseif ($ColorMode === 'mirek') {
-                $Mirek = $Participant['colortemp'] ?? null;
-                if (!is_int($Mirek) || $Mirek < 153 || $Mirek > 500) {
-                    $EntryErrors[] = 'color_mode mirek benötigt colortemp zwischen 153 und 500.';
-                } else {
-                    $DesiredState['mirek'] = $Mirek;
-                }
-            }
 
-            // Transition ist Szenenmetadatum; der aktuelle ControlManager setzt es noch nicht um.
-            if (array_key_exists('transition', $Participant)) {
-                $DesiredState['transition'] = $Participant['transition'];
-                $EntryWarnings[] = 'transition ist gespeichert, wird vom aktuellen HueControlManager aber noch nicht unterstützt.';
+                if ($ColorMode === 'xy') {
+                    $XY = $Participant['xy'] ?? null;
+                    if (
+                        !is_array($XY)
+                        || !is_numeric($XY['x'] ?? null)
+                        || !is_numeric($XY['y'] ?? null)
+                        || !is_finite((float)$XY['x'])
+                        || !is_finite((float)$XY['y'])
+                        || (float)$XY['x'] < 0
+                        || (float)$XY['x'] > 1
+                        || (float)$XY['y'] < 0
+                        || (float)$XY['y'] > 1
+                    ) {
+                        $EntryErrors[] = 'color_mode xy benötigt gültige x- und y-Werte zwischen 0 und 1.';
+                    } else {
+                        $DesiredState['xy'] = [
+                            'x' => (float)$XY['x'],
+                            'y' => (float)$XY['y']
+                        ];
+                    }
+                } elseif ($ColorMode === 'mirek') {
+                    $Mirek = $Participant['colortemp'] ?? null;
+                    if (!is_int($Mirek) || $Mirek < 153 || $Mirek > 500) {
+                        $EntryErrors[] = 'color_mode mirek benötigt colortemp zwischen 153 und 500.';
+                    } else {
+                        $DesiredState['mirek'] = $Mirek;
+                    }
+                }
+
+                // Transition ist Szenenmetadatum; der aktuelle ControlManager setzt es noch nicht um.
+                if (array_key_exists('transition', $Participant)) {
+                    $DesiredState['transition'] = $Participant['transition'];
+                    $EntryWarnings[] = 'transition ist gespeichert, wird vom aktuellen HueControlManager aber noch nicht unterstützt.';
+                }
             }
 
             $HueData = null;
@@ -1472,15 +1489,19 @@ class HW20_TeachManager
             // Hue-Teilnehmer: ausschließlich über die bestehende sichere Steuerung.
             foreach ($Plan['hue_instructions'] as $Instruction) {
                 $Desired = $Instruction['desired_state'];
-                $Settings = ['on' => ((int)$Desired['status'] === 1)];
+                $IsOn = (int)$Desired['status'] === 1;
+                $Settings = ['on' => $IsOn];
 
-                if (array_key_exists('brightness', $Desired)) {
-                    $Settings['brightness'] = $Desired['brightness'];
-                }
-                if (($Desired['color_mode'] ?? 'none') === 'xy') {
-                    $Settings['xy'] = $Desired['xy'];
-                } elseif (($Desired['color_mode'] ?? 'none') === 'mirek') {
-                    $Settings['mirek'] = $Desired['mirek'];
+                // Bei OFF ausschließlich den Power-Befehl übertragen.
+                if ($IsOn) {
+                    if (array_key_exists('brightness', $Desired)) {
+                        $Settings['brightness'] = $Desired['brightness'];
+                    }
+                    if (($Desired['color_mode'] ?? 'none') === 'xy') {
+                        $Settings['xy'] = $Desired['xy'];
+                    } elseif (($Desired['color_mode'] ?? 'none') === 'mirek') {
+                        $Settings['mirek'] = $Desired['mirek'];
+                    }
                 }
 
                 try {
