@@ -139,11 +139,11 @@ Die genaue Bedeutung und Einheit der Werte ist der Implementierung von `HW20_Hue
 
 **Empfehlung:** Für neue aufrufende Scripte `set_power_safe` verwenden. Die expliziten Einzellicht-/Zonenbefehle bleiben für Kompatibilität und gezielte Aufrufe bestehen.
 
-### 2.4 PowerSupply-Konfiguration (beschlossen, noch nicht implementiert)
+### 2.4 PowerSupply-Konfiguration
 
 Für die Zuordnung eines Symcon-PowerSupply-Objekts zu einem Hue-Objekt wird die bestehende Modul-API um den Befehl `set_power_supply_config` erweitert. Die Konfiguration wird in der `HueData` des angegebenen Hue-Objekts gespeichert.
 
-**Wichtig: Dieser Befehl ist am Dokumentationsstand 26.12.2026 noch nicht im PHP-Code implementiert und kann deshalb noch nicht aufgerufen werden.** Die folgende Beschreibung hält die vereinbarte Schnittstelle für die anschließende Implementierung fest.
+Der Befehl ist über die bestehende `APIRequest`-Schnittstelle implementiert. Er delegiert an `HW20_HueProvisioningManager::SetPowerSupplyConfig()`.
 
 Geplante Request-Struktur:
 
@@ -172,7 +172,7 @@ $Request = [
 
 Der Befehl konfiguriert ausschließlich die Zuordnung in `HueData`. Er schaltet das PowerSupply-Objekt nicht und startet keine automatische Provisionierung. Die übrigen Felder der vorhandenen `HueData` müssen erhalten bleiben.
 
-Die geplante interne Zuständigkeit liegt beim bestehenden `HW20_HueProvisioningManager`; eine zusätzliche Manager-Klasse ist dafür nicht vorgesehen. `HW20_HueBridge::ProcessAPIRequest()` nimmt den Auftrag über die vorhandene `APIRequest`-Variable entgegen und delegiert ihn an den ProvisioningManager. Der Aufruf aus einem Anwendungsscript verwendet damit weiterhin den in Abschnitt 1 beschriebenen Weg über `IPS_RequestAction()`.
+Die interne Zuständigkeit liegt beim bestehenden `HW20_HueProvisioningManager`; eine zusätzliche Manager-Klasse ist nicht erforderlich. `HW20_HueBridge::ProcessAPIRequest()` nimmt den Auftrag über die vorhandene `APIRequest`-Variable entgegen und delegiert ihn an den ProvisioningManager. Der Aufruf aus einem Anwendungsscript verwendet weiterhin den in Abschnitt 1 beschriebenen Weg über `IPS_RequestAction()`. Eine leere Liste `power_supplies => []` entfernt alle Zuordnungen. Ungültige Objekt-IDs, ungültige HueData-Identitäten und Werte außerhalb der Schaltmaske 0 bis 3 werden abgewiesen. Die Methode prüft, dass die referenzierte HueData zu einem vorhandenen Device oder einer vorhandenen Zone gehört, und verändert keine anderen HueData-Felder.
 
 ### 2.5 Teach-Vorbereitung und Szenen
 
@@ -270,6 +270,7 @@ Datei: `HW20_HueBridge/HW20_HueProvisioningManager.php`
 |---|---|
 | `ProvisionBridge(string $BridgeKey, array $BridgeData, callable $RequestMultiple, array $BridgeCapabilities = []): array` | Orchestriert die Provisionierung einer Bridge anhand normalisierter Inventory- und Capability-Daten. |
 | `ProvisionObject(int $ObjectID, array $BridgeData, callable $RequestMultiple, array $BridgeCapabilities = []): array` | Provisioniert ein einzelnes vorhandenes Symcon-Objekt. |
+| `SetPowerSupplyConfig(int $HueObjectID, array $PowerSupplies): array` | Aktualisiert ausschließlich `HueData.power_supplies` eines vorhandenen Hue-Devices oder einer Hue-Zone. |
 | `PrepareBridgeProvisioning(string $BridgeKey, array $BridgeData, callable $RequestMultiple, array $BridgeCapabilities = []): array` | Führt Vorprüfungen und Datenvorbereitung für die Provisionierung aus. |
 
 Diese Methoden erwarten normalisierte Daten und eine aufrufbare Request-Funktion. Sie sind primär Modul-/Orchestrierungsbestandteil. Für Anwendungsscripte ist der Modulbefehl `update_inventory` bzw. `provision_object` die geeignetere Schnittstelle.
