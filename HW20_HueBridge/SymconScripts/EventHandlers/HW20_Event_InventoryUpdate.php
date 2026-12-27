@@ -169,7 +169,4 @@ try {
     if ($SemaphoreAcquired) {
         IPS_SemaphoreLeave($SemaphoreIdent);
     }
-
-    // Impulsvariable nach Ende des Workflows zuverlässig zurücksetzen.
-    SetValue($TriggerVariableID, 0);
 }
