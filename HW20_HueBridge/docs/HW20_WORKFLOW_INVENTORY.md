@@ -291,3 +291,57 @@ Die Provisionierung legt weiterhin keine übergeordneten Kategorien automatisch 
 ### 8.7 Technische Referenz
 
 Das JSON-Schema, die Erkennungsregeln, die Datenhoheit und die Fehlerbehandlung sind ausführlicher in `HW20_PROVISIONING_OVERVIEW.md` dokumentiert.
+
+
+## 9. Manuelle und zyklische Auslösung über einen gemeinsamen Worker
+
+**Stand:** 27.12.2026 – manueller Ereignisweg auf der Symbox praktisch ausgelöst; Version 1.3 des Workers auf GitHub eingecheckt. Abschließende Tests stehen noch aus.
+
+### 9.1 Gemeinsamer Worker
+
+Beide Auslöser verwenden direkt das normale IP-Symcon-Skript
+`HW20_Event_InventoryUpdate.php` (Symcon-Script-ID in der aktuellen Installation:
+`44113`). Das Skript führt den Request `update_inventory=true` über die
+konfigurierte `HW20_HueBridge`-Instanz aus und wertet die zugehörige
+`APIResponse` aus.
+
+### 9.2 Manueller Auslöser
+
+- Integer-Variable `Hue Inventory aktualisieren`, ID `43587`.
+- Keine Custom Action an der Variable.
+- Ausgelöstes Ereignis mit Bedingung **Bei bestimmtem Wert = 1**.
+- Ereignisaktion startet direkt Script 44113. In der Symbox wurde dafür
+  alternativ die PHP-Aktion `IPS_RunScript(44113);` eingerichtet.
+- Das Ereignis wurde auf der Symbox ausgelöst. Die Variablen
+  `HueInventory`, `HueCapabilities` und `HueProvisioningOverview`
+  wurden danach aktualisiert; eine sichtbare Fehlermeldung trat nicht auf.
+
+### 9.3 Zurücksetzen des Triggers
+
+Worker-Version 1.3 setzt die Trigger-Variable 43587 im `finally`-Block auf 0.
+Da das Ereignis ausschließlich auf Wert 1 reagiert, darf das Zurücksetzen auf
+0 keinen zweiten Inventory-Lauf auslösen. Der Test dieses Verhaltens auf der
+Symbox steht noch aus.
+
+### 9.4 Zyklischer Auslöser
+
+Das vorhandene zyklische Ereignis soll den Worker 44113 direkt starten,
+täglich um 03:00 Uhr. Ein zusätzliches Tages-Auslöseskript oder ein Aufruf
+über `RequestAction()` auf der Trigger-Variable ist nicht mehr vorgesehen.
+Der direkte zyklische Start ist noch separat zu konfigurieren bzw. zu testen.
+
+### 9.5 Änderungen und offene Punkte
+
+- Worker-Datei: `HW20_HueBridge/SymconScripts/EventHandlers/HW20_Event_InventoryUpdate.php`
+- Worker-Version: 1.3
+- Commit: `a8649f49011c3f5cf71735c862a118459a8e9e77`
+- Projektstatus-Dokumentation: Commit `812a35597f2ea5261612705c2809d2f426f74d59`
+- Die nicht mehr benötigten Dateien `HW20_Action_InventoryUpdate.php` und
+  `HW20_Event_InventoryDaily.php` wurden laut Nutzer im lokalen Git-Klon
+  gelöscht. Ob diese Löschungen bereits auf den Remote-Branch übertragen
+  wurden, ist nicht geprüft.
+- Die alten Symcon-Skriptobjekte sollen erst nach erfolgreichem Test der
+  neuen manuellen und zyklischen Auslöser gelöscht werden.
+- Vor dem nächsten Test Worker-Version 1.3 auf die Symbox übertragen.
+- Anschließend prüfen: manueller Start, Trigger-Reset auf 0, kein zweiter
+  Lauf durch den Reset und separater zyklischer Start.
