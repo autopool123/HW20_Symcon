@@ -43,25 +43,54 @@ Es darf genau eine `HW20_Core`-Instanz existieren.
 
 ## EventHandler – zyklische und manuelle Inventory-Aktualisierung
 
-Unter `EventHandlers/` liegen drei zusammengehörige Skripte mit klar getrennten Aufgaben:
+Die manuelle und die zyklische Aktualisierung starten direkt dasselbe normale
+Worker-Skript `HW20_Event_InventoryUpdate.php`.
 
-- `HW20_Action_InventoryUpdate.php`: Custom Action der Integer-Trigger-Variable. Sie übernimmt den Aktionswert, startet den Worker synchron über `IPS_RunScriptWait()` und setzt den Trigger danach wieder auf 0.
-- `HW20_Event_InventoryUpdate.php`: normales IP-Symcon-Skript mit der eigentlichen Inventory-Aktualisierung. Es enthält keinen Aktionskontext und verwendet weder `$_IPS['VARIABLE']` noch `$_IPS['VALUE']`.
-- `HW20_Event_InventoryDaily.php`: wird durch das tägliche IP-Symcon-Ereignis gestartet und löst die Trigger-Variable über `RequestAction($InventoryUpdateVariableID, 1)` aus.
+### Manueller Start
 
-Die Bridge-Auswahl steht im Konfigurationsblock des normalen Worker-Skripts:
+- Integer-Trigger-Variable: `Hue Inventory aktualisieren`, ID `43587`.
+- Die Variable besitzt **keine Custom Action**.
+- Ein aktiviertes ausgelöstes Ereignis reagiert auf **Bei bestimmtem Wert = 1**.
+- Die Ereignisaktion startet direkt den Worker `HW20_Event_InventoryUpdate`
+  (Symcon-Script-ID `44113`). Alternativ ist der dokumentierte PHP-Aufruf
+  `IPS_RunScript(44113);` funktional gleichwertig.
+- Das Worker-Skript setzt die Trigger-Variable in seinem `finally`-Block
+  wieder auf 0. Der Wert 0 erfüllt die Ereignisbedingung nicht und startet
+  deshalb keinen zweiten Lauf.
 
+### Zyklischer Start
+
+Das vorhandene zyklische Ereignis soll den Worker `HW20_Event_InventoryUpdate`
+direkt starten, täglich um 03:00 Uhr. Ein separates tägliches Auslöseskript
+und ein Aufruf über `RequestAction()` auf der Trigger-Variable sind dafür
+nicht mehr erforderlich.
+
+### Worker-Konfiguration
+
+Die Bridge-Auswahl steht im Konfigurationsblock des Worker-Skripts:
+
+- `$BridgeInstanceID = 51040`: API-Zugang über diese HW20_HueBridge-Instanz.
 - `$BridgeKey = null`: alle konfigurierten Bridges (Standard).
 - `$BridgeKey = 'PENTHAUS'`: nur die angegebene Bridge.
 
-Die konfigurierte `BridgeInstanceID` ist lediglich der API-Zugang zum Modul und begrenzt den Update-Umfang nicht. Für alle Bridges muss das Request-Feld `bridge` entfallen.
+Die konfigurierte `BridgeInstanceID` ist lediglich der API-Zugang zum Modul
+und begrenzt den Update-Umfang nicht. Für alle Bridges muss das Request-Feld
+`bridge` entfallen.
 
-Für die Symcon-Einrichtung:
+### Aktueller Einrichtungs- und Teststatus (27.12.2026)
 
-1. Eine Integer-Variable als Trigger anlegen.
-2. `HW20_Action_InventoryUpdate.php` als Custom Action dieser Variable zuordnen.
-3. Das normale Skript `HW20_Event_InventoryUpdate.php` als Skriptobjekt anlegen und dessen Objekt-ID in `$InventoryUpdateScriptID` des Aktionsskripts eintragen.
-4. Die Objekt-ID der Trigger-Variable in `HW20_Event_InventoryDaily.php` eintragen.
-5. Das zyklische Ereignis täglich auf 03:00 Uhr einstellen.
+- Das ausgelöste Ereignis für Variable 43587 wurde auf der Symbox angelegt und
+  der manuelle Start hat die Inventory-Datenvariablen aktualisiert.
+- Die Ereignisbedingung lautet **Bei bestimmtem Wert = 1**.
+- Worker-Version 1.3 setzt Variable 43587 nach Abschluss auf 0 zurück.
+- Die Übernahme von Version 1.3 auf die Symbox und der abschließende Test des
+  automatischen Zurücksetzens stehen noch aus.
+- Das zyklische Ereignis soll direkt Script 44113 starten; Konfiguration und
+  separater Laufzeittest sind noch zu bestätigen.
+- Die Löschung der früheren Action- und Daily-Skripte im lokalen Git-Klon
+  wurde vom Nutzer gemeldet. Remote-Commit und Symcon-Bereinigung sind noch
+  nicht verifiziert.
 
-Die Skripte sind im Repository versioniert. Die Einrichtung in IP-Symcon sowie PHP-Syntaxprüfung und Laufzeittest sind davon getrennte Schritte und müssen nach dem Übertragen auf die Symbox erfolgen.
+Die Skripte sind im Repository versioniert. Die Einrichtung in IP-Symcon
+sowie PHP-Syntaxprüfung und Laufzeittest sind davon getrennte Schritte und
+müssen nach dem Übertragen auf die Symbox erfolgen.
