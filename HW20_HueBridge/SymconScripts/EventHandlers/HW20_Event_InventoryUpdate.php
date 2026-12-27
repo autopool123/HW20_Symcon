@@ -5,15 +5,17 @@
  * HW20 EVENT HANDLER – HUE INVENTORY UPDATE
  * ============================================================================
  *
- * Version: 1.2
+ * Version: 1.3
  *
  * Zweck:
  *   Aktualisiert das zentrale HueInventory über die API einer
- *   HW20_HueBridge-Instanz. Das Skript läuft als normales IP-Symcon-Skript
- *   und wird vom separaten Variablen-Aktionsskript gestartet.
+ *   HW20_HueBridge-Instanz.
  *
  * Aufruf:
- *   IPS_RunScriptWait(<ScriptID>) aus dem Variablen-Aktionsskript.
+ *   - Manuell über das ausgelöste Ereignis der Trigger-Variable.
+ *   - Automatisch über das zyklische Ereignis.
+ *
+ * Beide Auslöser starten dieses normale IP-Symcon-Skript direkt.
  *
  * ============================================================================
  */
@@ -31,11 +33,15 @@
  *   null oder '' = alle konfigurierten Hue-Bridges aktualisieren.
  *   Ein konkreter Schlüssel (z. B. 'PENTHAUS') aktualisiert nur diese Bridge.
  *
- * Standardmäßig werden alle Bridges aktualisiert.
+ * InventoryUpdateVariableID:
+ *   Integer-Variable für den manuellen Start. Nach jedem Lauf wird sie
+ *   zuverlässig auf 0 zurückgesetzt. Ein zyklischer Aufruf funktioniert
+ *   unabhängig vom aktuellen Wert dieser Variable.
  */
 
-$BridgeInstanceID = 51040;
-$BridgeKey        = null;
+$BridgeInstanceID         = 51040;
+$BridgeKey                = null;
+$InventoryUpdateVariableID = 43587;
 
 
 /* ============================================================================
@@ -43,8 +49,7 @@ $BridgeKey        = null;
  * ============================================================================
  *
  * Dieses Skript ist ein normales IP-Symcon-Skriptobjekt.
- * Es wird vom separaten Aktionsskript über IPS_RunScriptWait() gestartet.
- * Es benötigt daher keinen Aktionskontext einer Variablen.
+ * Es benötigt keinen Aktionskontext einer Variablen.
  */
 
 $SemaphoreIdent = 'HW20_HueInventoryUpdate_' . $BridgeInstanceID;
@@ -166,6 +171,16 @@ try {
     throw $Exception;
 
 } finally {
+    /*
+     * Trigger zurücksetzen:
+     * - Beim manuellen Start löst der Wert 0 keinen neuen Lauf aus,
+     *   da das zugehörige Ereignis ausschließlich auf Wert 1 reagiert.
+     * - Beim zyklischen Start bleibt die Variable normalerweise ohnehin 0.
+     */
+    if (IPS_ObjectExists($InventoryUpdateVariableID)) {
+        SetValueInteger($InventoryUpdateVariableID, 0);
+    }
+
     if ($SemaphoreAcquired) {
         IPS_SemaphoreLeave($SemaphoreIdent);
     }
