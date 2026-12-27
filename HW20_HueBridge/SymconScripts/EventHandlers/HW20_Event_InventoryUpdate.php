@@ -5,19 +5,15 @@
  * HW20 EVENT HANDLER – HUE INVENTORY UPDATE
  * ============================================================================
  *
- * Version: 1.1
+ * Version: 1.2
  *
  * Zweck:
  *   Aktualisiert das zentrale HueInventory über die API einer
- *   HW20_HueBridge-Instanz. Das Skript wird als Aktionsskript einer
- *   Integer-Variable verwendet und kann manuell oder durch ein Ereignis
- *   ausgelöst werden.
+ *   HW20_HueBridge-Instanz. Das Skript läuft als normales IP-Symcon-Skript
+ *   und wird vom separaten Variablen-Aktionsskript gestartet.
  *
- * Auslöser:
- *   RequestAction(<TriggerVariableID>, 1)
- *
- * Die Variable übernimmt zunächst den angeforderten Wert 1 und wird nach
- * Abschluss des Workflows – auch im Fehlerfall – wieder auf 0 gesetzt.
+ * Aufruf:
+ *   IPS_RunScriptWait(<ScriptID>) aus dem Variablen-Aktionsskript.
  *
  * ============================================================================
  */
@@ -43,30 +39,12 @@ $BridgeKey        = null;
 
 
 /* ============================================================================
- * 02 – AUSLÖSER PRÜFEN UND ANGEFORDERTEN WERT ÜBERNEHMEN
+ * 02 – WORKFLOW AUSFÜHREN
  * ============================================================================
- */
-
-$TriggerVariableID = (int)($_IPS['VARIABLE'] ?? 0);
-$TriggerValue      = (int)($_IPS['VALUE'] ?? 0);
-
-if ($TriggerVariableID <= 0) {
-    throw new RuntimeException(
-        'Das Skript muss als Aktionsskript einer Integer-Variable aufgerufen werden.'
-    );
-}
-
-// Ein Aktionsskript muss den angeforderten Variablenwert selbst übernehmen.
-SetValue($TriggerVariableID, $TriggerValue);
-
-if ($TriggerValue !== 1) {
-    return;
-}
-
-
-/* ============================================================================
- * 03 – WORKFLOW AUSFÜHREN
- * ============================================================================
+ *
+ * Dieses Skript ist ein normales IP-Symcon-Skriptobjekt.
+ * Es wird vom separaten Aktionsskript über IPS_RunScriptWait() gestartet.
+ * Es benötigt daher keinen Aktionskontext einer Variablen.
  */
 
 $SemaphoreIdent = 'HW20_HueInventoryUpdate_' . $BridgeInstanceID;
