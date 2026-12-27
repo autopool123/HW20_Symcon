@@ -1,6 +1,6 @@
 # HW20 – Projektstatus
 
-**Stand:** 26.12.2026  
+**Stand:** 27.12.2026  
 **Status:** Arbeitsgrundlage für die weitere Entwicklung
 
 > Diese Datei ist der zentrale Einstiegspunkt für den aktuellen Entwicklungsstand.
@@ -9,6 +9,32 @@
 > eines Tests bestätigt wurde.
 
 ## 1. Aktueller Projektstand
+
+### 1.0 Letzte Arbeitssitzung – 27.12.2026
+
+**HueInventory – manueller und zyklischer Start neu aufgestellt; abschließender Symbox-Test noch offen.**
+
+- Die Integer-Trigger-Variable **Hue Inventory aktualisieren** hat die Objekt-ID `43587`.
+- Die bisherige Custom-Action-Zuordnung an dieser Variable wurde entfernt.
+- Stattdessen wurde ein aktiviertes ausgelöstes Ereignis angelegt:
+  - Auslösende Variable: `43587`
+  - Auslöser: **Bei bestimmtem Wert = 1**
+  - Aktion: PHP-Aufruf `IPS_RunScript(44113);`
+  - Ereignis-ID laut Symcon-Objektbaum: `32653`
+- Der Nutzer hat den manuellen Start über die Variable praktisch ausgelöst. Im Objektbaum war das Ereignis als ausgeführt erkennbar; anschließend wurden `HueInventory`, `HueCapabilities` und `HueProvisioningOverview` aktualisiert. Dabei trat keine sichtbare Fehlermeldung auf.
+- Das Ereignis wurde anschließend auf **Bei bestimmtem Wert = 1** umgestellt. Damit startet das Zurücksetzen der Variable auf 0 keinen zweiten Inventory-Lauf.
+- Das vorhandene zyklische Ereignis soll künftig direkt dasselbe Worker-Skript `HW20_Event_InventoryUpdate` (ID `44113`) starten. Die geplante Uhrzeit ist täglich 03:00 Uhr. Die endgültige Konfiguration und ein eigener Test des zyklischen Aufrufs sind noch zu bestätigen.
+- Das Worker-Skript wurde nach vorheriger GitHub-Prüfung auf Version 1.3 aktualisiert und auf `feature/dev-environment` eingecheckt (Commit `a8649f49011c3f5cf71735c862a118459a8e9e77`). Es setzt die Trigger-Variable `43587` in `finally` auf 0 zurück. Ein direkter zyklischer Aufruf funktioniert unabhängig vom vorherigen Wert der Trigger-Variable.
+- Der Nutzer berichtet, die nicht mehr benötigten Skripte `HW20_Action_InventoryUpdate.php` und `HW20_Event_InventoryDaily.php` im lokalen Git-Klon gelöscht zu haben. Ob diese Löschungen bereits committed und auf den Remote-Branch übertragen wurden, ist in dieser Sitzung nicht verifiziert. Die Löschungen daher nicht als auf GitHub abgeschlossen dokumentieren, bis der aktuelle Git-Stand geprüft wurde.
+- Der abschließende Symbox-Test der Version 1.3 steht noch aus. Insbesondere ist zu prüfen, dass ein manueller Start die Variable 43587 nach Abschluss automatisch auf 0 setzt. Erst danach die alten Symcon-Skriptobjekte löschen.
+
+**Nächster konkreter Einstieg:**
+1. Version 1.3 des Workers aus dem Branch `feature/dev-environment` auf die Symbox übertragen.
+2. Prüfen, dass das ausgelöste Ereignis weiterhin auf Wert 1 reagiert und direkt Script 44113 startet.
+3. Manuellen Start auslösen und kontrollieren: vollständiges Inventory-Ergebnis, Trigger-Variable danach 0, kein zweiter Lauf durch das Zurücksetzen.
+4. Zyklisches Ereignis so konfigurieren, dass es Script 44113 direkt täglich um 03:00 Uhr startet; anschließend separat testen.
+5. Erst nach erfolgreichem Test die nicht mehr benötigten Symcon-Skriptobjekte und die dazugehörigen Dateien im Repository endgültig bereinigen bzw. deren Löschungen verifizieren.
+
 
 ### 1.1 Umgesetzt und praktisch bestätigt
 
