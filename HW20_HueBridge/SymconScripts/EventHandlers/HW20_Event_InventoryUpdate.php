@@ -5,7 +5,7 @@
  * HW20 EVENT HANDLER – HUE INVENTORY UPDATE
  * ============================================================================
  *
- * Version: 1.0
+ * Version: 1.1
  *
  * Zweck:
  *   Aktualisiert das zentrale HueInventory über die API einer
@@ -16,7 +16,8 @@
  * Auslöser:
  *   RequestAction(<TriggerVariableID>, 1)
  *
- * Die Trigger-Variable wird nach Annahme des Auftrags wieder auf 0 gesetzt.
+ * Die Variable übernimmt zunächst den angeforderten Wert 1 und wird nach
+ * Abschluss des Workflows – auch im Fehlerfall – wieder auf 0 gesetzt.
  *
  * ============================================================================
  */
@@ -42,7 +43,7 @@ $BridgeKey        = null;
 
 
 /* ============================================================================
- * 02 – AUSLÖSER PRÜFEN
+ * 02 – AUSLÖSER PRÜFEN UND ANGEFORDERTEN WERT ÜBERNEHMEN
  * ============================================================================
  */
 
@@ -55,62 +56,50 @@ if ($TriggerVariableID <= 0) {
     );
 }
 
+// Ein Aktionsskript muss den angeforderten Variablenwert selbst übernehmen.
+SetValue($TriggerVariableID, $TriggerValue);
+
 if ($TriggerValue !== 1) {
-    SetValue($TriggerVariableID, 0);
     return;
 }
 
-// Trigger sofort zurücksetzen, damit die Variable wieder auslösbar ist.
-SetValue($TriggerVariableID, 0);
-
 
 /* ============================================================================
- * 03 – KONFIGURATION VALIDIEREN
+ * 03 – WORKFLOW AUSFÜHREN
  * ============================================================================
- */
-
-$BridgeKey = $BridgeKey === null
-    ? null
-    : strtoupper(trim($BridgeKey));
-
-if ($BridgeKey === '') {
-    $BridgeKey = null;
-}
-
-$BridgeObject = IPS_GetObject($BridgeInstanceID);
-
-if (($BridgeObject['ObjectType'] ?? -1) !== 1) {
-    throw new RuntimeException(
-        'Die konfigurierte BridgeInstanceID ist keine gültige Instanz.'
-    );
-}
-
-
-/* ============================================================================
- * 04 – PARALLELAUFRUFE DIESES WORKFLOWS VERHINDERN
- * ============================================================================
- *
- * Die Sperre verhindert, dass zwei Ausführungen dieses Inventory-Workflows
- * gleichzeitig dieselbe APIResponse-Variable verwenden.
- *
- * Andere, unabhängig gestartete API-Aufrufe außerhalb dieses Workflows
- * werden dadurch nicht gesperrt.
  */
 
 $SemaphoreIdent = 'HW20_HueInventoryUpdate_' . $BridgeInstanceID;
-
-if (!IPS_SemaphoreEnter($SemaphoreIdent, 1)) {
-    echo "HueInventory-Aktualisierung läuft bereits. Neuer Aufruf verworfen.\n";
-    return;
-}
-
-
-/* ============================================================================
- * 05 – API-REQUEST AUSFÜHREN
- * ============================================================================
- */
+$SemaphoreAcquired = false;
 
 try {
+    $BridgeKey = $BridgeKey === null
+        ? null
+        : strtoupper(trim($BridgeKey));
+
+    if ($BridgeKey === '') {
+        $BridgeKey = null;
+    }
+
+    $BridgeObject = IPS_GetObject($BridgeInstanceID);
+
+    if (($BridgeObject['ObjectType'] ?? -1) !== 1) {
+        throw new RuntimeException(
+            'Die konfigurierte BridgeInstanceID ist keine gültige Instanz.'
+        );
+    }
+
+    /*
+     * Die Sperre verhindert parallele Ausführungen dieses Workflows.
+     * Andere, unabhängig gestartete API-Aufrufe werden dadurch nicht gesperrt.
+     */
+    if (!IPS_SemaphoreEnter($SemaphoreIdent, 1)) {
+        echo "HueInventory-Aktualisierung läuft bereits. Neuer Aufruf verworfen.\n";
+        return;
+    }
+
+    $SemaphoreAcquired = true;
+
     $APIResponseID = IPS_GetObjectIDByIdent(
         'APIResponse',
         $BridgeInstanceID
@@ -120,8 +109,7 @@ try {
         'update_inventory' => true
     ];
 
-    // Nur bei expliziter Auswahl wird ein BridgeKey mitgesendet.
-    // Ohne diesen Parameter verarbeitet das Modul alle konfigurierten Bridges.
+    // Ohne BridgeKey werden alle konfigurierten Bridges aktualisiert.
     if ($BridgeKey !== null) {
         $Request['bridge'] = $BridgeKey;
     }
@@ -137,6 +125,8 @@ try {
     echo "API-Instanz: {$BridgeInstanceID}\n";
     echo "Umfang: " . ($BridgeKey ?? 'ALLE KONFIGURIERTEN BRIDGES') . "\n\n";
 
+    // IPS_RequestAction liefert bool: Erfolg der Modulaktion, nicht den
+    // Rückgabewert der PHP-Methode RequestAction() (diese ist void).
     $RequestAccepted = IPS_RequestAction(
         $BridgeInstanceID,
         'APIRequest',
@@ -163,7 +153,9 @@ try {
     );
 
     if (!is_array($Response)) {
-        throw new RuntimeException('Die APIResponse enthält kein gültiges Ergebnis-Array.');
+        throw new RuntimeException(
+            'Die APIResponse enthält kein gültiges Ergebnis-Array.'
+        );
     }
 
     echo "Ergebnis:\n";
@@ -196,5 +188,10 @@ try {
     throw $Exception;
 
 } finally {
-    IPS_SemaphoreLeave($SemaphoreIdent);
+    if ($SemaphoreAcquired) {
+        IPS_SemaphoreLeave($SemaphoreIdent);
+    }
+
+    // Impulsvariable nach Ende des Workflows zuverlässig zurücksetzen.
+    SetValue($TriggerVariableID, 0);
 }
