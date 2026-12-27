@@ -458,3 +458,40 @@ Das nächste Projekt soll den vollständigen Lebenszyklus mit echten Symcon-Obje
 - `libs/HW20_GroupManager.php`
 - `libs/HW20_Definitions.php`
 - `HW20_HueBridge/docs/HW20_PROJEKTSTATUS.md`
+
+
+## 2.6 Zyklische und manuelle HueInventory-Aktualisierung
+
+Für die wiederkehrende Aktualisierung des zentralen `HueInventory` sind zwei eigenständige IP-Symcon-Skripte vorgesehen:
+
+- `SymconScripts/EventHandlers/HW20_Event_InventoryUpdate.php`: eigentliche Aktion; als Aktionsskript einer Integer-Variable zuordnen.
+- `SymconScripts/EventHandlers/HW20_Event_InventoryDaily.php`: Auslöseskript für ein tägliches IP-Symcon-Ereignis.
+
+Das Aktionsskript verwendet die konfigurierte `HW20_HueBridge`-Instanz-ID als API-Einstieg. Der Standardwert ist `51040`. Diese Instanz-ID bestimmt nicht, welche Hue-Bridge aktualisiert wird.
+
+### Bridge-Auswahl im Konfigurationsblock
+
+```php
+$BridgeInstanceID = 51040;
+$BridgeKey        = null;
+```
+
+- `null` oder leerer String: alle konfigurierten Bridges aktualisieren.
+- Konkreter Schlüssel, z. B. `'PENTHAUS'` oder `'SPA'`: nur diese Bridge aktualisieren.
+
+Bei `null` wird das Feld `bridge` bewusst nicht in den Request aufgenommen. Das entspricht dem Modulvertrag von `update_inventory`: Ohne Bridge-Angabe werden alle konfigurierten Bridges verarbeitet.
+
+### IP-Symcon-Einrichtung
+
+1. Eine Integer-Variable für den Trigger anlegen (Wert 0 = Ruhe, Wert 1 = Aktualisierung anfordern).
+2. `HW20_Event_InventoryUpdate.php` als eigene Aktion dieser Variable zuordnen.
+3. Die Objekt-ID der Trigger-Variable im Konfigurationsblock von `HW20_Event_InventoryDaily.php` eintragen.
+4. Ein zyklisches Ereignis anlegen, das `HW20_Event_InventoryDaily.php` täglich um 03:00 Uhr ausführt.
+
+Die Aktion setzt die Trigger-Variable nach Annahme des Auftrags auf 0 zurück. Der Tages-Event führt selbst keine Hue-Kommunikation aus, sondern löst dieselbe Aktion aus wie die manuelle Betätigung.
+
+### Parallelität und Verifikation
+
+Das Aktionsskript verwendet eine IP-Symcon-Semaphore, um parallele Ausführungen dieses Inventory-Workflows zu verhindern. Diese Sperre koordiniert nicht automatisch beliebige andere Skripte, die dieselbe `APIResponse`-Variable der Bridge-Instanz verwenden. Die bestehende gemeinsame APIResponse bleibt daher eine bekannte Synchronisierungsgrenze.
+
+Die Dateien sind im Repository angelegt. Eine lokale PHP-Syntaxprüfung, PHPStan/PHPUnit sowie die Einrichtung und ein Laufzeittest auf der Symbox sind noch nicht durchgeführt. Insbesondere sind die Trigger-Variable und das tägliche Ereignis noch in IP-Symcon anzulegen.
