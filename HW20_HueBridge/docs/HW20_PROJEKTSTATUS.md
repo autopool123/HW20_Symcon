@@ -4460,3 +4460,60 @@ Die Antwort wird aktuell über die gemeinsame Stringvariable `APIResponse` der M
 - Es wurden keine Laufzeitdateien geändert.
 
 **Nächster konkreter Schritt:** Vor der Implementierung die Request-/Response-Synchronisierung klären und danach das separate Skript in einem kleinen, kontrollierten Schritt anlegen.
+
+
+## 77. HueInventory – manuelle und tägliche Aktualisierung
+
+**Stand: 27.12.2026 – Skripte auf `feature/dev-environment` angelegt; Symcon-Einrichtung und Tests offen.**
+
+### 77.1 Ziel und Ablauf
+
+Das zentrale `HueInventory` soll standardmäßig täglich um 03:00 Uhr aktualisiert werden können. Zusätzlich soll dieselbe Aktion jederzeit manuell über eine IP-Symcon-Variable ausgelöst werden können.
+
+Beide Wege verwenden denselben Auslöser:
+
+1. Die Integer-Trigger-Variable wird mit Wert `1` aufgerufen.
+2. Ihr zugeordnetes Aktionsskript `HW20_Event_InventoryUpdate.php` setzt den Trigger wieder auf `0`.
+3. Das Aktionsskript sendet `update_inventory` über die konfigurierte HueBridge-Modulinstanz.
+4. Das Ergebnis wird aus der zugehörigen `APIResponse` gelesen und ausgegeben.
+
+Das tägliche Ereignis startet lediglich `HW20_Event_InventoryDaily.php`; dieses ruft die Trigger-Variable mit `RequestAction()` auf. Die tägliche und manuelle Ausführung verwenden damit denselben Ablauf.
+
+### 77.2 Bridge-Auswahl
+
+Im Kopf des Aktionsskripts sind zwei Werte konfigurierbar:
+
+- `$BridgeInstanceID = 51040`: API-Zugang über die angegebene HW20_HueBridge-Instanz.
+- `$BridgeKey = null`: Standardmäßig alle konfigurierten Bridges.
+
+Wird `$BridgeKey` auf einen konkreten Schlüssel wie `'PENTHAUS'` gesetzt, wird nur diese Bridge aktualisiert. Bei `null` oder leerem String wird das Feld `bridge` aus dem Request weggelassen; das Modul verarbeitet dann alle konfigurierten Bridges. Die Bridge-Instanz-ID ist also nicht mit der fachlichen Bridge-Auswahl gleichzusetzen.
+
+### 77.3 Neue Dateien
+
+- `HW20_HueBridge/SymconScripts/EventHandlers/HW20_Event_InventoryUpdate.php`
+  - Haupt-Aktionsskript mit konfigurierbarer Bridge-Auswahl.
+  - Verwendet eine Semaphore gegen parallele Ausführungen dieses Workflows.
+  - Liest und dekodiert die APIResponse und gibt Statusinformationen aus.
+- `HW20_HueBridge/SymconScripts/EventHandlers/HW20_Event_InventoryDaily.php`
+  - Auslöseskript für das tägliche Ereignis.
+  - Die Objekt-ID der Trigger-Variable muss nach dem Anlegen in IP-Symcon im Konfigurationsblock eingetragen werden.
+
+Commits:
+- Haupt-Aktionsskript: `f25c1e29296a91865351aded7af2c33e865c26b4`
+- Tages-Auslöseskript: `5df7364409ba0952f0bdcc188cfc50418db73e75`
+
+### 77.4 Noch erforderliche Einrichtung und Prüfung
+
+1. Beide Skripte aus dem Repository in IP-Symcon als Skriptobjekte anlegen.
+2. Eine Integer-Variable für den manuellen Trigger anlegen und `HW20_Event_InventoryUpdate.php` als eigene Aktion zuordnen.
+3. Die Objekt-ID dieser Variable in `HW20_Event_InventoryDaily.php` eintragen.
+4. Ein zyklisches Ereignis einrichten, das das Tages-Auslöseskript täglich um 03:00 Uhr startet.
+5. Die manuelle Aktion zunächst mit `$BridgeKey = null` auslösen und prüfen, dass alle konfigurierten Bridges aktualisiert werden.
+6. Optional anschließend mit einem konkreten BridgeKey gezielt nur eine Bridge testen.
+7. PHP-Syntaxprüfung, PHPStan/PHPUnit und Symbox-Laufzeittest durchführen.
+
+Die Dateien wurden auf GitHub angelegt, aber noch nicht lokal geprüft oder auf der Symbox eingerichtet. Es wurde keine Symbox-Änderung vorgenommen.
+
+### 77.5 Synchronisierungsgrenze
+
+Die Semaphore schützt nur vor parallelen Ausführungen dieses neuen Inventory-Workflows. Andere Skripte, die unabhängig dieselbe `APIResponse`-Variable der Bridge-Instanz verwenden, werden dadurch nicht blockiert. Die bekannte gemeinsame APIResponse-Synchronisierungsgrenze bleibt daher bestehen und ist vor einem produktiven Parallelbetrieb weiter zu betrachten.
