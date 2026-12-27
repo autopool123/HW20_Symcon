@@ -43,18 +43,25 @@ Es darf genau eine `HW20_Core`-Instanz existieren.
 
 ## EventHandler – zyklische und manuelle Inventory-Aktualisierung
 
-Unter `EventHandlers/` liegen zwei zusammengehörige Skripte:
+Unter `EventHandlers/` liegen drei zusammengehörige Skripte mit klar getrennten Aufgaben:
 
-- `HW20_Event_InventoryUpdate.php`: Aktionsskript einer Integer-Trigger-Variable. Es ruft den Modulbefehl `update_inventory` über eine konfigurierte `HW20_HueBridge`-Instanz auf.
-- `HW20_Event_InventoryDaily.php`: wird durch ein tägliches IP-Symcon-Ereignis gestartet und löst die Trigger-Variable aus. Das Ereignis selbst ist ein IP-Symcon-Objekt und wird nicht durch die PHP-Datei angelegt.
+- `HW20_Action_InventoryUpdate.php`: Custom Action der Integer-Trigger-Variable. Sie übernimmt den Aktionswert, startet den Worker synchron über `IPS_RunScriptWait()` und setzt den Trigger danach wieder auf 0.
+- `HW20_Event_InventoryUpdate.php`: normales IP-Symcon-Skript mit der eigentlichen Inventory-Aktualisierung. Es enthält keinen Aktionskontext und verwendet weder `$_IPS['VARIABLE']` noch `$_IPS['VALUE']`.
+- `HW20_Event_InventoryDaily.php`: wird durch das tägliche IP-Symcon-Ereignis gestartet und löst die Trigger-Variable über `RequestAction($InventoryUpdateVariableID, 1)` aus.
 
-Die Bridge-Auswahl steht im Konfigurationsblock des Aktionsskripts:
+Die Bridge-Auswahl steht im Konfigurationsblock des normalen Worker-Skripts:
 
 - `$BridgeKey = null`: alle konfigurierten Bridges (Standard).
 - `$BridgeKey = 'PENTHAUS'`: nur die angegebene Bridge.
 
 Die konfigurierte `BridgeInstanceID` ist lediglich der API-Zugang zum Modul und begrenzt den Update-Umfang nicht. Für alle Bridges muss das Request-Feld `bridge` entfallen.
 
-Für die Symcon-Einrichtung wird eine Integer-Variable angelegt und das Skript `HW20_Event_InventoryUpdate.php` als eigene Aktion zugeordnet. Die Objekt-ID dieser Variable wird anschließend im Konfigurationsblock von `HW20_Event_InventoryDaily.php` eingetragen. Das zyklische Ereignis wird täglich auf 03:00 Uhr eingestellt.
+Für die Symcon-Einrichtung:
+
+1. Eine Integer-Variable als Trigger anlegen.
+2. `HW20_Action_InventoryUpdate.php` als Custom Action dieser Variable zuordnen.
+3. Das normale Skript `HW20_Event_InventoryUpdate.php` als Skriptobjekt anlegen und dessen Objekt-ID in `$InventoryUpdateScriptID` des Aktionsskripts eintragen.
+4. Die Objekt-ID der Trigger-Variable in `HW20_Event_InventoryDaily.php` eintragen.
+5. Das zyklische Ereignis täglich auf 03:00 Uhr einstellen.
 
 Die Skripte sind im Repository versioniert. Die Einrichtung in IP-Symcon sowie PHP-Syntaxprüfung und Laufzeittest sind davon getrennte Schritte und müssen nach dem Übertragen auf die Symbox erfolgen.
