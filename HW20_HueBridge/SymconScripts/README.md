@@ -39,3 +39,22 @@ Frameworkweite Datenbestände liegen in der einzigen Instanz von `HW20_Core`.
 Die einzelnen `HW20_HueBridge`-Instanzen verwalten nur ihre API-Kommunikation
 und greifen für diese gemeinsamen Daten auf die Variablen der Core-Instanz zu.
 Es darf genau eine `HW20_Core`-Instanz existieren.
+
+
+## EventHandler – zyklische und manuelle Inventory-Aktualisierung
+
+Unter `EventHandlers/` liegen zwei zusammengehörige Skripte:
+
+- `HW20_Event_InventoryUpdate.php`: Aktionsskript einer Integer-Trigger-Variable. Es ruft den Modulbefehl `update_inventory` über eine konfigurierte `HW20_HueBridge`-Instanz auf.
+- `HW20_Event_InventoryDaily.php`: wird durch ein tägliches IP-Symcon-Ereignis gestartet und löst die Trigger-Variable aus. Das Ereignis selbst ist ein IP-Symcon-Objekt und wird nicht durch die PHP-Datei angelegt.
+
+Die Bridge-Auswahl steht im Konfigurationsblock des Aktionsskripts:
+
+- `$BridgeKey = null`: alle konfigurierten Bridges (Standard).
+- `$BridgeKey = 'PENTHAUS'`: nur die angegebene Bridge.
+
+Die konfigurierte `BridgeInstanceID` ist lediglich der API-Zugang zum Modul und begrenzt den Update-Umfang nicht. Für alle Bridges muss das Request-Feld `bridge` entfallen.
+
+Für die Symcon-Einrichtung wird eine Integer-Variable angelegt und das Skript `HW20_Event_InventoryUpdate.php` als eigene Aktion zugeordnet. Die Objekt-ID dieser Variable wird anschließend im Konfigurationsblock von `HW20_Event_InventoryDaily.php` eingetragen. Das zyklische Ereignis wird täglich auf 03:00 Uhr eingestellt.
+
+Die Skripte sind im Repository versioniert. Die Einrichtung in IP-Symcon sowie PHP-Syntaxprüfung und Laufzeittest sind davon getrennte Schritte und müssen nach dem Übertragen auf die Symbox erfolgen.
