@@ -4517,3 +4517,41 @@ Die Dateien wurden auf GitHub angelegt, aber noch nicht lokal geprüft oder auf 
 ### 77.5 Synchronisierungsgrenze
 
 Die Semaphore schützt nur vor parallelen Ausführungen dieses neuen Inventory-Workflows. Andere Skripte, die unabhängig dieselbe `APIResponse`-Variable der Bridge-Instanz verwenden, werden dadurch nicht blockiert. Die bekannte gemeinsame APIResponse-Synchronisierungsgrenze bleibt daher bestehen und ist vor einem produktiven Parallelbetrieb weiter zu betrachten.
+
+
+## 78. HueInventory – Trennung von Variablenaktion und Worker
+
+**Stand: 27.12.2026 – Architekturkorrektur eingecheckt; Symbox-Test offen.**
+
+### 78.1 Anlass
+
+Der bisherige `HW20_Event_InventoryUpdate.php` wurde als normales Skript gestartet, erwartete aber weiterhin `$_IPS['VARIABLE']` und `$_IPS['VALUE']`. Dadurch brach er mit der Meldung ab, dass er als Aktionsskript einer Integer-Variable aufgerufen werden müsse.
+
+### 78.2 Neue Aufteilung
+
+Die Aufgaben sind jetzt getrennt:
+
+- `HW20_Action_InventoryUpdate.php`: Custom Action der Integer-Trigger-Variable. Prüft den Aktionskontext und den Variablentyp, übernimmt den angeforderten Wert, startet den Worker synchron mit `IPS_RunScriptWait()` und setzt die Trigger-Variable danach in `finally` auf 0 zurück.
+- `HW20_Event_InventoryUpdate.php`: normales Skriptobjekt. Enthält ausschließlich die eigentliche Inventory-Aktualisierung einschließlich Bridge-Auswahl, Semaphore, Modul-APIRequest und APIResponse-Auswertung. Es greift nicht mehr auf Aktions-Systemvariablen zu.
+- `HW20_Event_InventoryDaily.php`: bleibt das tägliche Auslöseskript und verwendet `RequestAction($InventoryUpdateVariableID, 1)`, damit die Custom Action der Variable ausgeführt wird.
+
+Das Modul `HW20_HueBridge` und dessen `module.php` wurden nicht geändert.
+
+### 78.3 Geänderte Dateien
+
+- Neu: `HW20_HueBridge/SymconScripts/EventHandlers/HW20_Action_InventoryUpdate.php`
+- Aktualisiert: `HW20_HueBridge/SymconScripts/EventHandlers/HW20_Event_InventoryUpdate.php` (Version 1.2)
+- Aktualisiert: `HW20_HueBridge/SymconScripts/README.md`
+- Aktualisiert: `HW20_HueBridge/docs/HW20_HueBridge_SCRIPT_API.md`
+
+### 78.4 Einrichtung und Test
+
+1. Neues Action-Skript in IP-Symcon anlegen und der Integer-Trigger-Variable als Custom Action zuordnen.
+2. Das Worker-Skript als normales Skriptobjekt anlegen.
+3. Die Objekt-ID des Worker-Skripts in `$InventoryUpdateScriptID` des Action-Skripts eintragen.
+4. Die vorhandene Trigger-Variable und das tägliche 03:00-Uhr-Ereignis beibehalten; im Tages-Skript muss die korrekte Trigger-Variablen-ID stehen.
+5. Manuelle Auslösung über die Integer-Variable testen.
+6. Prüfen, dass der Worker vollständig durchläuft, die Trigger-Variable anschließend 0 ist und die APIResponse das erwartete Ergebnis enthält.
+7. Danach den Tagesaufruf über `RequestAction()` separat testen.
+
+**Noch nicht verifiziert:** PHP-Syntaxprüfung, PHPStan/PHPUnit und Symbox-Laufzeittest. Die Script-ID muss installationsabhängig eingetragen werden. Die bestehende APIResponse-Synchronisierungsgrenze bei unabhängigen parallelen API-Aufrufen bleibt bestehen.
