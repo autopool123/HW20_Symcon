@@ -133,7 +133,6 @@ class HW20_TeachManager
         ?string $SceneName,
         ?int $Slot
     ): array {
-        $ApplyStarted = hrtime(true);
         $Result = [
             'ok' => false,
             'created' => false,
@@ -987,6 +986,7 @@ class HW20_TeachManager
         ?int $Slot,
         string $Mode
     ): array {
+        $ApplyStarted = hrtime(true);
         $Result = [
             'ok' => false,
             'saved' => false,
