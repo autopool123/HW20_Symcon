@@ -159,6 +159,14 @@ class HW20_HueApi
         if ($Raw === false) {
             $Failure['http_code'] = $HttpCode;
             $Failure['error'] = 'cURL-Fehler: ' . $CurlError;
+            $Failure['timing'] = [
+                'request_total_ms' => round($RequestDurationMs, 2),
+                'dns_ms' => $Response['timing']['dns_ms'] ?? null,
+                'connect_ms' => $Response['timing']['connect_ms'] ?? null,
+                'tls_ms' => $Response['timing']['tls_ms'] ?? null,
+                'start_transfer_ms' => $Response['timing']['start_transfer_ms'] ?? null,
+                'curl_total_ms' => $Response['timing']['curl_total_ms'] ?? null
+            ];
             return $Failure;
         }
 
@@ -170,6 +178,14 @@ class HW20_HueApi
             $Failure['error'] =
                 'Hue Bridge lieferte keine gültige JSON-Antwort.';
             $Failure['raw'] = (string)$Raw;
+            $Failure['timing'] = [
+                'request_total_ms' => round($RequestDurationMs, 2),
+                'dns_ms' => $Response['timing']['dns_ms'] ?? null,
+                'connect_ms' => $Response['timing']['connect_ms'] ?? null,
+                'tls_ms' => $Response['timing']['tls_ms'] ?? null,
+                'start_transfer_ms' => $Response['timing']['start_transfer_ms'] ?? null,
+                'curl_total_ms' => $Response['timing']['curl_total_ms'] ?? null
+            ];
             return $Failure;
         }
 
