@@ -1,6 +1,6 @@
 # HW20 – Projektstatus
 
-**Stand:** 27.12.2026  
+**Stand:** 28.12.2026  
 **Status:** Arbeitsgrundlage für die weitere Entwicklung
 
 > Diese Datei ist der zentrale Einstiegspunkt für den aktuellen Entwicklungsstand.
@@ -10,7 +10,38 @@
 
 ## 1. Aktueller Projektstand
 
-### 1.0 Letzte Arbeitssitzung – 27.12.2026
+### 1.0 Letzte Arbeitssitzung – 28.12.2026
+
+**Apply-Zeitmessung ausgewertet; vorberechnete Zone-Capabilities als nächster Architekturpunkt.**
+
+- Die Apply-Zeitinstrumentierung wurde auf `feature/dev-environment` eingecheckt. Sie erfasst die Gesamtdauer, Vorbereitungs- und Speicherzeiten, Teilnehmerlaufzeiten, Hue-API-Zeiten einschließlich cURL-Phasen sowie die vorhandenen Stabilisierungspausen.
+- Zusätzlich werden beim Zonenpfad die Zeiten für Gruppen-/Gerätelisten- und Capability-Lesevorgänge sowie die Anzahl der Capability-Abfragen erfasst.
+- Die Instrumentierung verändert weder die bestehende Ausführungsreihenfolge noch die API-Aufrufe oder Wartezeiten.
+- Der Symbox-Test vom 28.12.2026 für `HW20_PH-Wzi-complete`, Slot 2, Szenenvariable 59210, ergab eine Gesamtdauer von ca. 12.648 ms. Es wurden 11 Teilnehmer erfolgreich ausgeführt; 3 Teilnehmer meldeten Fehler.
+- Die Vorbereitung dauerte ca. 1,9 ms, das initiale Speichern ca. 1,1 ms und die Fortschrittsspeicherung insgesamt ca. 40,1 ms. Die Laufzeit entsteht somit überwiegend während der Teilnehmerausführung, nicht durch die Protokollierung.
+- Zwei Teilnehmer enthielten jeweils die bereits vorhandene Stabilisierungspause von ca. 2 Sekunden.
+- Für die Zone `Z-WziDeckeQLights` wurden vier Leuchten-Capabilities einzeln gelesen. Die Zonenverarbeitung dauerte ca. 3.408 ms, davon ca. 2.000 ms Stabilisierung und ca. 1.228 ms Gruppen-/Capability-Lesevorgänge. Die anschließende Validierung scheiterte wegen einer fehlenden bzw. ungültigen minimalen Helligkeitsgrenze.
+- Zwei Hue-Teilnehmer meldeten HTTP 207 mit `communication_error`; die übrigen Teilnehmer wurden weiterverarbeitet.
+- Die detaillierten Messwerte sind im Apply-Ergebnis des Symbox-Laufs vom 28.12.2026 dokumentiert. Die Zeitmessung ist damit praktisch ausgewertet; eine Optimierung der Apply-Ausführung wurde noch nicht vorgenommen.
+
+**Aktueller Architektur-Schwerpunkt – vorberechnete Zone-Capabilities:**
+
+- Da nicht alle Leuchten einer Hue-Zone als Symcon-Objekte vorhanden sind, müssen die Capabilities der vollständigen Zonenmitgliedschaft berücksichtigt werden.
+- Es soll geprüft werden, die Capabilities aller Zonenmitglieder bereits beim Inventory-/Capability-Update auszulesen und daraus aggregierte Zone-Capabilities zu bilden.
+- Apply könnte anschließend direkt auf diese vorbereiteten Daten zugreifen, statt die einzelnen Leuchten bei jedem Apply erneut von der Hue Bridge zu lesen.
+- Die Datenstruktur und die fachlichen Aggregationsregeln sind noch festzulegen. Grenzwerte dürfen nicht pauschal arithmetisch gemittelt werden.
+- Die bestehende Trennung zwischen statischen Capabilities und dynamischem Laufzeitstatus bleibt verbindlich.
+
+**Nächster konkreter Einstieg:**
+1. Bestehende Capability-Datenstruktur und den aktuellen Zonen-Verarbeitungspfad auf `feature/dev-environment` prüfen.
+2. Speicherstruktur für aggregierte Zone-Capabilities gemeinsam festlegen.
+3. Aggregationsregeln für Helligkeitsgrenzen, Farbtemperatur, Farbraum und unterstützte Funktionen fachlich definieren.
+4. Aktualisierungs- und Neuberechnungszeitpunkt bei Änderungen der Zonenmitgliedschaft festlegen.
+5. Erst nach gemeinsamer Freigabe die Implementierung planen.
+
+---
+
+### 1.0a Vorherige Arbeitssitzung – 27.12.2026
 
 **HueInventory – manueller und zyklischer Start neu aufgestellt; abschließender Symbox-Test noch offen.**
 
@@ -4581,3 +4612,67 @@ Das Modul `HW20_HueBridge` und dessen `module.php` wurden nicht geändert.
 7. Danach den Tagesaufruf über `RequestAction()` separat testen.
 
 **Noch nicht verifiziert:** PHP-Syntaxprüfung, PHPStan/PHPUnit und Symbox-Laufzeittest. Die Script-ID muss installationsabhängig eingetragen werden. Die bestehende APIResponse-Synchronisierungsgrenze bei unabhängigen parallelen API-Aufrufen bleibt bestehen.
+
+
+## 79. Apply-Zeitmessung und vorberechnete Zone-Capabilities
+
+**Stand: 28.12.2026 – Zeitinstrumentierung eingecheckt und auf der Symbox praktisch ausgewertet; Zone-Capability-Erweiterung noch nicht beschlossen oder implementiert.**
+
+### 79.1 Apply-Zeitmessung
+
+Zur Ursachenanalyse der Apply-Laufzeit wurde eine detaillierte Zeitmessung ergänzt. Erfasst werden:
+
+- Gesamtdauer von `ApplyScene()`
+- Vorbereitungs-, initiale Speicher- und Fortschrittsspeicherzeiten
+- Ausführungsdauer jedes Teilnehmers
+- Hue-API-Anfragezeiten einschließlich DNS, Verbindungsaufbau, TLS und Datenübertragung
+- Dauer der vorhandenen Stabilisierungspausen
+- Einzelzeiten der Zonenverarbeitung einschließlich Gruppen-/Gerätelisten- und Capability-Lesevorgängen sowie Anzahl der Capability-Abfragen
+
+Die Instrumentierung wurde auf `feature/dev-environment` eingecheckt. Die bestehende Ausführungsreihenfolge, API-Aufrufe und Wartezeiten wurden nicht verändert.
+
+### 79.2 Symbox-Auswertung vom 28.12.2026
+
+Getestet wurde die Szene `HW20_PH-Wzi-complete`, Slot 2, Szenenvariable 59210.
+
+- Gesamtdauer: ca. 12.648 ms
+- Erfolgreiche Teilnehmer: 11
+- Fehlgeschlagene Teilnehmer: 3
+- Vorbereitung: ca. 1,9 ms
+- Initiales Speichern: ca. 1,1 ms
+- Fortschrittsspeicherung insgesamt: ca. 40,1 ms
+- Teilnehmerausführung: ca. 12.604 ms
+
+Die Protokollierung verursacht nur einen geringen Zeitaufwand. Die Laufzeit entsteht überwiegend während der Teilnehmerausführung.
+
+Zwei Teilnehmer enthielten jeweils die bereits vorhandene Stabilisierungspause von ca. 2 Sekunden.
+
+Bei der Zone `Z-WziDeckeQLights` betrug die Laufzeit ca. 3.408 ms. Davon entfielen ca. 2.000 ms auf die Stabilisierung und ca. 1.228 ms auf Gruppen-/Capability-Lesevorgänge. Es wurden vier Leuchten-Capabilities einzeln gelesen. Die anschließende Validierung scheiterte, weil eine erforderliche minimale Helligkeitsgrenze fehlte bzw. ungültig war.
+
+Zwei weitere Hue-Teilnehmer meldeten HTTP 207 mit `communication_error`. Die übrigen Teilnehmer wurden weiterverarbeitet.
+
+### 79.3 Architekturüberlegung: vorberechnete Zone-Capabilities
+
+Nicht alle Leuchten einer Hue-Zone sind als eigene Symcon-Objekte vorhanden. Für die Zonensteuerung müssen trotzdem die Capabilities der vollständigen Hue-Zonenmitgliedschaft berücksichtigt werden.
+
+Als Weiterentwicklung soll geprüft werden, die Capabilities aller Zonenmitglieder bereits beim Inventory-/Capability-Update zu ermitteln und daraus aggregierte Zone-Capabilities zu bilden.
+
+Ziel ist, dass Apply später direkt auf die vorbereiteten Zone-Capabilities zugreifen kann, ohne die einzelnen Leuchten bei jedem Apply erneut von der Hue Bridge lesen zu müssen.
+
+Dabei gelten folgende Leitlinien:
+
+- Die vollständige Hue-Zonenmitgliedschaft ist maßgeblich, nicht nur die Menge der angelegten Symcon-Objekte.
+- Die aggregierten Daten sollen zentral im bestehenden Capability-Datenbestand abgelegt werden. Die konkrete Struktur ist noch festzulegen.
+- Grenzwerte dürfen nicht pauschal arithmetisch gemittelt werden. Die Aggregationsregeln müssen je Capability fachlich definiert werden.
+- Die Trennung zwischen statischen Capabilities und dynamischem Laufzeitstatus (z. B. Ein/Aus, aktuelle Helligkeit, aktueller Mirek-Wert und Farbmodus) bleibt bestehen.
+- Bei Änderungen der Zonenmitgliedschaft müssen die abgeleiteten Zone-Capabilities neu ermittelt werden.
+
+**Status:** Architekturvorschlag. Datenstruktur und Aggregationsregeln sind noch gemeinsam festzulegen. Noch keine Implementierung freigegeben.
+
+### 79.4 Nächste Arbeitsschritte
+
+1. Bestehende Capability-Datenstruktur und den aktuellen Zonen-Verarbeitungspfad im GitHub-Quellcode prüfen.
+2. Datenstruktur für aggregierte Zone-Capabilities gemeinsam festlegen.
+3. Fachliche Aggregationsregeln für Helligkeitsgrenzen, Farbtemperatur, Farbraum und unterstützte Funktionen definieren.
+4. Festlegen, wann die Aggregation beim Inventory-/Capability-Update neu berechnet wird.
+5. Erst nach gemeinsamer Freigabe die Implementierung planen.
