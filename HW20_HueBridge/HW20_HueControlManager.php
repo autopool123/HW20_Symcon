@@ -491,10 +491,15 @@ class HW20_HueControlManager
             );
             $ZoneTiming['light_capability_read_count']++;
             if (empty($LightResult['ok'])) {
+                $ZoneTiming['total_ms'] = round((hrtime(true) - $ZoneStarted) / 1_000_000, 2);
                 return $this->Failure(
                     'read_capabilities',
                     'Fähigkeiten einer Gruppenlampe konnten nicht ermittelt werden.',
-                    ['resource_id' => $LightID, 'details' => $LightResult]
+                    [
+                        'resource_id' => $LightID,
+                        'details' => $LightResult,
+                        'timing' => $ZoneTiming
+                    ]
                 );
             }
             $Capabilities[$LightID] = $this->ExtractCapabilities($BridgeKey, $LightResult['resource']);
@@ -505,7 +510,13 @@ class HW20_HueControlManager
             return $this->Failure(
                 'validate_capabilities',
                 'Gruppenbefehl wegen fehlender oder nicht unterstützter Funktionen abgebrochen.',
-                ['problems' => $CapabilityProblems, 'light_count' => count($Capabilities)]
+                [
+                    'problems' => $CapabilityProblems,
+                    'light_count' => count($Capabilities),
+                    'timing' => $ZoneTiming + [
+                        'total_ms' => round((hrtime(true) - $ZoneStarted) / 1_000_000, 2)
+                    ]
+                ]
             );
         }
 
@@ -553,7 +564,11 @@ class HW20_HueControlManager
                 return $this->Failure(
                     'validate_limits',
                     $LimitResult['error'] ?? 'Gemeinsame Grenzwerte konnten nicht ermittelt werden.',
-                    $LimitResult
+                    $LimitResult + [
+                        'timing' => $ZoneTiming + [
+                            'total_ms' => round((hrtime(true) - $ZoneStarted) / 1_000_000, 2)
+                        ]
+                    ]
                 );
             }
 
