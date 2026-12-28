@@ -133,6 +133,7 @@ class HW20_TeachManager
         ?string $SceneName,
         ?int $Slot
     ): array {
+        $ApplyStarted = hrtime(true);
         $Result = [
             'ok' => false,
             'created' => false,
@@ -1500,6 +1501,7 @@ class HW20_TeachManager
 
             // Hue-Teilnehmer: ausschließlich über die bestehende sichere Steuerung.
             foreach ($Plan['hue_instructions'] as $Instruction) {
+                $ParticipantStarted = hrtime(true);
                 $Desired = $Instruction['desired_state'];
                 $IsOn = (int)$Desired['status'] === 1;
                 $Settings = ['on' => $IsOn];
@@ -1548,6 +1550,12 @@ class HW20_TeachManager
                     ];
                 }
 
+                $LastResultIndex = array_key_last($Plan['execution']['results']);
+                if ($LastResultIndex !== null) {
+                    $Plan['execution']['results'][$LastResultIndex]['duration_ms'] =
+                        round((hrtime(true) - $ParticipantStarted) / 1_000_000, 2);
+                }
+
                 // Fortschritt nach jedem Teilnehmer sichern.
                 SetValueString(
                     $InstructionVariableID,
@@ -1557,6 +1565,7 @@ class HW20_TeachManager
 
             // Andere HW20-Teilnehmer (insbesondere KNX): ausschließlich RequestAction.
             foreach ($Plan['other_instructions'] as $Instruction) {
+                $ParticipantStarted = hrtime(true);
                 try {
                     if (!function_exists('RequestAction')) {
                         throw new RuntimeException('RequestAction() ist in dieser Symcon-Umgebung nicht verfügbar.');
@@ -1590,6 +1599,12 @@ class HW20_TeachManager
                     ];
                 }
 
+                $LastResultIndex = array_key_last($Plan['execution']['results']);
+                if ($LastResultIndex !== null) {
+                    $Plan['execution']['results'][$LastResultIndex]['duration_ms'] =
+                        round((hrtime(true) - $ParticipantStarted) / 1_000_000, 2);
+                }
+
                 SetValueString(
                     $InstructionVariableID,
                     json_encode($Plan, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
@@ -1597,6 +1612,7 @@ class HW20_TeachManager
             }
 
             $Plan['execution']['completed_at'] = date('Y-m-d H:i:s');
+            $Plan['execution']['duration_ms'] = round((hrtime(true) - $ApplyStarted) / 1_000_000, 2);
         }
 
         $FinalJSON = json_encode(
