@@ -335,6 +335,14 @@ class HW20_HueControlManager
      */
     public function SetRoomOrZoneSafe(int $GroupObjectID, array $Settings): array
     {
+        $ZoneStarted = hrtime(true);
+        $ZoneTiming = [
+            'group_read_ms' => 0.0,
+            'device_list_read_ms' => 0.0,
+            'light_capability_reads_ms' => 0.0,
+            'light_capability_read_count' => 0
+        ];
+
         if ($GroupObjectID <= 0) {
             return $this->Failure('validate_input', 'Ungültige GroupObjectID.');
         }
@@ -391,9 +399,14 @@ class HW20_HueControlManager
             return $this->Failure('validate_settings', $Build['error'] ?? 'Ungültige Einstellungen.');
         }
 
+        $ReadStarted = hrtime(true);
         $GroupResult = $this->ReadResource($BridgeKey, $ResourceType, $ResourceID);
+        $ZoneTiming['group_read_ms'] = round((hrtime(true) - $ReadStarted) / 1_000_000, 2);
         if (empty($GroupResult['ok'])) {
-            return $this->Failure('read_group', 'Hue-Zone konnte nicht gelesen werden.', $GroupResult);
+            return $this->Failure('read_group', 'Hue-Zone konnte nicht gelesen werden.', [
+                'result' => $GroupResult,
+                'timing' => $ZoneTiming
+            ]);
         }
 
         $Group = $GroupResult['resource'];
@@ -422,7 +435,9 @@ class HW20_HueControlManager
         // Hue-Zonen enthalten direkte Light-Referenzen. Die Auflösung bleibt
         // defensiv auch für Device-Referenzen, falls die Hue-API sie liefert.
         if ($DeviceIDs !== []) {
+            $ReadStarted = hrtime(true);
             $DevicesResult = $this->HueApi->HueRequest($BridgeKey, 'GET', 'device');
+            $ZoneTiming['device_list_read_ms'] = round((hrtime(true) - $ReadStarted) / 1_000_000, 2);
             if (empty($DevicesResult['ok'])) {
                 return $this->Failure('read_devices', 'Hue-Devices konnten nicht gelesen werden.', $DevicesResult);
             }
@@ -468,7 +483,13 @@ class HW20_HueControlManager
 
         $Capabilities = [];
         foreach ($LightIDs as $LightID) {
+            $ReadStarted = hrtime(true);
             $LightResult = $this->ReadResource($BridgeKey, 'light', $LightID);
+            $ZoneTiming['light_capability_reads_ms'] += round(
+                (hrtime(true) - $ReadStarted) / 1_000_000,
+                2
+            );
+            $ZoneTiming['light_capability_read_count']++;
             if (empty($LightResult['ok'])) {
                 return $this->Failure(
                     'read_capabilities',
@@ -552,8 +573,11 @@ class HW20_HueControlManager
             $EffectiveBuild['changes']
         );
 
+        $ZoneTiming['total_ms'] = round((hrtime(true) - $ZoneStarted) / 1_000_000, 2);
+
         return [
             'ok' => !empty($WriteResult['ok']),
+            'timing' => $ZoneTiming,
             'step' => 'write_group',
             'bridge_key' => $BridgeKey,
             'group_object_id' => $GroupObjectID,
