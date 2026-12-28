@@ -124,6 +124,7 @@ class HW20_HueControlManager
             return $this->Failure('validate_settings', "'on' muss true oder false sein.");
         }
 
+        $PowerStarted = hrtime(true);
         if ($On) {
             $PowerResult = $this->ProcessPowerSupplies($ObjectID, true);
             $HueResult = $HueAction();
@@ -143,9 +144,12 @@ class HW20_HueControlManager
             }
         }
 
+        $PowerDurationMs = (hrtime(true) - $PowerStarted) / 1_000_000;
+
         return [
             'ok' => !empty($HueResult['ok']) && !empty($PowerResult['ok']),
             'step' => 'power_and_hue',
+            'power_duration_ms' => round($PowerDurationMs, 2),
             'object_id' => $ObjectID,
             'requested_on' => $On,
             'power_supplies' => $PowerResult,
@@ -194,6 +198,7 @@ class HW20_HueControlManager
         $Items = [];
         $Errors = [];
         $SwitchedOn = false;
+        $StabilizationMs = 0.0;
 
         foreach ($Supplies as $Index => $Supply) {
             $Item = [
@@ -288,7 +293,9 @@ class HW20_HueControlManager
         // abgesetzt wurden. Ein Fehler dabei wird ebenfalls separat gemeldet.
         if ($On && $SwitchedOn) {
             try {
+                $StabilizationStarted = hrtime(true);
                 IPS_Sleep(2000);
+                $StabilizationMs = (hrtime(true) - $StabilizationStarted) / 1_000_000;
             } catch (Throwable $e) {
                 $Errors[] = [
                     'index' => null,
@@ -301,6 +308,7 @@ class HW20_HueControlManager
         return [
             'ok' => $Errors === [],
             'requested_state' => $On,
+            'stabilization_ms' => round($StabilizationMs, 2),
             'items' => $Items,
             'changed_count' => count(array_filter(
                 $Items,
