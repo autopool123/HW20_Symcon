@@ -142,12 +142,14 @@ class HW20_HueApi
             $Headers[] = 'Content-Type: application/json';
         }
 
+        $RequestStarted = hrtime(true);
         $Response = $this->ExecuteHttpRequest(
             $URL,
             $Method,
             $Headers,
             $Body
         );
+        $RequestDurationMs = (hrtime(true) - $RequestStarted) / 1_000_000;
 
         $Raw = $Response['raw'];
         $CurlError = $Response['error'];
@@ -216,7 +218,15 @@ class HW20_HueApi
                 : [],
             'errors' => $Errors,
             'error' => $ErrorText,
-            'raw' => (string)$Raw
+            'raw' => (string)$Raw,
+            'timing' => [
+                'request_total_ms' => round($RequestDurationMs, 2),
+                'dns_ms' => $Response['timing']['dns_ms'] ?? null,
+                'connect_ms' => $Response['timing']['connect_ms'] ?? null,
+                'tls_ms' => $Response['timing']['tls_ms'] ?? null,
+                'start_transfer_ms' => $Response['timing']['start_transfer_ms'] ?? null,
+                'curl_total_ms' => $Response['timing']['curl_total_ms'] ?? null
+            ]
         ];
     }
 
@@ -245,7 +255,8 @@ class HW20_HueApi
             return [
                 'raw' => $Response['raw'] ?? false,
                 'http_code' => (int)($Response['http_code'] ?? 0),
-                'error' => (string)($Response['error'] ?? '')
+                'error' => (string)($Response['error'] ?? ''),
+                'timing' => null
             ];
         }
 
@@ -278,19 +289,30 @@ class HW20_HueApi
 
         curl_setopt_array($Curl, $Options);
 
+        $CurlStarted = hrtime(true);
         $Raw = curl_exec($Curl);
+        $CurlInfo = curl_getinfo($Curl);
+        $CurlDurationMs = (hrtime(true) - $CurlStarted) / 1_000_000;
         $CurlError = curl_error($Curl);
-        $HttpCode = (int)curl_getinfo(
-            $Curl,
-            CURLINFO_HTTP_CODE
-        );
+        $HttpCode = (int)($CurlInfo['http_code'] ?? 0);
+
+        $ConnectMs = (float)($CurlInfo['connect_time'] ?? 0) * 1000;
+        $TlsMs = max(0.0, ((float)($CurlInfo['appconnect_time'] ?? 0) - (float)($CurlInfo['connect_time'] ?? 0)) * 1000);
+        $Timing = [
+            'dns_ms' => round((float)($CurlInfo['namelookup_time'] ?? 0) * 1000, 2),
+            'connect_ms' => round($ConnectMs, 2),
+            'tls_ms' => round($TlsMs, 2),
+            'start_transfer_ms' => round((float)($CurlInfo['starttransfer_time'] ?? 0) * 1000, 2),
+            'curl_total_ms' => round((float)($CurlInfo['total_time'] ?? ($CurlDurationMs / 1000)) * 1000, 2)
+        ];
 
         unset($Curl);
 
         return [
             'raw' => $Raw,
             'http_code' => $HttpCode,
-            'error' => $CurlError
+            'error' => $CurlError,
+            'timing' => $Timing
         ];
     }
 
