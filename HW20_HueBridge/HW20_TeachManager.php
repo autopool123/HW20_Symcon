@@ -987,6 +987,7 @@ class HW20_TeachManager
         string $Mode
     ): array {
         $ApplyStarted = hrtime(true);
+        $PrepareStarted = $ApplyStarted;
         $Result = [
             'ok' => false,
             'saved' => false,
@@ -1444,6 +1445,12 @@ class HW20_TeachManager
                 'errors' => $Errors,
                 'warnings' => $Warnings
             ],
+            'timing' => [
+                'prepare_duration_ms' => null,
+                'initial_save_ms' => null,
+                'participant_execution_ms' => 0.0,
+                'progress_save_ms' => 0.0
+            ],
             'execution' => [
                 'executed' => false,
                 'executed_at' => null,
@@ -1453,6 +1460,12 @@ class HW20_TeachManager
                 'results' => []
             ]
         ];
+
+        // Vorbereitung und initiales Speichern getrennt messen.
+        $Plan['timing']['prepare_duration_ms'] = round(
+            (hrtime(true) - $PrepareStarted) / 1_000_000,
+            2
+        );
 
         // Der validierte Plan wird vor jeder möglichen Aktion dauerhaft abgelegt.
         $PlanJSON = json_encode(
@@ -1465,7 +1478,12 @@ class HW20_TeachManager
         }
 
         try {
+            $InitialSaveStarted = hrtime(true);
             SetValueString($InstructionVariableID, $PlanJSON);
+            $Plan['timing']['initial_save_ms'] = round(
+                (hrtime(true) - $InitialSaveStarted) / 1_000_000,
+                2
+            );
         } catch (Throwable $Exception) {
             $Result['message'] = 'Apply-Plan konnte nicht in InstructionJson gespeichert werden: ' . $Exception->getMessage();
             return $Result;
@@ -1552,14 +1570,20 @@ class HW20_TeachManager
 
                 $LastResultIndex = array_key_last($Plan['execution']['results']);
                 if ($LastResultIndex !== null) {
-                    $Plan['execution']['results'][$LastResultIndex]['duration_ms'] =
-                        round((hrtime(true) - $ParticipantStarted) / 1_000_000, 2);
+                    $ParticipantDuration = round((hrtime(true) - $ParticipantStarted) / 1_000_000, 2);
+                    $Plan['execution']['results'][$LastResultIndex]['duration_ms'] = $ParticipantDuration;
+                    $Plan['timing']['participant_execution_ms'] += $ParticipantDuration;
                 }
 
                 // Fortschritt nach jedem Teilnehmer sichern.
+                $ProgressSaveStarted = hrtime(true);
                 SetValueString(
                     $InstructionVariableID,
                     json_encode($Plan, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                );
+                $Plan['timing']['progress_save_ms'] += round(
+                    (hrtime(true) - $ProgressSaveStarted) / 1_000_000,
+                    2
                 );
             }
 
@@ -1601,13 +1625,19 @@ class HW20_TeachManager
 
                 $LastResultIndex = array_key_last($Plan['execution']['results']);
                 if ($LastResultIndex !== null) {
-                    $Plan['execution']['results'][$LastResultIndex]['duration_ms'] =
-                        round((hrtime(true) - $ParticipantStarted) / 1_000_000, 2);
+                    $ParticipantDuration = round((hrtime(true) - $ParticipantStarted) / 1_000_000, 2);
+                    $Plan['execution']['results'][$LastResultIndex]['duration_ms'] = $ParticipantDuration;
+                    $Plan['timing']['participant_execution_ms'] += $ParticipantDuration;
                 }
 
+                $ProgressSaveStarted = hrtime(true);
                 SetValueString(
                     $InstructionVariableID,
                     json_encode($Plan, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                );
+                $Plan['timing']['progress_save_ms'] += round(
+                    (hrtime(true) - $ProgressSaveStarted) / 1_000_000,
+                    2
                 );
             }
 
@@ -1627,7 +1657,12 @@ class HW20_TeachManager
         }
 
         try {
+            $FinalSaveStarted = hrtime(true);
             SetValueString($InstructionVariableID, $FinalJSON);
+            $FinalSaveDurationMs = round(
+                (hrtime(true) - $FinalSaveStarted) / 1_000_000,
+                2
+            );
         } catch (Throwable $Exception) {
             $Result['ok'] = false;
             $Result['message'] = 'Ausführung abgeschlossen, aber InstructionJson konnte nicht final gespeichert werden: ' . $Exception->getMessage();
@@ -1636,6 +1671,9 @@ class HW20_TeachManager
         }
 
         $Result['plan'] = $Plan;
+        $Result['timing'] = [
+            'final_save_ms' => $FinalSaveDurationMs ?? null
+        ];
         $Result['ok'] = $Mode === 'dry_run'
             || $Plan['execution']['failure_count'] === 0;
         $Result['message'] = $Mode === 'dry_run'
