@@ -330,8 +330,9 @@ class HW20_HueControlManager
      * Steuert eine Hue-Zone anhand der Symcon-Objekt-ID.
      *
      * InhibitLimits ist eine optionale Zoneneinstellung in deren HueData:
-     * - true oder nicht vorhanden: keine automatische Min-/Max-Anpassung
-     * - false: gemeinsame Min-/Max-Grenzen der enthaltenen Lampen anwenden
+     * - true oder nicht vorhanden: Sollwerte technisch validieren und direkt
+     *   an grouped_light senden; keine Zonen-/Lampenabfragen oder Limitprüfung.
+     * - false: bisherige Capability-Prüfung und gemeinsame Min-/Max-Grenzen.
      */
     public function SetRoomOrZoneSafe(int $GroupObjectID, array $Settings): array
     {
@@ -397,6 +398,42 @@ class HW20_HueControlManager
         $Build = $this->BuildChanges($Settings);
         if (empty($Build['ok'])) {
             return $this->Failure('validate_settings', $Build['error'] ?? 'Ungültige Einstellungen.');
+        }
+
+        // Optimierter Gruppenpfad: Die Hue-Bridge übernimmt die Umsetzung
+        // innerhalb der individuellen Fähigkeiten der Zonenmitglieder.
+        // BuildChanges() prüft zuvor ausschließlich die technischen API-Wertebereiche.
+        // Deshalb sind weder ein Lesen der Zone noch Einzelabfragen der Lampen nötig.
+        if ($InhibitLimits) {
+            $WriteStarted = hrtime(true);
+            $WriteResult = $this->HueApi->HueRequest(
+                $BridgeKey,
+                'PUT',
+                'grouped_light/' . rawurlencode($GroupedLightID),
+                $Build['changes']
+            );
+
+            $ZoneTiming['total_ms'] = round((hrtime(true) - $ZoneStarted) / 1_000_000, 2);
+
+            return [
+                'ok' => !empty($WriteResult['ok']),
+                'timing' => $ZoneTiming,
+                'step' => 'write_group',
+                'bridge_key' => $BridgeKey,
+                'group_object_id' => $GroupObjectID,
+                'resource_id' => $ResourceID,
+                'grouped_light_id' => $GroupedLightID,
+                'light_count' => null,
+                'resource_type' => $ResourceType,
+                'inhibit_limits' => true,
+                'requested_settings' => $Settings,
+                'effective_settings' => $Settings,
+                'adjustments' => [],
+                'capability_reads_skipped' => true,
+                'group_read_skipped' => true,
+                'write_duration_ms' => round((hrtime(true) - $WriteStarted) / 1_000_000, 2),
+                'write_result' => $WriteResult
+            ];
         }
 
         $ReadStarted = hrtime(true);
