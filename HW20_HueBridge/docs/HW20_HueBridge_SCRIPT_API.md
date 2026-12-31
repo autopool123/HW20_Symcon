@@ -501,3 +501,10 @@ Das Tages-Skript verwendet `RequestAction($InventoryUpdateVariableID, 1)`. Dadur
 Der normale Worker verwendet eine IP-Symcon-Semaphore, um parallele Ausführungen dieses Inventory-Workflows zu verhindern. Diese Sperre koordiniert nicht automatisch beliebige andere Skripte, die dieselbe `APIResponse`-Variable der Bridge-Instanz verwenden. Die bestehende gemeinsame APIResponse bleibt daher eine bekannte Synchronisierungsgrenze.
 
 Die Skripte sind im Repository angelegt bzw. aktualisiert. Eine lokale PHP-Syntaxprüfung, PHPStan/PHPUnit sowie die Einrichtung und ein Laufzeittest auf der Symbox sind noch durchzuführen. Insbesondere müssen die Script-ID im Action-Skript und die Trigger-Variable in IP-Symcon korrekt konfiguriert werden.
+
+
+## 4.8 Capability-Provider im Scene-Apply-Pfad
+
+Der Modulbefehl `apply_scene` übergibt dem `HW20_TeachManager` den Capability-Provider der Modulinstanz. Der TeachManager reicht diesen Provider bei `mode = execute` an den `HW20_HueControlManager` weiter. Damit verwendet die Einzellichtsteuerung innerhalb eines Szenenlaufs denselben zentral gespeicherten `HueCapabilities`-Bestand wie die direkten sicheren Steuerungsbefehle.
+
+Der zweite Konstruktorparameter des `HW20_TeachManager` ist optional (`?callable $CapabilityProvider = null`) und rückwärtskompatibel. Bestehende Aufrufe für Teach- und Leseoperationen müssen nicht geändert werden. Für den Apply-Execute-Pfad mit Hue-Einzellichtern muss der Provider übergeben werden; ohne Provider bricht die sichere Einzellichtsteuerung kontrolliert mit `step = read_capabilities` ab. Der Dry-Run benötigt den Provider nicht.
