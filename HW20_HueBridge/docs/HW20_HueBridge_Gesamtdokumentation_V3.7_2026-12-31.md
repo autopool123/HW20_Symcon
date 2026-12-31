@@ -3351,3 +3351,9 @@ Der vorherige Lauf mit `InhibitLimits = false` brach nach den bisherigen Live-Pr
 - Persistierte aggregierte Zone-Capabilities für den späteren `InhibitLimits = false`-Pfad separat entwerfen und implementieren. Die Aggregation muss die vollständige Hue-Zonenmitgliedschaft berücksichtigen und darf Grenzwerte nicht arithmetisch mitteln.
 
 Die zentrale Projektstatusdokumentation enthält die detaillierte technische Beschreibung und Testauswertung in Abschnitt 80.
+
+## E. Korrektur des Capability-Provider-Pfads im Scene Apply (31.12.2026)
+
+Bei der Analyse des Einzellichtfehlers im Szenenlauf wurde festgestellt, dass `HW20_TeachManager::ApplyScene()` den `HW20_HueControlManager` ohne Capability-Provider erzeugte. Der Modulbefehl `apply_scene` übergibt jetzt den zentralen Provider über `GetBridgeCapabilities()` an den TeachManager; dieser reicht ihn an den ControlManager weiter.
+
+Der TeachManager-Konstruktor hat dafür einen optionalen, rückwärtskompatiblen zweiten Parameter `?callable $CapabilityProvider = null`. Andere Teach- und Leseaufrufe bleiben unverändert. Dry-Run, Szenenvalidierung und Zonen-Fast-Path werden nicht verändert. Die Korrektur beseitigt die bekannte Ursache für den Provider-`null`-Fehler im ApplyScene-Ausführungspfad; der erfolgreiche Symbox-Retest steht noch aus. Siehe Projektstatus Abschnitt 81.
