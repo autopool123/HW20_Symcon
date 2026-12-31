@@ -1536,6 +1536,7 @@ class HW20_TeachManager
             $OffInstructions = [];
             $KeepOnSupplyIDs = [];
             $NewlyPoweredSupplyIDs = [];
+            $PreparedSupplyIDs = [];
 
             foreach ($Plan['hue_instructions'] as $Instruction) {
                 $ObjectID = (int)$Instruction['id_Symcon'];
@@ -1570,14 +1571,19 @@ class HW20_TeachManager
             foreach ($OnInstructions as $Instruction) {
                 $ObjectID = (int)$Instruction['id_Symcon'];
                 try {
-                    $PowerResult = $ControlManager->PreparePowerOn($ObjectID);
+                    $PowerResult = $ControlManager->PreparePowerOn(
+                        $ObjectID,
+                        array_map('intval', array_keys($PreparedSupplyIDs))
+                    );
                     $HueStageResults[$ObjectID]['power_on'] = $PowerResult;
                     foreach (($PowerResult['items'] ?? []) as $PowerItem) {
-                        if (($PowerItem['status'] ?? '') === 'switch_requested') {
-                            $SupplyID = (int)($PowerItem['symcon_id'] ?? 0);
-                            if ($SupplyID > 0) {
-                                $NewlyPoweredSupplyIDs[$SupplyID] = true;
-                            }
+                        $SupplyID = (int)($PowerItem['symcon_id'] ?? 0);
+                        $SupplyStatus = (string)($PowerItem['status'] ?? '');
+                        if ($SupplyID > 0 && $SupplyStatus === 'switch_requested') {
+                            $NewlyPoweredSupplyIDs[$SupplyID] = true;
+                            $PreparedSupplyIDs[$SupplyID] = true;
+                        } elseif ($SupplyID > 0 && $SupplyStatus === 'already_in_state') {
+                            $PreparedSupplyIDs[$SupplyID] = true;
                         }
                     }
                 } catch (Throwable $Exception) {
