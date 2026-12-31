@@ -133,7 +133,7 @@ $Request = [
 ];
 ```
 
-Die konkreten unterstützten Einstellungsfelder werden im ControlManager geprüft und anhand der tatsächlich unterstützten Hue-Funktionen validiert. Der ControlManager liest die benötigte Hue-Ressource live, prüft die Fähigkeiten und Grenzwerte und führt erst danach den Hue-Schreibzugriff aus. Bei Zonen werden die gemeinsamen Fähigkeiten und zulässigen Bereiche der beteiligten Leuchten berücksichtigt.
+Die konkreten unterstützten Einstellungsfelder werden im ControlManager zunächst technisch validiert. Bei Einzellichtern stammen die individuellen Fähigkeiten und Grenzwerte aus dem zentral gespeicherten `HueCapabilities`-Bestand; der Apply-Pfad führt dafür keinen Live-GET der Light-Ressource aus. Die gespeicherten individuellen Grenzen werden weiterhin angewendet. Fehlt der Capability-Datensatz oder ist er ungültig, wird der Schreibvorgang kontrolliert abgebrochen; es gibt keinen stillen Live-Fallback. Bei Zonen hängt das Verhalten von `HueData.InhibitLimits` ab (siehe Abschnitt 2.4.1).
 
 Die genaue Bedeutung und Einheit der Werte ist der Implementierung von `HW20_HueControlManager::BuildChanges()` und den zugehörigen Validierungen zu entnehmen. Unbekannte oder nicht unterstützte Einstellungen dürfen nicht als gültig vorausgesetzt werden.
 
@@ -191,13 +191,15 @@ $Request = [
 
 - `object_id`: positive Symcon-Objekt-ID einer bereits vorhandenen Hue-Zone.
 - `inhibit_limits`: Boolean oder `null`.
-  - `true`: keine gemeinsame Min-/Max-Anpassung durch den ControlManager.
-  - `false`: gemeinsame Min-/Max-Grenzen der beteiligten Lampen werden angewendet.
+  - `true`: technischer Payload-Aufbau und Wertebereichsprüfung; anschließend direkter PUT an `grouped_light`. Keine Live-Abfrage der Zone oder ihrer Lampen und keine Capability-/Grenzwertprüfung im Apply-Pfad. Die Hue Bridge entscheidet über die Umsetzung.
+  - `false`: bisheriger Prüfpfad mit Live-Abfrage der Zone und der beteiligten Lampen; gemeinsame Fähigkeiten und Min-/Max-Grenzen werden geprüft und angewendet.
   - `null`: Standardverhalten; entspricht aktuell `true`.
+
+Der aktuelle optimierte `true`-Pfad wurde am 31.12.2026 auf der Symbox für `Z-WziDeckeQLights` (Objekt-ID 20904) erfolgreich bestätigt: `group_read_ms = 0`, `light_capability_read_count = 0`, `step = write_group`, HTTP 200. Die vollständige persistierte Aggregation von Zone-Capabilities ist davon getrennt und noch nicht implementiert.
 
 Der Befehl akzeptiert ausschließlich Hue-Zonen, keine einzelnen Hue-Devices oder Räume. Die Methode prüft die vorhandene Objektkategorie, die direkte Stringvariable `HueData` sowie die Zonenidentität anhand von `resource_type`, `resource_id` und `grouped_light_id`. Es wird ausschließlich das Feld `InhibitLimits` geändert; alle übrigen HueData-Felder bleiben erhalten. Es findet keine Steuerung der Lampen und keine erneute Provisionierung statt.
 
-**Wichtiger Hinweis zum derzeitigen Steuerungsverhalten:** Bei `InhibitLimits = true` wird ein Mirek-Wert aktuell weiterhin gegen die individuellen Bereiche aller Zonenlampen geprüft. Liegt er außerhalb eines einzelnen Bereichs, wird der Gruppenbefehl derzeit abgebrochen. Diese Konfigurationsänderung ändert ausdrücklich nicht das Verhalten des ControlManagers; die Behandlung überschreitender Werte wird separat praktisch getestet.
+**Hinweis:** Die frühere Beschreibung einer individuellen Mirek-Prüfung bei `InhibitLimits = true` ist überholt. Der aktuelle `true`-Pfad sendet die technisch validierten Sollwerte unverändert an `grouped_light`; die Hue Bridge übernimmt die Umsetzung. `InhibitLimits` bleibt vorerst als Kompatibilitäts-/Testschalter erhalten. Eine spätere Entfernung erfolgt erst nach Abschluss der Tests.
 
 ### 2.5 Teach-Vorbereitung und Szenen
 
@@ -363,7 +365,7 @@ Datei: `HW20_HueBridge/HW20_HueControlManager.php`
 | `SetRoomOrZoneSafe(int $GroupObjectID, array $Settings): array` | Sichere Steuerung einer unterstützten Hue-Zone. |
 | `SetLightSafe(int $LightObjectID, array $Settings): array` | Fachmethode für die sichere Steuerung einer einzelnen Leuchte. |
 
-Der ControlManager ist die zentrale Sicherheitsinstanz für Steueraufträge. Er liest die relevanten Hue-Ressourcen live, validiert die unterstützten Funktionen und wendet die technischen Grenzen an, bevor ein Hue-Schreibzugriff erfolgt. Hue-Räume werden im aktuellen Stand nicht angesteuert; unterstützt sind einzelne Hue-Leuchten und Hue-Zonen.
+Der ControlManager ist die zentrale Steuerungsinstanz. Einzellichter verwenden die gespeicherten individuellen Fähigkeiten und Grenzwerte aus `HueCapabilities`; es erfolgt kein Live-GET der Light-Ressource im Apply-Pfad. Zonen verwenden bei `InhibitLimits = true` den direkten `grouped_light`-Schreibpfad ohne vorgelagerte Ressourcen- oder Capability-Abfragen. Bei `InhibitLimits = false` bleibt vorerst der bisherige Live-Prüfpfad aktiv. Hue-Räume werden nicht angesteuert; unterstützt sind einzelne Hue-Leuchten und Hue-Zonen.
 
 ### 4.5 HW20_HueCapabilityManager
 
