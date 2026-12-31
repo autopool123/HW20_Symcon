@@ -11,14 +11,19 @@ class HW20_HueControlManager
 {
     private HW20_HueApi $HueApi;
     private HW20_HueCapabilityManager $CapabilityManager;
+    private ?\\Closure $CapabilityProvider;
 
     public function __construct(
         HW20_HueApi $HueApi,
-        ?HW20_HueCapabilityManager $CapabilityManager = null
+        ?HW20_HueCapabilityManager $CapabilityManager = null,
+        ?callable $CapabilityProvider = null
     ) {
         $this->HueApi = $HueApi;
         $this->CapabilityManager = $CapabilityManager
             ?? new HW20_HueCapabilityManager();
+        $this->CapabilityProvider = $CapabilityProvider !== null
+            ? \\Closure::fromCallable($CapabilityProvider)
+            : null;
     }
 
     /**
@@ -687,18 +692,43 @@ class HW20_HueControlManager
             );
         }
 
-        $LightResult = $this->ReadResource($BridgeKey, 'light', $ResourceID);
-        if (empty($LightResult['ok'])) {
+        // Statische Fähigkeiten werden aus dem zentral gespeicherten
+        // HueCapabilities-Bestand gelesen. Ein Live-GET im Apply-Pfad ist
+        // ausdrücklich nicht vorgesehen. Fehlt der Cacheeintrag, wird
+        // kontrolliert abgebrochen; es erfolgt kein stiller Live-Fallback.
+        if ($this->CapabilityProvider === null) {
             return $this->Failure(
-                'read_light',
-                'Hue-Lampe konnte nicht gelesen werden.',
-                $LightResult
+                'read_capabilities',
+                'Der gespeicherte HueCapabilities-Bestand ist für die Einzellichtsteuerung nicht verfügbar.'
+            );
+        }
+
+        $CapabilityReadStarted = hrtime(true);
+        try {
+            $BridgeCapabilities = ($this->CapabilityProvider)($BridgeKey);
+        } catch (Throwable $Exception) {
+            return $this->Failure(
+                'read_capabilities',
+                'HueCapabilities für Bridge ' . $BridgeKey . ' konnten nicht gelesen werden: ' . $Exception->getMessage()
+            );
+        }
+
+        $StoredLights = $BridgeCapabilities['lights'] ?? null;
+        if (!is_array($StoredLights) || !isset($StoredLights[$ResourceID]) || !is_array($StoredLights[$ResourceID])) {
+            return $this->Failure(
+                'read_capabilities',
+                'Gespeicherte HueCapabilities für Light ' . $ResourceID . ' fehlen oder sind ungültig.',
+                ['bridge_key' => $BridgeKey, 'resource_id' => $ResourceID]
             );
         }
 
         $Capabilities = [
-            $ResourceID => $this->ExtractCapabilities($BridgeKey, $LightResult['resource'])
+            $ResourceID => $StoredLights[$ResourceID]
         ];
+        $CapabilityReadDurationMs = round(
+            (hrtime(true) - $CapabilityReadStarted) / 1_000_000,
+            2
+        );
 
         $CapabilityProblems = $this->ValidateCapabilities($Settings, $Capabilities);
         if ($CapabilityProblems !== []) {
@@ -745,6 +775,9 @@ class HW20_HueControlManager
             'requested_settings' => $Settings,
             'effective_settings' => $EffectiveSettings,
             'adjustments' => $LimitResult['adjustments'],
+            'capability_source' => 'stored_hue_capabilities',
+            'capability_read_skipped' => false,
+            'capability_lookup_ms' => $CapabilityReadDurationMs,
             'write_result' => $WriteResult
         ];
     }
