@@ -4745,3 +4745,34 @@ Der gesamte Szenenlauf meldete 12 erfolgreiche und 2 fehlgeschlagene Teilnehmer.
 5. Erst nach erfolgreichem Test die weitere Vereinheitlichung und spätere Entfernung von `InhibitLimits` bewerten.
 
 **Abgrenzung:** Persistierte aggregierte Zone-Capabilities (vollständige Hue-Zonenmitgliedschaft, gemeinsame Helligkeits- und Mirek-Bereiche sowie weitere gemeinsame Fähigkeiten) sind noch nicht implementiert. Die erfolgreiche `InhibitLimits = true`-Optimierung benötigt diese Aggregation nicht.
+
+### 81. Capability-Provider im Scene-Apply-Pfad (31.12.2026)
+
+Bei der Analyse der Symbox-Fehler `Der gespeicherte HueCapabilities-Bestand ist für die Einzellichtsteuerung nicht verfügbar.` wurde eine zusätzliche Instanziierung des `HW20_HueControlManager` im Ausführungspfad von `HW20_TeachManager::ApplyScene()` gefunden. Diese Instanz wurde bislang nur mit der Hue API erzeugt und erhielt keinen Capability-Provider.
+
+#### 81.1 Korrektur
+
+- `HW20_TeachManager` besitzt jetzt einen optionalen zweiten Konstruktorparameter `?callable $CapabilityProvider = null` und speichert ihn als Closure.
+- Der Modulbefehl `apply_scene` übergibt den Provider über `GetBridgeCapabilities()`.
+- `ApplyScene()` reicht den Provider bei der Erzeugung des `HW20_HueControlManager` weiter.
+- Bestehende Teach-, Vorbereitungs- und Leseaufrufe bleiben durch den optionalen Parameter rückwärtskompatibel.
+- Dry-Run-Verhalten, Szenenvalidierung, Ausführungsreihenfolge und Zonen-Fast-Path werden durch diese Änderung nicht verändert.
+
+Damit greift auch der Scene-Apply-Einzellichtpfad auf den zentralen gespeicherten `HueCapabilities`-Bestand zu. Ein Live-Fallback wird weiterhin nicht eingeführt.
+
+#### 81.2 Geänderte Dateien
+
+- `HW20_HueBridge/HW20_TeachManager.php`
+- `HW20_HueBridge/module.php`
+- `HW20_HueBridge/docs/HW20_HueBridge_SCRIPT_API.md`
+- `HW20_HueBridge/docs/HW20_PROJEKTSTATUS.md`
+- `HW20_HueBridge/docs/HW20_HueBridge_Gesamtdokumentation_V3.7_2026-12-31.md`
+
+#### 81.3 Noch ausstehende Verifikation
+
+1. PHP-Syntaxprüfung und PHPStan.
+2. PHPUnit.
+3. Symbox-Test des bisherigen Szenenlaufs mit Hue-Einzellichtern; erwartet wird, dass die Einzellicht-Aufrufe den gespeicherten Capability-Bestand verwenden und nicht mehr mit Provider-`null` abbrechen.
+4. Kontrolle der Ergebnisfelder `capability_source = stored_hue_capabilities` und `stored_capabilities_used = true` für erfolgreiche Einzellicht-Aufrufe.
+
+Die Änderung ist eine gezielte Weitergabe des bereits vorhandenen Providers. Sie ändert weder die Capability-Datenstruktur noch die Zuständigkeit für deren Speicherung.
