@@ -20,11 +20,17 @@ class HW20_TeachManager
 {
     private HW20_GroupManager $GroupManager;
     private ?HW20_HueApi $HueApi;
+    private ?\\Closure $CapabilityProvider;
 
-    public function __construct(?HW20_HueApi $HueApi = null)
-    {
+    public function __construct(
+        ?HW20_HueApi $HueApi = null,
+        ?callable $CapabilityProvider = null
+    ) {
         $this->GroupManager = new HW20_GroupManager();
         $this->HueApi = $HueApi;
+        $this->CapabilityProvider = $CapabilityProvider !== null
+            ? \\Closure::fromCallable($CapabilityProvider)
+            : null;
     }
 
     /**
@@ -1512,7 +1518,7 @@ class HW20_TeachManager
                 return $Result;
             }
             $ControlManager = $HueApi !== null
-                ? new HW20_HueControlManager($HueApi)
+                ? new HW20_HueControlManager($HueApi, null, $this->CapabilityProvider)
                 : null;
             $Plan['execution']['executed'] = true;
             $Plan['execution']['executed_at'] = date('Y-m-d H:i:s');
