@@ -135,6 +135,8 @@ $Request = [
 
 Die konkreten unterstützten Einstellungsfelder werden im ControlManager zunächst technisch validiert. Bei Einzellichtern stammen die individuellen Fähigkeiten und Grenzwerte aus dem zentral gespeicherten `HueCapabilities`-Bestand; der Apply-Pfad führt dafür keinen Live-GET der Light-Ressource aus. Die gespeicherten individuellen Grenzen werden weiterhin angewendet. Fehlt der Capability-Datensatz oder ist er ungültig, wird der Schreibvorgang kontrolliert abgebrochen; es gibt keinen stillen Live-Fallback. Bei Zonen hängt das Verhalten von `HueData.InhibitLimits` ab (siehe Abschnitt 2.4.1).
 
+**Neuversorgung eines Einzellichts:** Wenn beim Einschalten mindestens eine zugeordnete Versorgung tatsächlich von AUS auf EIN geschaltet wurde, wartet die Steuerung zunächst die vorhandene Stabilisierungszeit von zwei Sekunden ab. Anschließend sendet sie ausschließlich für dieses neu versorgte Einzellicht einen separaten Hue-OFF-Befehl und danach den eigentlichen ON-Befehl gemeinsam mit den gewünschten Helligkeits- und Farbparametern. Ist keine Versorgung neu eingeschaltet worden, wird kein zusätzlicher OFF-Befehl gesendet. Für Hue-Zonen wird dieser Vorab-OFF bewusst nicht verwendet, da er auch bereits versorgte Zonenmitglieder ausschalten könnte. Das Ergebnis enthält `pre_power_on_off_attempted` und `pre_power_on_off`.
+
 Die genaue Bedeutung und Einheit der Werte ist der Implementierung von `HW20_HueControlManager::BuildChanges()` und den zugehörigen Validierungen zu entnehmen. Unbekannte oder nicht unterstützte Einstellungen dürfen nicht als gültig vorausgesetzt werden.
 
 **Empfehlung:** Für neue aufrufende Scripte `set_power_safe` verwenden. Die expliziten Einzellicht-/Zonenbefehle bleiben für Kompatibilität und gezielte Aufrufe bestehen.
