@@ -4811,3 +4811,54 @@ Der Vorab-OFF ist ein zusätzlicher Hue-API-Schreibzugriff und wird bewusst nur 
 5. Ergebnisfelder `pre_power_on_off_attempted` und `pre_power_on_off` prüfen.
 
 **Noch offen:** PHP-Syntaxprüfung, PHPStan/PHPUnit und kontrollierter Symbox-Test. Die Änderung ist auf GitHub eingecheckt; ein erfolgreicher Laufzeittest wird damit ausdrücklich noch nicht behauptet.
+
+
+## 83. Phasenorientierte Hue-Scene-Apply-Ausführung (31.12.2026)
+
+**Stand: Implementierung auf `feature/dev-environment`; Syntax-, PHPStan-/PHPUnit- und Symbox-Verifikation stehen noch aus.**
+
+### 83.1 Ziel und Ausführungsreihenfolge
+
+Die bisherige Verarbeitung führte pro Hue-Teilnehmer zunächst die Versorgung und unmittelbar danach den Hue-Befehl aus. Dadurch konnten sich Stabilisierungszeiten und Hue-Schreibzugriffe über die Teilnehmer hinweg wiederholen. Die Apply-Ausführung wurde deshalb in gemeinsame Phasen umgestellt:
+
+1. **Versorgungen der ON-Ziele einschalten.** Alle Versorgungen, die für mindestens ein ON-Ziel benötigt werden, werden vorbereitet. Gemeinsame Versorgungsobjekte werden innerhalb des Szenenlaufs dedupliziert. In dieser Phase wird noch nicht gewartet.
+2. **OFF-Ziele ausschalten.** Alle OFF-Ziele erhalten sofort ihren Hue-OFF-Befehl. Erst nach erfolgreichem Hue-OFF werden ihre nicht gemeinsam mit ON-Zielen benötigten Versorgungen ausgeschaltet. Für OFF ist keine eigene Stabilisierungswartezeit vorgesehen.
+3. **Gemeinsame Stabilisierung.** Nur wenn mindestens eine Versorgung tatsächlich von AUS auf EIN geschaltet wurde, wird einmalig für den gesamten Szenenlauf zwei Sekunden gewartet.
+4. **ON-Ziele einschalten.** Danach werden alle ON-Ziele mit ihren vollständigen Szenenparametern (Helligkeit, XY-Farbe bzw. Farbtemperatur) angesteuert. Für neu versorgte Einzellichter wird vor dem abschließenden ON zusätzlich ein gezielter Hue-OFF gesendet. Für Zonen erfolgt kein Vorab-Gruppen-OFF.
+
+### 83.2 Sonderfall gemeinsam genutzter Versorgungen
+
+Die Versorgungs-IDs aller ON-Ziele werden vor der OFF-Phase ermittelt. Eine Versorgung, die mindestens ein ON-Ziel benötigt, wird beim Abschalten eines OFF-Ziels nicht ausgeschaltet. Dadurch kann ein OFF-Ziel keine Versorgung wegnehmen, die ein anderes Szenenmitglied zum Einschalten benötigt.
+
+Wenn eine solche gemeinsam genutzte Versorgung im selben Apply neu eingeschaltet wurde, kann das zugehörige OFF-Ziel vor dem Hochfahren noch nicht zuverlässig erreichbar sein. Deshalb wird genau für diese OFF-Ziele nach der gemeinsamen Stabilisierung ein weiterer Hue-OFF ausgeführt. Falls der erste OFF-Versuch fehlgeschlagen war, wird die Versorgung erst nach einem erfolgreichen zweiten OFF abgeschaltet; gemeinsam benötigte Versorgungen bleiben weiterhin eingeschaltet.
+
+### 83.3 Technische Aufteilung
+
+Der `HW20_HueControlManager` stellt für die Orchestrierung getrennte Methoden bereit:
+
+- `PreparePowerOn()`: Versorgung einschalten, ohne individuelle Wartezeit.
+- `SetHueOnly()`: Hue-Befehl ohne Versorgungsänderung ausführen.
+- `PowerOffAfterHue()`: Versorgung nach erfolgreichem OFF ausschalten; Ausschlussliste für gemeinsam benötigte Versorgungen beachten.
+- `WaitForPowerStabilization()`: gemeinsame zweisekündige Pause.
+- `SetPrePowerOnOffIfSingleLight()`: gezielter Vorab-OFF nur für Einzellichter.
+- `GetPowerSupplyIDs()`: Versorgungsreferenzen für die gemeinsame Szenenplanung ermitteln.
+
+Die bisherige öffentliche Methode `SetPowerSafe()` bleibt für bestehende direkte Aufrufer erhalten. Die phasenorientierte Orchestrierung wird in `HW20_TeachManager::ApplyScene()` verwendet. KNX-/sonstige `other_instructions` bleiben im bisherigen `RequestAction()`-Pfad nach den Hue-Phasen.
+
+Die Teilnehmerergebnisse in `InstructionJson` enthalten die einzelnen Schritte `power_on`, `hue_off`, `power_off`, `stabilization`, `post_stabilization_off`, `pre_power_on_off` und `hue_on`, soweit sie für den jeweiligen Teilnehmer relevant sind.
+
+### 83.4 Offene Verifikation
+
+Vor einer Übernahme auf die Symbox sind mindestens folgende Fälle zu prüfen:
+
+1. Mehrere ON-Ziele mit jeweils ausgeschalteter Versorgung: alle Versorgungen werden zuerst eingeschaltet, danach erfolgt nur eine gemeinsame Wartezeit.
+2. Mehrere ON-Ziele mit derselben Versorgungs-ID: die Versorgung wird nur einmal angefordert.
+3. OFF-Ziel mit eigener Versorgung: Hue-OFF erfolgt vor dem Ausschalten der Versorgung; keine zusätzliche Wartezeit.
+4. Ein OFF- und ein ON-Ziel teilen eine Versorgung: die Versorgung bleibt für das ON-Ziel eingeschaltet.
+5. Gemeinsam versorgtes OFF-Ziel bei neu eingeschalteter Versorgung: OFF wird nach der gemeinsamen Stabilisierung erneut gesendet.
+6. Neu versorgtes Einzellicht als ON-Ziel: nach Stabilisierung gezielter Einzellicht-OFF, danach ON mit allen Szenenparametern.
+7. Neu versorgte Zone als ON-Ziel: kein Vorab-Gruppen-OFF; abschließender ON-Aufruf mit den Szenenparametern.
+8. Bereits eingeschaltete Versorgungen: keine Stabilisierungspause, sofern keine andere Versorgung im Apply neu eingeschaltet wurde.
+9. Versorgungsschaltfehler und Hue-Fehler: Ergebnisse je Teilnehmer prüfen; die Verarbeitung nachfolgender Teilnehmer muss fortgesetzt werden.
+
+**Wichtig:** Die Änderung ist auf GitHub eingecheckt. Ein erfolgreicher PHP-Syntaxlauf, PHPStan-/PHPUnit-Lauf oder Symbox-Test wird damit noch nicht behauptet.
