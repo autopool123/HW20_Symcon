@@ -3228,7 +3228,7 @@ Vor der ersten Schaltaktion wird der vollständige Plan validiert. Bei Validieru
 
 Nach erfolgreicher Gesamtvalidierung gelten folgende Ausführungswege:
 
-1. Hue-Einzellichter und Hue-Zonen: Ausführung ausschließlich über HW20_HueControlManager::SetPowerSafe(). Die bestehende sichere Steuerung übernimmt Capability-Prüfung, Live-Sicherheitsprüfung und gegebenenfalls die Versorgungsschaltlogik.
+1. Hue-Einzellichter und Hue-Zonen: Ausführung über die phasenorientierte Orchestrierung in HW20_TeachManager::ApplyScene() und getrennte Methoden des HW20_HueControlManager. Versorgungen der ON-Ziele werden zuerst eingeschaltet, OFF-Ziele anschließend ausgeschaltet, danach erfolgt bei Neuversorgung eine gemeinsame Stabilisierung und zuletzt werden ON-Ziele mit ihren Szenenparametern angesteuert.
 2. KNX und sonstige OtherObjects: Ausführung ausschließlich über RequestAction($VariableID, $DesiredState). SetValue() wird nicht als Schaltbefehl verwendet.
 
 Ein Fehler bei einem Teilnehmer stoppt die Verarbeitung der nachfolgenden Teilnehmer nicht. Das Ergebnis jedes Teilnehmers wird in InstructionJson protokolliert. Der Plan wird vor Beginn der Ausführung und nach jedem Teilnehmer fortgeschrieben, damit der zuletzt erreichte Ausführungsstand nachvollziehbar bleibt.
@@ -3366,3 +3366,19 @@ Beim Einschalten eines Einzellichts wird geprüft, ob eine zugeordnete Versorgun
 Bei bereits eingeschalteter Versorgung erfolgt kein zusätzlicher OFF-Aufruf. Bei Hue-Zonen wird der Vorab-OFF nicht verwendet, weil ein Gruppenbefehl auch bereits versorgte Mitglieder ausschalten könnte. Die Ausschaltreihenfolge bleibt unverändert: erst Hue-OFF, danach – bei erfolgreichem Hue-Aufruf – Versorgung AUS.
 
 Das Apply-Ergebnis dokumentiert den zusätzlichen Schritt mit `pre_power_on_off_attempted` und `pre_power_on_off`. Die Implementierung ist auf `feature/dev-environment` eingecheckt; PHP-Syntaxprüfung, PHPStan/PHPUnit und Symbox-Laufzeittest stehen noch aus.
+
+
+## Nachtrag G – Phasenorientierte Scene-Apply-Ausführung (31.12.2026)
+
+Die Hue-Ausführung von `ApplyScene()` wurde von einer Teilnehmer-für-Teilnehmer-Abfolge auf gemeinsame Phasen umgestellt:
+
+1. Versorgungen aller ON-Ziele einschalten. Gemeinsame Versorgungs-IDs werden innerhalb der Szene dedupliziert; es wird in dieser Phase noch nicht gewartet.
+2. Alle OFF-Ziele sofort per Hue ausschalten. Nach erfolgreichem Hue-OFF werden deren Versorgungen ausgeschaltet, soweit sie nicht zugleich von einem ON-Ziel benötigt werden. Für OFF ist keine eigene Wartezeit vorgesehen.
+3. Wenn mindestens eine Versorgung neu eingeschaltet wurde, folgt genau eine gemeinsame zweisekündige Stabilisierungszeit.
+4. Danach werden alle ON-Ziele mit den vollständigen Szenenparametern eingeschaltet. Neu versorgte Einzellichter erhalten unmittelbar davor einen gezielten Hue-OFF; für Zonen wird kein Vorab-Gruppen-OFF gesendet.
+
+Ein OFF-Ziel, dessen Versorgung durch ein anderes ON-Ziel neu eingeschaltet wurde, erhält nach der gemeinsamen Stabilisierung einen zweiten OFF-Befehl. So wird sichergestellt, dass auch eine beim Einschalten der gemeinsamen Versorgung zunächst noch nicht erreichbare OFF-Lampe dunkel bleibt. Gemeinsam benötigte Versorgungen bleiben eingeschaltet.
+
+Die bestehende Methode `SetPowerSafe()` bleibt für direkte Aufrufer erhalten. Die phasenorientierte Scene-Apply-Orchestrierung verwendet `PreparePowerOn()`, `SetHueOnly()`, `PowerOffAfterHue()`, `WaitForPowerStabilization()` und `SetPrePowerOnOffIfSingleLight()`. Die KNX-/OtherObject-Ausführung über `RequestAction()` bleibt nach den Hue-Phasen bestehen.
+
+Der technische Stand und die gezielten Prüffälle sind in `HW20_PROJEKTSTATUS.md`, Abschnitt 83, dokumentiert. Die Änderung ist eingecheckt; PHP-Syntax, PHPStan/PHPUnit und Symbox-Laufzeitverhalten sind noch zu verifizieren.
