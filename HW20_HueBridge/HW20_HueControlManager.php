@@ -11,7 +11,7 @@ class HW20_HueControlManager
 {
     private HW20_HueApi $HueApi;
     private HW20_HueCapabilityManager $CapabilityManager;
-    private ?\\Closure $CapabilityProvider;
+    private ?\Closure $CapabilityProvider;
 
     public function __construct(
         HW20_HueApi $HueApi,
@@ -22,7 +22,7 @@ class HW20_HueControlManager
         $this->CapabilityManager = $CapabilityManager
             ?? new HW20_HueCapabilityManager();
         $this->CapabilityProvider = $CapabilityProvider !== null
-            ? \\Closure::fromCallable($CapabilityProvider)
+            ? \Closure::fromCallable($CapabilityProvider)
             : null;
     }
 
@@ -776,7 +776,7 @@ class HW20_HueControlManager
             'effective_settings' => $EffectiveSettings,
             'adjustments' => $LimitResult['adjustments'],
             'capability_source' => 'stored_hue_capabilities',
-            'capability_read_skipped' => false,
+            'stored_capabilities_used' => true,
             'capability_lookup_ms' => $CapabilityReadDurationMs,
             'write_result' => $WriteResult
         ];
