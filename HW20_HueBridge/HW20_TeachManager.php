@@ -1531,7 +1531,7 @@ class HW20_TeachManager
             //    neu eingeschaltet wurde,
             // 4. ON-Ziele mit vollständigen Szenenparametern einschalten.
             $HueStageResults = [];
-            $HueStarted = [];
+            $HueDurationMs = [];
             $OnInstructions = [];
             $OffInstructions = [];
             $KeepOnSupplyIDs = [];
@@ -1550,7 +1550,7 @@ class HW20_TeachManager
                     $OffInstructions[] = $Instruction;
                 }
 
-                $HueStarted[$ObjectID] = hrtime(true);
+                $HueDurationMs[$ObjectID] = 0.0;
                 $HueStageResults[$ObjectID] = [
                     'type' => 'hue',
                     'id_Symcon' => $Instruction['id_Symcon'],
@@ -1570,6 +1570,7 @@ class HW20_TeachManager
             // ControlManager-Prüfung verhindert unnötige Schaltanforderungen.
             foreach ($OnInstructions as $Instruction) {
                 $ObjectID = (int)$Instruction['id_Symcon'];
+                $PhaseStarted = hrtime(true);
                 try {
                     $PowerResult = $ControlManager->PreparePowerOn(
                         $ObjectID,
@@ -1592,12 +1593,14 @@ class HW20_TeachManager
                         'error' => $Exception->getMessage()
                     ];
                 }
+                $HueDurationMs[$ObjectID] += round((hrtime(true) - $PhaseStarted) / 1_000_000, 2);
             }
 
             // Phase 2: OFF-Ziele sofort ausschalten. Gemeinsame Versorgungen,
             // die ein ON-Ziel benötigt, bleiben dabei eingeschaltet.
             foreach ($OffInstructions as $Instruction) {
                 $ObjectID = (int)$Instruction['id_Symcon'];
+                $PhaseStarted = hrtime(true);
                 try {
                     $HueOffResult = $ControlManager->SetHueOnly($ObjectID, ['on' => false]);
                     $HueStageResults[$ObjectID]['hue_off'] = $HueOffResult;
@@ -1625,6 +1628,7 @@ class HW20_TeachManager
                         'reason' => 'Hue-OFF konnte nicht bestätigt werden; Versorgungen bleiben unverändert.'
                     ];
                 }
+                $HueDurationMs[$ObjectID] += round((hrtime(true) - $PhaseStarted) / 1_000_000, 2);
             }
 
             // Phase 3: genau eine gemeinsame Wartezeit, nur wenn eine
@@ -1640,6 +1644,7 @@ class HW20_TeachManager
 
             foreach ($OnInstructions as $Instruction) {
                 $ObjectID = (int)$Instruction['id_Symcon'];
+                $PhaseStarted = hrtime(true);
                 $UsesNewSupply = array_intersect(
                     $ControlManager->GetPowerSupplyIDs($ObjectID),
                     array_map('intval', array_keys($NewlyPoweredSupplyIDs))
@@ -1664,6 +1669,7 @@ class HW20_TeachManager
                         continue;
                     }
 
+                    $PhaseStarted = hrtime(true);
                     try {
                         $RetryOffResult = $ControlManager->SetHueOnly($ObjectID, ['on' => false]);
                         $HueStageResults[$ObjectID]['post_stabilization_off'] = $RetryOffResult;
@@ -1686,6 +1692,7 @@ class HW20_TeachManager
                             'error' => $Exception->getMessage()
                         ];
                     }
+                    $HueDurationMs[$ObjectID] += round((hrtime(true) - $PhaseStarted) / 1_000_000, 2);
                 }
             }
 
@@ -1728,6 +1735,7 @@ class HW20_TeachManager
                         'error' => $Exception->getMessage()
                     ];
                 }
+                $HueDurationMs[$ObjectID] += round((hrtime(true) - $PhaseStarted) / 1_000_000, 2);
             }
 
             // Teilnehmerergebnisse in ursprünglicher Planreihenfolge sichern.
@@ -1753,10 +1761,7 @@ class HW20_TeachManager
                     $Stage['ok'] = $EffectiveOffOK && $PowerOffOK;
                 }
 
-                $Stage['duration_ms'] = round(
-                    (hrtime(true) - $HueStarted[$ObjectID]) / 1_000_000,
-                    2
-                );
+                $Stage['duration_ms'] = round($HueDurationMs[$ObjectID] ?? 0.0, 2);
                 $Plan['execution']['results'][] = $Stage;
                 if ($Stage['ok']) {
                     $Plan['execution']['success_count']++;
