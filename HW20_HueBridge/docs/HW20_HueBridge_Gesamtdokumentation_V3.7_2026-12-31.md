@@ -3382,3 +3382,41 @@ Ein OFF-Ziel, dessen Versorgung durch ein anderes ON-Ziel neu eingeschaltet wurd
 Die bestehende Methode `SetPowerSafe()` bleibt für direkte Aufrufer erhalten. Die phasenorientierte Scene-Apply-Orchestrierung verwendet `PreparePowerOn()`, `SetHueOnly()`, `PowerOffAfterHue()`, `WaitForPowerStabilization()` und `SetPrePowerOnOffIfSingleLight()`. Die KNX-/OtherObject-Ausführung über `RequestAction()` bleibt nach den Hue-Phasen bestehen.
 
 Der technische Stand und die gezielten Prüffälle sind in `HW20_PROJEKTSTATUS.md`, Abschnitt 83, dokumentiert. Die Änderung ist eingecheckt; PHP-Syntax, PHPStan/PHPUnit und Symbox-Laufzeitverhalten sind noch zu verifizieren.
+
+
+## Nachtrag H – Symbox-Test der phasenorientierten Apply-Ausführung und PowerSupply-Berechtigungen (31.12.2026)
+
+Der vollständige Symbox-Apply-Lauf vom 31.12.2026 um 17:53 Uhr bestätigte die phasenorientierte Hue-Ausführung in der Praxis. Die Gesamtvalidierung war gültig und enthielt keine Fehler oder Warnungen. Von 14 Teilnehmern wurden 13 erfolgreich ausgeführt; ein Teilnehmer schlug fehl.
+
+**Messwerte des Laufs:**
+
+- Ausführungszeitraum: 17:53:37 bis 17:53:44
+- duration_ms: 7.220,31 ms
+- participant_execution_ms: 5.175,94 ms
+- progress_save_ms: 38,49 ms
+- eine gemeinsame Versorgungsstabilisierung: ca. 2.000,12 ms
+
+Die Versorgung mit Symcon-ID 39812 wurde für das neu zu versorgende Einzellicht Wzi-Lichtband Ost Nemo 01 eingeschaltet. Das Einzellicht erhielt nach der Stabilisierung einen gezielten Hue-OFF (HTTP 200) und anschließend den regulären Hue-ON-Befehl mit Szenenparametern. Die von derselben Versorgung abhängige Zone Z-WziDeckeQLights erkannte die Versorgung als bereits für einen anderen Szenenteilnehmer bearbeitet; es erfolgte keine doppelte Schaltanforderung. Für die Zone wurde kein Vorab-Gruppen-OFF gesendet. Der abschließende Gruppenbefehl war erfolgreich (HTTP 200).
+
+Der einzige fehlgeschlagene Teilnehmer war Bankamp neu: Hue-OFF erhielt HTTP 207 mit communication_error. Die Versorgung wurde deshalb nicht ausgeschaltet. Der Nutzer bestätigte, dass diese Leuchte bereits wiederholt Kommunikationsprobleme aufweist; der Fehler wird als bekannter gerätespezifischer Kommunikationsfehler eingeordnet.
+
+### PowerSupply-Berechtigung switch_allowed
+
+Die Berechtigung in HueData.power_supplies[].switch_allowed bleibt in der phasenorientierten Orchestrierung verbindlich und wird zentral in ProcessPowerSupplies() geprüft:
+
+| Wert | Versorgung EIN | Versorgung AUS |
+|---:|---|---|
+| 0 | nicht erlaubt | nicht erlaubt |
+| 1 | erlaubt | nicht erlaubt |
+| 2 | nicht erlaubt | erlaubt |
+| 3 | erlaubt | erlaubt |
+
+Die Prüfung erfolgt nur, wenn ein tatsächlicher Zustandswechsel der Versorgung erforderlich ist. Vor RequestAction() wird das passende Berechtigungsbit geprüft. Eine bereits im Sollzustand befindliche Versorgung benötigt keine Schaltberechtigung, weil kein Schaltbefehl ausgeführt wird. Gemeinsam von ON- und OFF-Zielen benötigte Versorgungen werden für das OFF-Ziel ausgeschlossen und bleiben eingeschaltet.
+
+Die Berechtigung steuert ausschließlich die physische Symcon-Versorgung. Sie blockiert nicht den Hue-Befehl an das Leuchtmittel bzw. die Zone. Ist beispielsweise das Einschalten der Versorgung nicht erlaubt, wird kein PowerSupply-ON angefordert; der Hue-ON-Befehl wird nach dem derzeitigen Implementierungsvertrag dennoch ausgeführt. Entsprechendes gilt für OFF. Die phasenorientierten Methoden PreparePowerOn() und PowerOffAfterHue() verwenden dieselbe zentrale Prüfung und umgehen switch_allowed nicht.
+
+### Performance-Einordnung
+
+Im Vergleich zum Lauf um 15:55 Uhr desselben Tages (10.171,27 ms Gesamtdauer; 10.130,49 ms Teilnehmerausführung) war der 17:53-Uhr-Lauf rund 29 % kürzer in der Gesamtdauer und rund 49 % kürzer in der Teilnehmerausführungszeit. Das ist ein positiver Einzelvergleich, aber noch kein belastbarer Benchmark, da Hue-Antwortzeiten und Gerätezustände schwanken.
+
+Die vollständige chronologische Auswertung einschließlich verbleibender Prüfungen steht in HW20_PROJEKTSTATUS.md, Abschnitt 84. Der API-Vertrag zu switch_allowed ist in HW20_HueBridge_SCRIPT_API.md, Abschnitt 2.4, ergänzt.
