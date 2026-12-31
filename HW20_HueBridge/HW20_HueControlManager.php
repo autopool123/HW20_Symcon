@@ -58,7 +58,8 @@ class HW20_HueControlManager
             return $this->ExecutePowerSafe(
                 $ObjectID,
                 $Settings,
-                fn(): array => $this->SetLightSafe($ObjectID, $Settings)
+                fn(): array => $this->SetLightSafe($ObjectID, $Settings),
+                true
             );
         }
 
@@ -66,7 +67,8 @@ class HW20_HueControlManager
             return $this->ExecutePowerSafe(
                 $ObjectID,
                 $Settings,
-                fn(): array => $this->SetRoomOrZoneSafe($ObjectID, $Settings)
+                fn(): array => $this->SetRoomOrZoneSafe($ObjectID, $Settings),
+                false
             );
         }
 
@@ -109,7 +111,8 @@ class HW20_HueControlManager
     private function ExecutePowerSafe(
         int $ObjectID,
         array $Settings,
-        callable $HueAction
+        callable $HueAction,
+        bool $IsSingleLight = false
     ): array {
         if (!array_key_exists('on', $Settings)) {
             return $HueAction();
@@ -130,8 +133,22 @@ class HW20_HueControlManager
         }
 
         $PowerStarted = hrtime(true);
+        $PrePowerOnOffResult = null;
         if ($On) {
             $PowerResult = $this->ProcessPowerSupplies($ObjectID, true);
+
+            // Nur ein tatsächlich neu versorgtes Einzellicht wird nach der
+            // Stabilisierung zunächst ausgeschaltet. Zonen bleiben unberührt,
+            // da ein Gruppen-OFF auch bereits versorgte Zonenmitglieder träfe.
+            if (
+                $IsSingleLight
+                && (int)($PowerResult['changed_count'] ?? 0) > 0
+            ) {
+                $PrePowerOnOffResult = $this->SetLightSafe($ObjectID, ['on' => false]);
+            }
+
+            // Der abschließende ON-Aufruf überträgt ON und alle Sollparameter
+            // gemeinsam, nachdem das neu versorgte Licht zunächst OFF erhielt.
             $HueResult = $HueAction();
         } else {
             // Strom erst nach bestätigtem Hue-Ausschaltbefehl wegnehmen.
@@ -158,6 +175,8 @@ class HW20_HueControlManager
             'object_id' => $ObjectID,
             'requested_on' => $On,
             'power_supplies' => $PowerResult,
+            'pre_power_on_off_attempted' => $PrePowerOnOffResult !== null,
+            'pre_power_on_off' => $PrePowerOnOffResult,
             'hue' => $HueResult,
             'hue_ok' => !empty($HueResult['ok']),
             'power_supplies_ok' => !empty($PowerResult['ok'])
