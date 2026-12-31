@@ -4676,3 +4676,72 @@ Dabei gelten folgende Leitlinien:
 3. Fachliche Aggregationsregeln für Helligkeitsgrenzen, Farbtemperatur, Farbraum und unterstützte Funktionen definieren.
 4. Festlegen, wann die Aggregation beim Inventory-/Capability-Update neu berechnet wird.
 5. Erst nach gemeinsamer Freigabe die Implementierung planen.
+## 80. Apply-Optimierung für Hue-Zonen und Einzellichter
+
+**Stand: 31.12.2026 – Zonen-Fast-Path auf der Symbox erfolgreich getestet; Einzellicht-Umstellung auf gespeicherte Capabilities implementiert, Symbox-Test noch offen.**
+
+### 80.1 Ausgangslage und Architekturentscheidung
+
+Der Apply-Pfad soll statische Hue-Fähigkeiten nicht bei jedem Steuerbefehl erneut von der Bridge lesen. Die Datenhoheit bleibt getrennt:
+
+- `HueCapabilities` enthält statische Fähigkeiten und technische Grenzwerte der einzelnen Light-Ressourcen.
+- `HueData` enthält die Zuordnung des Symcon-Objekts zu Bridge und Hue-Ressource sowie zonenspezifische Konfiguration.
+- Dynamischer Laufzeitstatus bleibt außerhalb von `HueCapabilities`.
+
+Einzellichter verwenden ihren eigenen gespeicherten Capability-Datensatz. Zonen verwenden bei `InhibitLimits = true` den direkten Gruppenbefehl an `grouped_light`; die Bridge übernimmt die Umsetzung. Eine persistierte Aggregation der Zone-Capabilities ist weiterhin ein separates, noch nicht implementiertes Arbeitspaket für den späteren `InhibitLimits = false`-Pfad.
+
+### 80.2 Einzellicht-Apply: gespeicherte individuelle Capabilities
+
+`HW20_HueControlManager::SetLightSafe()` wurde so umgestellt, dass der Apply-Pfad:
+
+1. die `HueData` des Symcon-Lichtobjekts liest und `bridge` sowie `light_rid` ermittelt;
+2. den zentralen `HueCapabilities`-Bestand der betreffenden Bridge über den vom Modul bereitgestellten Capability-Provider abruft;
+3. den Datensatz `bridges[BridgeKey].lights[ResourceID]` verwendet;
+4. die angeforderten Funktionen mit `ValidateSettings()` prüft;
+5. die individuellen Grenzen mit `ApplyLimits()` anwendet;
+6. den daraus aufgebauten Payload an `light/{ResourceID}` sendet.
+
+Es erfolgt kein Live-GET der Light-Ressource im Apply-Pfad und kein stiller Live-Fallback. Fehlt der gespeicherte Datensatz oder ist er ungültig, wird der Auftrag mit `step = read_capabilities` kontrolliert abgebrochen. Damit bleiben die individuellen Grenzwerte erhalten, ohne vor jedem Schreibbefehl erneut die Bridge abzufragen.
+
+Die Modulinstanz stellt den Capability-Provider über `GetBridgeCapabilities()` bereit. Der Konstruktor von `HW20_HueControlManager` bleibt durch optionale Parameter rückwärtskompatibel; ein Aufruf ohne Provider kann den neuen Einzellichtpfad nicht ausführen und liefert einen erklärenden Fehler.
+
+### 80.3 Zonen-Apply: direkter grouped_light-Pfad
+
+Für Hue-Zonen gilt weiterhin die Konfiguration `HueData.InhibitLimits`:
+
+- `true` (und aktuell auch fehlend/null): `BuildChanges()` prüft die technischen API-Wertebereiche. Danach erfolgt der direkte PUT an `grouped_light/{GroupedLightID}`. Es gibt keine GET-Abfrage der Zone, keine Device-Liste und keine einzelnen Light-Capability-Abfragen. Die angeforderten Werte werden unverändert übergeben; die Hue Bridge übernimmt die Umsetzung.
+- `false`: Der bisherige Live-Prüfpfad bleibt vorerst bestehen und liest Zone sowie einzelne Lampen, prüft deren Fähigkeiten und wendet gemeinsame Grenzen an.
+
+`InhibitLimits` wird noch nicht entfernt. Der Schalter bleibt bestehen, bis der neue Steuerungsablauf vollständig geprüft ist.
+
+### 80.4 Symbox-Test des Zonen-Fast-Paths vom 31.12.2026
+
+Getestet wurde der Szenenlauf vom 31.12.2026, 11:28:57 Uhr, mit der Zone `Z-WziDeckeQLights`, Symcon-Objekt-ID 20904.
+
+Ergebnis der Zone:
+
+- `ok = true`
+- `step = write_group`
+- `inhibit_limits = true`
+- `group_read_ms = 0`
+- `device_list_read_ms = 0`
+- `light_capability_reads_ms = 0`
+- `light_capability_read_count = 0`
+- `capability_reads_skipped = true`
+- `group_read_skipped = true`
+- Hue-API-Schreibzugriff: HTTP 200
+- Laufzeit des Zonenaufrufs: ca. 434,95 ms
+
+Der vorherige Lauf mit `InhibitLimits = false` hatte für die Zone ca. 719,75 ms benötigt und war wegen einer fehlenden/ungültigen Mindesthelligkeit bei einer der vier Lampen abgebrochen. Der Vergleich ist ein einzelner Praxistest und keine allgemeingültige Benchmarkmessung; er bestätigt aber, dass die vorgelagerten Lesezugriffe im neuen Pfad entfallen.
+
+Der gesamte Szenenlauf meldete 12 erfolgreiche und 2 fehlgeschlagene Teilnehmer. Die beiden Fehler `Bankamp neu` und `Wzi Pfosten Ost` waren Hue-API-HTTP-207-Antworten mit `communication_error`; sie sind unabhängig vom Zonen-Fast-Path.
+
+### 80.5 Noch ausstehende Prüfungen
+
+1. Einzellichtsteuerung auf der Symbox mit mehreren vorhandenen Hue-Objekten testen (Ein/Aus, Helligkeit, XY und Mirek).
+2. Im Ergebnis kontrollieren, dass `capability_source = stored_hue_capabilities` und `stored_capabilities_used = true` ausgegeben werden.
+3. Einen fehlenden/ungültigen gespeicherten Light-Capability-Datensatz kontrolliert prüfen; erwartet wird ein Abbruch ohne Live-Fallback.
+4. PHP-Syntaxprüfung, PHPStan und PHPUnit nach der Änderung ausführen.
+5. Erst nach erfolgreichem Test die weitere Vereinheitlichung und spätere Entfernung von `InhibitLimits` bewerten.
+
+**Abgrenzung:** Persistierte aggregierte Zone-Capabilities (vollständige Hue-Zonenmitgliedschaft, gemeinsame Helligkeits- und Mirek-Bereiche sowie weitere gemeinsame Fähigkeiten) sind noch nicht implementiert. Die erfolgreiche `InhibitLimits = true`-Optimierung benötigt diese Aggregation nicht.
