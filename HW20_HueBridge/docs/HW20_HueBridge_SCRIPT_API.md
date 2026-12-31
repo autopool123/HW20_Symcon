@@ -172,6 +172,10 @@ $Request = [
   - `2`: nur AUS
   - `3`: EIN und AUS
 
+**Wirksamkeit im Apply-Ablauf:** `switch_allowed` wird auch in der phasenorientierten Szenenausführung zentral in `HW20_HueControlManager::ProcessPowerSupplies()` geprüft. Bei einem tatsächlich erforderlichen Wechsel wird vor `RequestAction()` das passende Bit geprüft: Bit 1 für EIN, Bit 2 für AUS. Ist die Versorgung bereits im gewünschten Zustand, wird kein Schaltbefehl ausgeführt und daher keine Berechtigung benötigt. Bei fehlender Berechtigung wird die physische Versorgungsschaltung mit dem Status `not_allowed` übersprungen.
+
+Die Berechtigung bezieht sich ausschließlich auf das Schalten des Symcon-PowerSupply-Objekts. Sie sperrt nicht den Hue-Befehl selbst: Ein Hue-ON/OFF kann weiterhin ausgeführt werden, auch wenn die zugehörige physische Versorgung nicht geschaltet werden darf. Die phasenorientierten Methoden `PreparePowerOn()` und `PowerOffAfterHue()` verwenden dieselbe Prüfung; die Phasenorchestrierung umgeht die Berechtigung nicht.
+
 Der Befehl konfiguriert ausschließlich die Zuordnung in `HueData`. Er schaltet das PowerSupply-Objekt nicht und startet keine automatische Provisionierung. Die übrigen Felder der vorhandenen `HueData` müssen erhalten bleiben.
 
 Die interne Zuständigkeit liegt beim bestehenden `HW20_HueProvisioningManager`; eine zusätzliche Manager-Klasse ist nicht erforderlich. `HW20_HueBridge::ProcessAPIRequest()` nimmt den Auftrag über die vorhandene `APIRequest`-Variable entgegen und delegiert ihn an den ProvisioningManager. Der Aufruf aus einem Anwendungsscript verwendet weiterhin den in Abschnitt 1 beschriebenen Weg über `IPS_RequestAction()`. Eine leere Liste `power_supplies => []` entfernt alle Zuordnungen. Ungültige Objekt-IDs, ungültige HueData-Identitäten und Werte außerhalb der Schaltmaske 0 bis 3 werden abgewiesen. Die Methode prüft, dass die referenzierte HueData zu einem vorhandenen Device oder einer vorhandenen Zone gehört, und verändert keine anderen HueData-Felder.
