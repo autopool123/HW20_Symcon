@@ -184,10 +184,130 @@ class HW20_HueControlManager
     }
 
     /**
+     * Schaltet die Versorgungen eines ON-Teilnehmers ein, ohne selbst zu warten.
+     * Die Szenenorchestrierung führt anschließend genau eine gemeinsame
+     * Stabilisierungszeit für alle neu eingeschalteten Versorgungen aus.
+     */
+    public function PreparePowerOn(int $ObjectID): array
+    {
+        return $this->ProcessPowerSupplies($ObjectID, true, false);
+    }
+
+    /**
+     * Führt ausschließlich den Hue-Befehl aus, ohne Versorgungen zu verändern.
+     * Wird vom phasenorientierten Scene Apply verwendet.
+     */
+    public function SetHueOnly(int $ObjectID, array $Settings): array
+    {
+        if ($ObjectID <= 0) {
+            return $this->Failure('validate_input', 'Ungültige Objekt-ID.');
+        }
+
+        $HueDataID = @IPS_GetObjectIDByIdent('HueData', $ObjectID);
+        if ($HueDataID === false) {
+            return $this->Failure('read_huedata', 'HueData des Steuerungsobjekts fehlt.');
+        }
+
+        $HueData = json_decode(GetValueString($HueDataID), true);
+        if (!is_array($HueData)) {
+            return $this->Failure('read_huedata', 'HueData enthält kein gültiges JSON.');
+        }
+
+        $LightRID = $HueData['light_rid'] ?? null;
+        $ResourceType = strtolower(trim((string)($HueData['resource_type'] ?? '')));
+
+        if (is_string($LightRID) && trim($LightRID) !== '') {
+            return $this->SetLightSafe($ObjectID, $Settings);
+        }
+
+        if ($ResourceType === 'zone') {
+            return $this->SetRoomOrZoneSafe($ObjectID, $Settings);
+        }
+
+        return $this->Failure(
+            'unsupported_resource_type',
+            'Nicht unterstützter Hue-Ressourcentyp: ' . ($ResourceType !== '' ? $ResourceType : '(leer)')
+        );
+    }
+
+    /**
+     * Schaltet Versorgungen nach einem erfolgreichen Hue-OFF aus.
+     * Gemeinsame Versorgungen, die von ON-Teilnehmern benötigt werden,
+     * bleiben eingeschaltet.
+     *
+     * @param int[] $ExcludedSupplyIDs Versorgungen, die für ON-Teilnehmer
+     *                                 eingeschaltet bleiben müssen.
+     */
+    public function PowerOffAfterHue(int $ObjectID, array $ExcludedSupplyIDs = []): array
+    {
+        return $this->ProcessPowerSupplies($ObjectID, false, false, $ExcludedSupplyIDs);
+    }
+
+    /**
+     * Gemeinsame Stabilisierung nach dem Einschalten aller benötigten
+     * Versorgungen. Diese Methode wird höchstens einmal pro Apply aufgerufen.
+     */
+    public function WaitForPowerStabilization(): array
+    {
+        $Started = hrtime(true);
+        try {
+            IPS_Sleep(2000);
+            return [
+                'ok' => true,
+                'stabilization_ms' => round((hrtime(true) - $Started) / 1_000_000, 2)
+            ];
+        } catch (Throwable $Exception) {
+            return [
+                'ok' => false,
+                'stabilization_ms' => round((hrtime(true) - $Started) / 1_000_000, 2),
+                'error' => $Exception->getMessage()
+            ];
+        }
+    }
+
+    /**
+     * Liefert die eindeutigen Symcon-IDs der in HueData eingetragenen
+     * Versorgungen eines Teilnehmers.
+     *
+     * @return int[]
+     */
+    public function GetPowerSupplyIDs(int $ObjectID): array
+    {
+        $HueDataID = @IPS_GetObjectIDByIdent('HueData', $ObjectID);
+        if ($HueDataID === false) {
+            return [];
+        }
+        $HueData = json_decode(GetValueString($HueDataID), true);
+        if (!is_array($HueData) || !is_array($HueData['power_supplies'] ?? null)) {
+            return [];
+        }
+
+        $IDs = [];
+        foreach ($HueData['power_supplies'] as $Supply) {
+            if (!is_array($Supply)) {
+                continue;
+            }
+            $ID = $Supply['symcon_id'] ?? null;
+            if (
+                (is_int($ID) || (is_string($ID) && ctype_digit($ID)))
+                && (int)$ID > 0
+            ) {
+                $IDs[] = (int)$ID;
+            }
+        }
+        return array_values(array_unique($IDs));
+    }
+
+    /**
      * Bearbeitet alle Versorgungen einzeln. Fehler eines Eintrags verhindern
      * nicht die Bearbeitung der nachfolgenden Einträge.
      */
-    private function ProcessPowerSupplies(int $ObjectID, bool $On): array
+    private function ProcessPowerSupplies(
+        int $ObjectID,
+        bool $On,
+        bool $Stabilize = true,
+        array $ExcludedSupplyIDs = []
+    ): array
     {
         $HueDataID = @IPS_GetObjectIDByIdent('HueData', $ObjectID);
         if ($HueDataID === false) {
@@ -271,6 +391,13 @@ class HW20_HueControlManager
                     throw new RuntimeException('Versorgungsvariable muss Boolean sein.');
                 }
 
+                if (in_array($ID, $ExcludedSupplyIDs, true)) {
+                    $Item['status'] = 'kept_on_for_other_scene_participant';
+                    $Item['message'] = 'Versorgung bleibt eingeschaltet, da sie von einem ON-Teilnehmer der Szene benötigt wird.';
+                    $Items[] = $Item;
+                    continue;
+                }
+
                 $Current = GetValueBoolean($ID);
                 $Item['current_state'] = $Current;
                 $Item['requested_state'] = $On;
@@ -315,7 +442,7 @@ class HW20_HueControlManager
 
         // Einmalige Stabilisierungszeit, nachdem alle Einschaltanforderungen
         // abgesetzt wurden. Ein Fehler dabei wird ebenfalls separat gemeldet.
-        if ($On && $SwitchedOn) {
+        if ($On && $SwitchedOn && $Stabilize) {
             try {
                 $StabilizationStarted = hrtime(true);
                 IPS_Sleep(2000);
