@@ -1640,8 +1640,11 @@ class HW20_TeachManager
 
             foreach ($OnInstructions as $Instruction) {
                 $ObjectID = (int)$Instruction['id_Symcon'];
-                $PowerResult = $HueStageResults[$ObjectID]['power_on'] ?? [];
-                if ((int)($PowerResult['changed_count'] ?? 0) > 0) {
+                $UsesNewSupply = array_intersect(
+                    $ControlManager->GetPowerSupplyIDs($ObjectID),
+                    array_map('intval', array_keys($NewlyPoweredSupplyIDs))
+                ) !== [];
+                if ($UsesNewSupply) {
                     $HueStageResults[$ObjectID]['stabilization'] = $StabilizationResult;
                 }
             }
@@ -1700,8 +1703,11 @@ class HW20_TeachManager
                     $Settings['mirek'] = $Desired['mirek'];
                 }
 
-                $PowerResult = $HueStageResults[$ObjectID]['power_on'] ?? [];
-                if ((int)($PowerResult['changed_count'] ?? 0) > 0) {
+                $UsesNewSupply = array_intersect(
+                    $ControlManager->GetPowerSupplyIDs($ObjectID),
+                    array_map('intval', array_keys($NewlyPoweredSupplyIDs))
+                ) !== [];
+                if ($UsesNewSupply) {
                     try {
                         $HueStageResults[$ObjectID]['pre_power_on_off'] =
                             $ControlManager->SetPrePowerOnOffIfSingleLight($ObjectID);
