@@ -20,7 +20,7 @@ class HW20_TeachManager
 {
     private HW20_GroupManager $GroupManager;
     private ?HW20_HueApi $HueApi;
-    private ?\\Closure $CapabilityProvider;
+    private ?\Closure $CapabilityProvider;
 
     public function __construct(
         ?HW20_HueApi $HueApi = null,
@@ -29,7 +29,7 @@ class HW20_TeachManager
         $this->GroupManager = new HW20_GroupManager();
         $this->HueApi = $HueApi;
         $this->CapabilityProvider = $CapabilityProvider !== null
-            ? \\Closure::fromCallable($CapabilityProvider)
+            ? \Closure::fromCallable($CapabilityProvider)
             : null;
     }
 
