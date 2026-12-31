@@ -1,6 +1,6 @@
 # HW20_HueBridge – Gesamtdokumentation
 
-**Version:** 3.8  
+**Version:** 3.7  
 **Stand:** 31.12.2026 – ergänzt um die Apply-Neuversorgungslogik für Einzellichter
 
 Diese Datei ist die gemeinsame technische Masterdokumentation für das GitHub-Repository. Die V3.6 baut auf V3.5 auf; die frühere Fassung bleibt unverändert erhalten.
