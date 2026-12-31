@@ -231,6 +231,33 @@ class HW20_HueControlManager
     }
 
     /**
+     * Schaltet ein neu versorgtes Einzellicht vor dem abschließenden ON
+     * vorsorglich aus. Für Zonen wird bewusst kein Gruppen-OFF gesendet.
+     */
+    public function SetPrePowerOnOffIfSingleLight(int $ObjectID): array
+    {
+        $HueDataID = @IPS_GetObjectIDByIdent('HueData', $ObjectID);
+        if ($HueDataID === false) {
+            return $this->Failure('read_huedata', 'HueData des Steuerungsobjekts fehlt.');
+        }
+        $HueData = json_decode(GetValueString($HueDataID), true);
+        if (!is_array($HueData)) {
+            return $this->Failure('read_huedata', 'HueData enthält kein gültiges JSON.');
+        }
+
+        $LightRID = $HueData['light_rid'] ?? null;
+        if (!is_string($LightRID) || trim($LightRID) === '') {
+            return [
+                'ok' => true,
+                'skipped' => true,
+                'reason' => 'Vorab-OFF wird nur für neu versorgte Einzellichter verwendet.'
+            ];
+        }
+
+        return $this->SetLightSafe($ObjectID, ['on' => false]);
+    }
+
+    /**
      * Schaltet Versorgungen nach einem erfolgreichen Hue-OFF aus.
      * Gemeinsame Versorgungen, die von ON-Teilnehmern benötigt werden,
      * bleiben eingeschaltet.
