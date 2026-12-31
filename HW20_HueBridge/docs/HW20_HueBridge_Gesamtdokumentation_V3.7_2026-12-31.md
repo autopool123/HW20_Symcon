@@ -1,7 +1,7 @@
 # HW20_HueBridge – Gesamtdokumentation
 
-**Version:** 3.6  
-**Stand:** 23.12.2026 – Abgleich mit HW20_PROJEKTSTATUS.md, Abschnitte 63–66, und aktuellem Quellcode auf feature/dev-environment
+**Version:** 3.8  
+**Stand:** 31.12.2026 – ergänzt um die Apply-Neuversorgungslogik für Einzellichter
 
 Diese Datei ist die gemeinsame technische Masterdokumentation für das GitHub-Repository. Die V3.6 baut auf V3.5 auf; die frühere Fassung bleibt unverändert erhalten.
 Sie führt das technische Handbuch und die Moduldokumentation zusammen.
@@ -3357,3 +3357,12 @@ Die zentrale Projektstatusdokumentation enthält die detaillierte technische Bes
 Bei der Analyse des Einzellichtfehlers im Szenenlauf wurde festgestellt, dass `HW20_TeachManager::ApplyScene()` den `HW20_HueControlManager` ohne Capability-Provider erzeugte. Der Modulbefehl `apply_scene` übergibt jetzt den zentralen Provider über `GetBridgeCapabilities()` an den TeachManager; dieser reicht ihn an den ControlManager weiter.
 
 Der TeachManager-Konstruktor hat dafür einen optionalen, rückwärtskompatiblen zweiten Parameter `?callable $CapabilityProvider = null`. Andere Teach- und Leseaufrufe bleiben unverändert. Dry-Run, Szenenvalidierung und Zonen-Fast-Path werden nicht verändert. Die Korrektur beseitigt die bekannte Ursache für den Provider-`null`-Fehler im ApplyScene-Ausführungspfad; der erfolgreiche Symbox-Retest steht noch aus. Siehe Projektstatus Abschnitt 81.
+
+
+## Nachtrag F – Vorab-OFF bei neu versorgten Einzellichtern (31.12.2026)
+
+Beim Einschalten eines Einzellichts wird geprüft, ob eine zugeordnete Versorgung tatsächlich von AUS auf EIN geschaltet wurde. Nur in diesem Fall wird nach der bestehenden zweisekündigen Stabilisierungszeit ein separater Hue-OFF-Befehl an genau dieses Einzellicht gesendet. Anschließend folgt der reguläre Hue-ON-Befehl zusammen mit Helligkeits- und Farbparametern.
+
+Bei bereits eingeschalteter Versorgung erfolgt kein zusätzlicher OFF-Aufruf. Bei Hue-Zonen wird der Vorab-OFF nicht verwendet, weil ein Gruppenbefehl auch bereits versorgte Mitglieder ausschalten könnte. Die Ausschaltreihenfolge bleibt unverändert: erst Hue-OFF, danach – bei erfolgreichem Hue-Aufruf – Versorgung AUS.
+
+Das Apply-Ergebnis dokumentiert den zusätzlichen Schritt mit `pre_power_on_off_attempted` und `pre_power_on_off`. Die Implementierung ist auf `feature/dev-environment` eingecheckt; PHP-Syntaxprüfung, PHPStan/PHPUnit und Symbox-Laufzeittest stehen noch aus.
