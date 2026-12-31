@@ -1390,7 +1390,11 @@ $this->SendDebug(
                     ];
                 }
 
-                $ControlManager = new HW20_HueControlManager($this->HueApi);
+                $ControlManager = new HW20_HueControlManager(
+                    $this->HueApi,
+                    null,
+                    fn(string $BridgeKey): array => $this->GetBridgeCapabilities($BridgeKey)
+                );
                 return $ControlManager->SetPowerSafe($ObjectID, $Settings);
 
 
@@ -1614,7 +1618,11 @@ $this->SendDebug(
                     ];
                 }
 
-                $ControlManager = new HW20_HueControlManager($this->HueApi);
+                $ControlManager = new HW20_HueControlManager(
+                    $this->HueApi,
+                    null,
+                    fn(string $BridgeKey): array => $this->GetBridgeCapabilities($BridgeKey)
+                );
                 return $ControlManager->SetZonePowerSafe($ZoneObjectID, $Settings);
 
 
@@ -1653,7 +1661,11 @@ $this->SendDebug(
                     ];
                 }
 
-                $ControlManager = new HW20_HueControlManager($this->HueApi);
+                $ControlManager = new HW20_HueControlManager(
+                    $this->HueApi,
+                    null,
+                    fn(string $BridgeKey): array => $this->GetBridgeCapabilities($BridgeKey)
+                );
                 return $ControlManager->SetLightPowerSafe($LightObjectID, $Settings);
 
 
