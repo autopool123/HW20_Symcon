@@ -188,9 +188,9 @@ class HW20_HueControlManager
      * Die Szenenorchestrierung führt anschließend genau eine gemeinsame
      * Stabilisierungszeit für alle neu eingeschalteten Versorgungen aus.
      */
-    public function PreparePowerOn(int $ObjectID): array
+    public function PreparePowerOn(int $ObjectID, array $AlreadyHandledSupplyIDs = []): array
     {
-        return $this->ProcessPowerSupplies($ObjectID, true, false);
+        return $this->ProcessPowerSupplies($ObjectID, true, false, $AlreadyHandledSupplyIDs);
     }
 
     /**
