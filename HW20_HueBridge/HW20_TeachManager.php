@@ -1523,65 +1523,236 @@ class HW20_TeachManager
             $Plan['execution']['executed'] = true;
             $Plan['execution']['executed_at'] = date('Y-m-d H:i:s');
 
-            // Hue-Teilnehmer: ausschließlich über die bestehende sichere Steuerung.
-            foreach ($Plan['hue_instructions'] as $Instruction) {
-                $ParticipantStarted = hrtime(true);
-                $Desired = $Instruction['desired_state'];
-                $IsOn = (int)$Desired['status'] === 1;
-                $Settings = ['on' => $IsOn];
+            // Scene Apply wird in gemeinsame Phasen aufgeteilt:
+            // 1. benötigte Versorgungen einschalten (noch ohne Wartezeit),
+            // 2. alle OFF-Ziele ausschalten und deren nicht gemeinsam genutzte
+            //    Versorgungen nach erfolgreichem Hue-OFF abschalten,
+            // 3. einmalige Stabilisierung, falls mindestens eine Versorgung
+            //    neu eingeschaltet wurde,
+            // 4. ON-Ziele mit vollständigen Szenenparametern einschalten.
+            $HueStageResults = [];
+            $HueStarted = [];
+            $OnInstructions = [];
+            $OffInstructions = [];
+            $KeepOnSupplyIDs = [];
+            $NewlyPoweredSupplyIDs = [];
 
-                // Bei OFF ausschließlich den Power-Befehl übertragen.
-                if ($IsOn) {
-                    if (array_key_exists('brightness', $Desired)) {
-                        $Settings['brightness'] = $Desired['brightness'];
+            foreach ($Plan['hue_instructions'] as $Instruction) {
+                $ObjectID = (int)$Instruction['id_Symcon'];
+                $DesiredOn = (int)$Instruction['desired_state']['status'] === 1;
+                if ($DesiredOn) {
+                    $OnInstructions[] = $Instruction;
+                    foreach ($ControlManager->GetPowerSupplyIDs($ObjectID) as $SupplyID) {
+                        $KeepOnSupplyIDs[$SupplyID] = true;
                     }
-                    if (($Desired['color_mode'] ?? 'none') === 'xy') {
-                        $Settings['xy'] = $Desired['xy'];
-                    } elseif (($Desired['color_mode'] ?? 'none') === 'mirek') {
-                        $Settings['mirek'] = $Desired['mirek'];
-                    }
+                } else {
+                    $OffInstructions[] = $Instruction;
                 }
 
+                $HueStarted[$ObjectID] = hrtime(true);
+                $HueStageResults[$ObjectID] = [
+                    'type' => 'hue',
+                    'id_Symcon' => $Instruction['id_Symcon'],
+                    'name' => $Instruction['name'],
+                    'ok' => false,
+                    'power_on' => null,
+                    'hue_off' => null,
+                    'power_off' => null,
+                    'stabilization' => null,
+                    'post_stabilization_off' => null,
+                    'pre_power_on_off' => null,
+                    'hue_on' => null
+                ];
+            }
+
+            // Phase 1: Versorgungen aller ON-Ziele einschalten. Die
+            // ControlManager-Prüfung verhindert unnötige Schaltanforderungen.
+            foreach ($OnInstructions as $Instruction) {
+                $ObjectID = (int)$Instruction['id_Symcon'];
                 try {
-                    if ($ControlManager === null) {
-                        throw new RuntimeException('HueControlManager ist nicht initialisiert.');
-                    }
-                    $ActionResult = $ControlManager->SetPowerSafe(
-                        (int)$Instruction['id_Symcon'],
-                        $Settings
-                    );
-                    $Success = is_array($ActionResult) && !empty($ActionResult['ok']);
-                    $Plan['execution']['results'][] = [
-                        'type' => 'hue',
-                        'id_Symcon' => $Instruction['id_Symcon'],
-                        'name' => $Instruction['name'],
-                        'ok' => $Success,
-                        'result' => $ActionResult
-                    ];
-                    if ($Success) {
-                        $Plan['execution']['success_count']++;
-                    } else {
-                        $Plan['execution']['failure_count']++;
+                    $PowerResult = $ControlManager->PreparePowerOn($ObjectID);
+                    $HueStageResults[$ObjectID]['power_on'] = $PowerResult;
+                    foreach (($PowerResult['items'] ?? []) as $PowerItem) {
+                        if (($PowerItem['status'] ?? '') === 'switch_requested') {
+                            $SupplyID = (int)($PowerItem['symcon_id'] ?? 0);
+                            if ($SupplyID > 0) {
+                                $NewlyPoweredSupplyIDs[$SupplyID] = true;
+                            }
+                        }
                     }
                 } catch (Throwable $Exception) {
-                    $Plan['execution']['failure_count']++;
-                    $Plan['execution']['results'][] = [
-                        'type' => 'hue',
-                        'id_Symcon' => $Instruction['id_Symcon'],
-                        'name' => $Instruction['name'],
+                    $HueStageResults[$ObjectID]['power_on'] = [
                         'ok' => false,
                         'error' => $Exception->getMessage()
                     ];
                 }
+            }
 
-                $LastResultIndex = array_key_last($Plan['execution']['results']);
-                if ($LastResultIndex !== null) {
-                    $ParticipantDuration = round((hrtime(true) - $ParticipantStarted) / 1_000_000, 2);
-                    $Plan['execution']['results'][$LastResultIndex]['duration_ms'] = $ParticipantDuration;
-                    $Plan['timing']['participant_execution_ms'] += $ParticipantDuration;
+            // Phase 2: OFF-Ziele sofort ausschalten. Gemeinsame Versorgungen,
+            // die ein ON-Ziel benötigt, bleiben dabei eingeschaltet.
+            foreach ($OffInstructions as $Instruction) {
+                $ObjectID = (int)$Instruction['id_Symcon'];
+                try {
+                    $HueOffResult = $ControlManager->SetHueOnly($ObjectID, ['on' => false]);
+                    $HueStageResults[$ObjectID]['hue_off'] = $HueOffResult;
+                    if (!empty($HueOffResult['ok'])) {
+                        $HueStageResults[$ObjectID]['power_off'] =
+                            $ControlManager->PowerOffAfterHue(
+                                $ObjectID,
+                                array_map('intval', array_keys($KeepOnSupplyIDs))
+                            );
+                    } else {
+                        $HueStageResults[$ObjectID]['power_off'] = [
+                            'ok' => true,
+                            'skipped' => true,
+                            'reason' => 'Hue-OFF war nicht erfolgreich; Versorgungen bleiben unverändert.'
+                        ];
+                    }
+                } catch (Throwable $Exception) {
+                    $HueStageResults[$ObjectID]['hue_off'] = [
+                        'ok' => false,
+                        'error' => $Exception->getMessage()
+                    ];
+                    $HueStageResults[$ObjectID]['power_off'] = [
+                        'ok' => true,
+                        'skipped' => true,
+                        'reason' => 'Hue-OFF konnte nicht bestätigt werden; Versorgungen bleiben unverändert.'
+                    ];
+                }
+            }
+
+            // Phase 3: genau eine gemeinsame Wartezeit, nur wenn eine
+            // Versorgung tatsächlich neu eingeschaltet wurde.
+            $StabilizationResult = [
+                'ok' => true,
+                'skipped' => true,
+                'stabilization_ms' => 0.0
+            ];
+            if ($NewlyPoweredSupplyIDs !== []) {
+                $StabilizationResult = $ControlManager->WaitForPowerStabilization();
+            }
+
+            foreach ($OnInstructions as $Instruction) {
+                $ObjectID = (int)$Instruction['id_Symcon'];
+                $PowerResult = $HueStageResults[$ObjectID]['power_on'] ?? [];
+                if ((int)($PowerResult['changed_count'] ?? 0) > 0) {
+                    $HueStageResults[$ObjectID]['stabilization'] = $StabilizationResult;
+                }
+            }
+
+            // OFF-Ziele, deren Versorgung durch ein anderes ON-Ziel neu
+            // eingeschaltet wurde, erhalten nach dem Hochfahren einen zweiten
+            // OFF-Befehl. So bleibt auch eine zuvor stromlose OFF-Lampe dunkel.
+            if ($NewlyPoweredSupplyIDs !== []) {
+                foreach ($OffInstructions as $Instruction) {
+                    $ObjectID = (int)$Instruction['id_Symcon'];
+                    $SharedNewSupply = array_intersect(
+                        $ControlManager->GetPowerSupplyIDs($ObjectID),
+                        array_map('intval', array_keys($NewlyPoweredSupplyIDs))
+                    ) !== [];
+
+                    if (!$SharedNewSupply) {
+                        continue;
+                    }
+
+                    try {
+                        $RetryOffResult = $ControlManager->SetHueOnly($ObjectID, ['on' => false]);
+                        $HueStageResults[$ObjectID]['post_stabilization_off'] = $RetryOffResult;
+
+                        // War der erste OFF-Versuch erfolglos, wird die
+                        // Versorgung erst nach dem nun bestätigten OFF beendet.
+                        if (
+                            !empty($RetryOffResult['ok'])
+                            && !empty($HueStageResults[$ObjectID]['power_off']['skipped'])
+                        ) {
+                            $HueStageResults[$ObjectID]['power_off'] =
+                                $ControlManager->PowerOffAfterHue(
+                                    $ObjectID,
+                                    array_map('intval', array_keys($KeepOnSupplyIDs))
+                                );
+                        }
+                    } catch (Throwable $Exception) {
+                        $HueStageResults[$ObjectID]['post_stabilization_off'] = [
+                            'ok' => false,
+                            'error' => $Exception->getMessage()
+                        ];
+                    }
+                }
+            }
+
+            // Phase 4: ON-Ziele mit vollständigen Parametern einschalten.
+            foreach ($OnInstructions as $Instruction) {
+                $ObjectID = (int)$Instruction['id_Symcon'];
+                $Desired = $Instruction['desired_state'];
+                $Settings = ['on' => true];
+                if (array_key_exists('brightness', $Desired)) {
+                    $Settings['brightness'] = $Desired['brightness'];
+                }
+                if (($Desired['color_mode'] ?? 'none') === 'xy') {
+                    $Settings['xy'] = $Desired['xy'];
+                } elseif (($Desired['color_mode'] ?? 'none') === 'mirek') {
+                    $Settings['mirek'] = $Desired['mirek'];
                 }
 
-                // Fortschritt nach jedem Teilnehmer sichern.
+                $PowerResult = $HueStageResults[$ObjectID]['power_on'] ?? [];
+                if ((int)($PowerResult['changed_count'] ?? 0) > 0) {
+                    try {
+                        $HueStageResults[$ObjectID]['pre_power_on_off'] =
+                            $ControlManager->SetPrePowerOnOffIfSingleLight($ObjectID);
+                    } catch (Throwable $Exception) {
+                        $HueStageResults[$ObjectID]['pre_power_on_off'] = [
+                            'ok' => false,
+                            'error' => $Exception->getMessage()
+                        ];
+                    }
+                }
+
+                try {
+                    $HueStageResults[$ObjectID]['hue_on'] =
+                        $ControlManager->SetHueOnly($ObjectID, $Settings);
+                } catch (Throwable $Exception) {
+                    $HueStageResults[$ObjectID]['hue_on'] = [
+                        'ok' => false,
+                        'error' => $Exception->getMessage()
+                    ];
+                }
+            }
+
+            // Teilnehmerergebnisse in ursprünglicher Planreihenfolge sichern.
+            foreach ($Plan['hue_instructions'] as $Instruction) {
+                $ObjectID = (int)$Instruction['id_Symcon'];
+                $Stage = $HueStageResults[$ObjectID];
+                $DesiredOn = (int)$Instruction['desired_state']['status'] === 1;
+
+                if ($DesiredOn) {
+                    $HueOK = is_array($Stage['hue_on']) && !empty($Stage['hue_on']['ok']);
+                    $PowerOK = is_array($Stage['power_on']) && !empty($Stage['power_on']['ok']);
+                    $StabilizationOK = $Stage['stabilization'] === null
+                        || !empty($Stage['stabilization']['ok']);
+                    $Stage['ok'] = $HueOK && $PowerOK && $StabilizationOK;
+                } else {
+                    $InitialOffOK = is_array($Stage['hue_off']) && !empty($Stage['hue_off']['ok']);
+                    $RetryWasRun = $Stage['post_stabilization_off'] !== null;
+                    $RetryOK = !$RetryWasRun
+                        || (is_array($Stage['post_stabilization_off'])
+                            && !empty($Stage['post_stabilization_off']['ok']));
+                    $EffectiveOffOK = $RetryWasRun ? $RetryOK : $InitialOffOK;
+                    $PowerOffOK = is_array($Stage['power_off']) && !empty($Stage['power_off']['ok']);
+                    $Stage['ok'] = $EffectiveOffOK && $PowerOffOK;
+                }
+
+                $Stage['duration_ms'] = round(
+                    (hrtime(true) - $HueStarted[$ObjectID]) / 1_000_000,
+                    2
+                );
+                $Plan['execution']['results'][] = $Stage;
+                if ($Stage['ok']) {
+                    $Plan['execution']['success_count']++;
+                } else {
+                    $Plan['execution']['failure_count']++;
+                }
+                $Plan['timing']['participant_execution_ms'] += $Stage['duration_ms'];
+
                 $ProgressSaveStarted = hrtime(true);
                 SetValueString(
                     $InstructionVariableID,
