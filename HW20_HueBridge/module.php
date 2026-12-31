@@ -1574,7 +1574,10 @@ $this->SendDebug(
                     $this->EnsureHueApi();
                 }
 
-                $TeachManager = new HW20_TeachManager($this->HueApi);
+                $TeachManager = new HW20_TeachManager(
+                    $this->HueApi,
+                    fn(string $BridgeKey): array => $this->GetBridgeCapabilities($BridgeKey)
+                );
 
                 return $TeachManager->ApplyScene(
                     $SceneVariableID,
