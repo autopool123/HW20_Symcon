@@ -1,6 +1,6 @@
 # HW20 – Projektstatus
 
-**Stand:** 28.12.2026  
+**Stand:** 31.12.2026  
 **Status:** Arbeitsgrundlage für die weitere Entwicklung
 
 > Diese Datei ist der zentrale Einstiegspunkt für den aktuellen Entwicklungsstand.
@@ -4862,3 +4862,69 @@ Vor einer Übernahme auf die Symbox sind mindestens folgende Fälle zu prüfen:
 9. Versorgungsschaltfehler und Hue-Fehler: Ergebnisse je Teilnehmer prüfen; die Verarbeitung nachfolgender Teilnehmer muss fortgesetzt werden.
 
 **Wichtig:** Die Änderung ist auf GitHub eingecheckt. Ein erfolgreicher PHP-Syntaxlauf, PHPStan-/PHPUnit-Lauf oder Symbox-Test wird damit noch nicht behauptet.
+
+
+## 84. Apply-Symbox-Retest und PowerSupply-Berechtigungen (31.12.2026)
+
+**Stand: phasenorientierte Apply-Ausführung auf der Symbox erfolgreich durchlaufen; ein bekannter Geräte-Kommunikationsfehler bleibt als Einzelfehler bestehen.**
+
+### 84.1 Symbox-Test vom 31.12.2026, 17:53 Uhr
+
+Der vollständige Apply-Lauf für die Szene wurde am 31.12.2026 zwischen 17:53:37 und 17:53:44 ausgeführt. Die beiden vom Nutzer übermittelten Protokollauszüge gehören zu demselben Lauf und bilden gemeinsam den vorderen Ausführungs- und den hinteren Timing-/Ergebnisteil ab.
+
+| Kennzahl | Ergebnis |
+|---|---:|
+| Gesamtvalidierung | gültig, keine Fehler/Warnungen |
+| Teilnehmer erfolgreich | 13 |
+| Teilnehmer fehlgeschlagen | 1 |
+| Gesamtdauer (duration_ms) | 7.220,31 ms |
+| Teilnehmerausführung (participant_execution_ms) | 5.175,94 ms |
+| Fortschrittsspeicherung (progress_save_ms) | 38,49 ms |
+
+Der einzige fehlgeschlagene Teilnehmer war **Bankamp neu**. Der Hue-OFF-Aufruf wurde mit HTTP 207 und communication_error beantwortet. Da der Hue-OFF-Befehl nicht bestätigt wurde, wurde die zugehörige Netzversorgung sicherheitshalber nicht ausgeschaltet. Der Nutzer hat bestätigt, dass diese Leuchte bereits wiederholt Kommunikationsprobleme aufweist. Der Fehler wird daher als bekannter, gerätespezifischer Kommunikationsfehler und nicht als Hinweis auf einen Fehler der neuen Phasenorchestrierung eingeordnet.
+
+### 84.2 Bestätigte Phasen- und Versorgungslogik
+
+Der Lauf zeigt folgende konkrete Ergebnisse:
+
+- Die für ON-Ziele benötigte Versorgung mit Symcon-ID 39812 wurde eingeschaltet. Die gemeinsame Versorgung wurde für weitere Szenenteilnehmer als bereits für einen anderen Teilnehmer bearbeitet erkannt; sie wurde nicht doppelt angefordert.
+- Es wurde eine gemeinsame Stabilisierung von ca. 2.000,12 ms protokolliert.
+- Das neu versorgte Einzellicht Wzi-Lichtband Ost Nemo 01 (Objekt-ID 55412) erhielt nach der Stabilisierung einen gezielten Vorab-OFF (HTTP 200) und anschließend den regulären Hue-ON-Aufruf mit Szenenparametern (HTTP 200).
+- Die Zone Z-WziDeckeQLights (Objekt-ID 20904) verwendete den direkten Gruppenpfad. Der Vorab-OFF wurde für die Zone übersprungen; der Gruppen-ON-Aufruf war erfolgreich (HTTP 200). Gruppen-, Device- und Light-Capability-Lesezugriffe blieben im Fast-Path aus.
+- Die übrigen Hue-Teilnehmer und drei KNX-/sonstigen Teilnehmer wurden erfolgreich verarbeitet.
+
+Damit ist der konkrete phasenorientierte Ablauf auf der Symbox praktisch bestätigt: Versorgung vorbereiten, OFF-Ziele bearbeiten, gemeinsame Stabilisierung, danach ON-Ziele mit vollständigen Szenenparametern. Der Test belegt außerdem die Behandlung einer gemeinsam genutzten Versorgung.
+
+### 84.3 PowerSupply-Schaltberechtigung switch_allowed
+
+Die in HueData.power_supplies[].switch_allowed gespeicherte Berechtigung bleibt auch in der phasenorientierten Apply-Ausführung verbindlich. Die Prüfung erfolgt zentral in HW20_HueControlManager::ProcessPowerSupplies() für jeden tatsächlich erforderlichen Wechsel des physischen PowerSupply-Zustands:
+
+| Wert | Versorgung EIN | Versorgung AUS |
+|---:|---|---|
+| 0 | nicht erlaubt | nicht erlaubt |
+| 1 | erlaubt | nicht erlaubt |
+| 2 | nicht erlaubt | erlaubt |
+| 3 | erlaubt | erlaubt |
+
+- Ist die Versorgung bereits im gewünschten Zustand, wird kein Schaltbefehl benötigt; dafür ist keine Schaltberechtigung erforderlich.
+- Ist ein Wechsel erforderlich, wird das passende Bit geprüft, bevor RequestAction() aufgerufen wird. Bei fehlender Berechtigung wird der Versorgungsschaltvorgang mit not_allowed übersprungen.
+- Eine von einem anderen ON-Ziel gemeinsam benötigte Versorgung wird beim Abschalten eines OFF-Ziels bewusst nicht ausgeschaltet.
+- **Abgrenzung:** switch_allowed begrenzt ausschließlich das Schalten des zugeordneten Symcon-PowerSupply-Objekts. Es sperrt nicht automatisch den Hue-Befehl an die Lampe bzw. Zone. Ein Hue-ON oder Hue-OFF kann daher weiterhin ausgeführt werden, auch wenn der dazugehörige physische Versorgungsschaltvorgang nicht erlaubt ist. Das entspricht dem bestehenden Verhalten von ProcessPowerSupplies() und SetPowerSafe().
+
+Die Phasenmethoden PreparePowerOn() und PowerOffAfterHue() verwenden dieselbe zentrale Berechtigungsprüfung; die neue Orchestrierung umgeht switch_allowed nicht.
+
+### 84.4 Einordnung des Performance-Vergleichs
+
+Gegenüber dem Lauf vom 31.12.2026 um 15:55 Uhr (12 Erfolge, 2 Fehler; duration_ms = 10.171,27 ms; participant_execution_ms = 10.130,49 ms) lag der Lauf um 17:53 Uhr bei 7.220,31 ms Gesamtdauer und 5.175,94 ms Teilnehmerausführung. Das entspricht in diesem einzelnen Vergleich rund 29 % weniger Gesamtdauer und rund 49 % weniger Teilnehmerausführungszeit.
+
+Die Messung ist ein erster positiver Praxisvergleich, aber kein belastbarer Benchmark: Hue-Antwortzeiten und Gerätezustände können zwischen Läufen schwanken. Die Fortschrittsspeicherung blieb mit rund 38 ms in beiden Läufen klein und ist kein relevanter Laufzeitengpass.
+
+### 84.5 Verbleibende Prüfungen
+
+- Weitere Symbox-Läufe mit unterschiedlichen Kombinationen aus ON-/OFF-Zielen und gemeinsam genutzten Versorgungen durchführen.
+- Die vier switch_allowed-Konfigurationen (0 bis 3) gezielt mit tatsächlich erforderlichen EIN-/AUS-Wechseln prüfen.
+- Versorgungsschaltfehler und Hue-Kommunikationsfehler getrennt testen und die jeweiligen Ergebnisfelder kontrollieren.
+- Den bekannten Kommunikationsfehler von Bankamp neu separat beobachten; er ist nicht als erfolgreicher Teilnehmer zu zählen.
+- PHP-Syntax, PHPStan und PHPUnit für den aktuellen lokalen Stand weiterhin separat ausführen; aus dem Symbox-Protokoll allein wird kein statischer Testnachweis abgeleitet.
+
+**Aktueller Projektstand:** Die phasenorientierte Hue-Apply-Ausführung ist implementiert und auf der Symbox in einem vollständigen Szenenlauf mit 13 erfolgreichen Teilnehmern praktisch bestätigt. Die switch_allowed-Berechtigungen bleiben für physische Versorgungsschaltungen wirksam. Weitere gezielte Grenz- und Fehlerfalltests stehen aus.
