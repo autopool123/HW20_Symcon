@@ -1644,7 +1644,6 @@ class HW20_TeachManager
 
             foreach ($OnInstructions as $Instruction) {
                 $ObjectID = (int)$Instruction['id_Symcon'];
-                $PhaseStarted = hrtime(true);
                 $UsesNewSupply = array_intersect(
                     $ControlManager->GetPowerSupplyIDs($ObjectID),
                     array_map('intval', array_keys($NewlyPoweredSupplyIDs))
@@ -1699,6 +1698,7 @@ class HW20_TeachManager
             // Phase 4: ON-Ziele mit vollständigen Parametern einschalten.
             foreach ($OnInstructions as $Instruction) {
                 $ObjectID = (int)$Instruction['id_Symcon'];
+                $PhaseStarted = hrtime(true);
                 $Desired = $Instruction['desired_state'];
                 $Settings = ['on' => true];
                 if (array_key_exists('brightness', $Desired)) {
