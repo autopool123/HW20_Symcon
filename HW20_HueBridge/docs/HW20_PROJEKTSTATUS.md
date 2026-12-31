@@ -4776,3 +4776,38 @@ Damit greift auch der Scene-Apply-Einzellichtpfad auf den zentralen gespeicherte
 4. Kontrolle der Ergebnisfelder `capability_source = stored_hue_capabilities` und `stored_capabilities_used = true` für erfolgreiche Einzellicht-Aufrufe.
 
 Die Änderung ist eine gezielte Weitergabe des bereits vorhandenen Providers. Sie ändert weder die Capability-Datenstruktur noch die Zuständigkeit für deren Speicherung.
+
+
+## 82. Apply: Vorab-OFF nur bei neu versorgten Einzellichtern
+
+**Stand: 31.12.2026 – Implementierung auf `feature/dev-environment`; Symbox-Test offen.**
+
+### 82.1 Beschlossener Ablauf
+
+Bei einem Apply-EIN-Auftrag wird zunächst wie bisher der Zustand jeder zugeordneten Versorgung geprüft. Nur wenn mindestens eine Versorgung tatsächlich von AUS auf EIN geschaltet wurde, läuft für ein einzelnes Hue-Licht nach der zweisekündigen Stabilisierungszeit zusätzlich folgender Ablauf:
+
+1. Hue-OFF an genau dieses Einzellicht senden.
+2. Danach den eigentlichen Hue-ON-Aufruf mit den gewünschten Helligkeits- und Farbparametern senden.
+
+Damit erhält eine bereits versorgte Lampe keinen zusätzlichen OFF-Befehl. Ebenso wird kein Gruppen-OFF für Zonen verwendet, weil dadurch auch bereits versorgte Zonenmitglieder betroffen wären.
+
+### 82.2 Implementierung
+
+- `HW20_HueControlManager::SetPowerSafe()` kennzeichnet den Einzellichtpfad ausdrücklich; der Zonenpfad bleibt davon ausgenommen.
+- `ExecutePowerSafe()` wertet `changed_count` des bestehenden Versorgungsergebnisses aus.
+- Nur bei `IsSingleLight = true` und `changed_count > 0` wird `SetLightSafe($ObjectID, ['on' => false])` aufgerufen.
+- Der abschließende bisherige Hue-Aufruf bleibt bestehen und überträgt `on = true` gemeinsam mit den Szenenparametern.
+- Das Ergebnis enthält `pre_power_on_off_attempted` und `pre_power_on_off` zur Nachvollziehbarkeit.
+- Die bisherige Reihenfolge beim Ausschalten (Hue-OFF vor Wegnahme der Versorgung) bleibt unverändert.
+
+Der Vorab-OFF ist ein zusätzlicher Hue-API-Schreibzugriff und wird bewusst nur im Fall einer tatsächlichen Neuversorgung ausgelöst. Ein Fehler des Vorab-OFF wird im Ergebnis separat protokolliert; der abschließende Sollwert-Aufruf wird weiterhin ausgeführt.
+
+### 82.3 Testplan
+
+1. Einzellicht mit Versorgung AUS und gültiger HueData einschalten. Erwartet: Versorgung EIN, ca. 2 Sekunden Stabilisierung, Vorab-OFF, danach ON mit Sollparametern.
+2. Dasselbe Einzellicht bei bereits eingeschalteter Versorgung einschalten. Erwartet: kein Vorab-OFF, nur der bisherige ON-/Parameter-Aufruf.
+3. Einzellicht ohne zugeordnete Versorgung einschalten. Erwartet: kein Vorab-OFF.
+4. Hue-Zone mit einer neu zu schaltenden Versorgung einschalten. Erwartet: kein Vorab-OFF auf Gruppenebene.
+5. Ergebnisfelder `pre_power_on_off_attempted` und `pre_power_on_off` prüfen.
+
+**Noch offen:** PHP-Syntaxprüfung, PHPStan/PHPUnit und kontrollierter Symbox-Test. Die Änderung ist auf GitHub eingecheckt; ein erfolgreicher Laufzeittest wird damit ausdrücklich noch nicht behauptet.
