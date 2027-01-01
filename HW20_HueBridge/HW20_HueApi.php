@@ -252,7 +252,7 @@ class HW20_HueApi
      * Im Symcon-Betrieb wird weiterhin cURL verwendet. Ein injizierter
      * Transport wird ausschließlich für isolierte Tests benötigt.
      *
-     * @return array{raw: string|false, http_code: int, error: string}
+     * @return array{raw: string|false, http_code: int, error: string, timing?: array{dns_ms: float, connect_ms: float, tls_ms: float, start_transfer_ms: float, curl_total_ms: float}|null}
      */
     private function ExecuteHttpRequest(
         string $URL,
@@ -310,16 +310,20 @@ class HW20_HueApi
         $CurlInfo = curl_getinfo($Curl);
         $CurlDurationMs = (hrtime(true) - $CurlStarted) / 1_000_000;
         $CurlError = curl_error($Curl);
-        $HttpCode = (int)($CurlInfo['http_code'] ?? 0);
+        $HttpCode = (int)$CurlInfo['http_code'];
 
-        $ConnectMs = (float)($CurlInfo['connect_time'] ?? 0) * 1000;
-        $TlsMs = max(0.0, ((float)($CurlInfo['appconnect_time'] ?? 0) - (float)($CurlInfo['connect_time'] ?? 0)) * 1000);
+        $ConnectMs = (float)$CurlInfo['connect_time'] * 1000;
+        $AppConnectSeconds = curl_getinfo($Curl, CURLINFO_APPCONNECT_TIME);
+        $NameLookupSeconds = curl_getinfo($Curl, CURLINFO_NAMELOOKUP_TIME);
+        $StartTransferSeconds = curl_getinfo($Curl, CURLINFO_STARTTRANSFER_TIME);
+        $TotalSeconds = curl_getinfo($Curl, CURLINFO_TOTAL_TIME);
+        $TlsMs = max(0.0, ((float)$AppConnectSeconds - (float)$CurlInfo['connect_time']) * 1000);
         $Timing = [
-            'dns_ms' => round((float)($CurlInfo['namelookup_time'] ?? 0) * 1000, 2),
+            'dns_ms' => round((float)$NameLookupSeconds * 1000, 2),
             'connect_ms' => round($ConnectMs, 2),
             'tls_ms' => round($TlsMs, 2),
-            'start_transfer_ms' => round((float)($CurlInfo['starttransfer_time'] ?? 0) * 1000, 2),
-            'curl_total_ms' => round((float)($CurlInfo['total_time'] ?? ($CurlDurationMs / 1000)) * 1000, 2)
+            'start_transfer_ms' => round((float)$StartTransferSeconds * 1000, 2),
+            'curl_total_ms' => round((float)($TotalSeconds !== false ? $TotalSeconds : $CurlDurationMs / 1000) * 1000, 2)
         ];
 
         unset($Curl);
