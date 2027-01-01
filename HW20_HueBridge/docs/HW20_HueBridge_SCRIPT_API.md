@@ -1,6 +1,6 @@
 # HW20 HueBridge – Script- und Schnittstellen-API
 
-**Stand: 01.01.2027**  
+**Stand: 01.01.2027 – API-Vertrag und Create/Update-Abgrenzung ergänzt**  
 **Repository:** `autopool123/HW20_Symcon`  
 **Branch:** `feature/dev-environment`
 
@@ -548,3 +548,291 @@ Die auf GitHub implementierten und auf der Symbox bestätigten Änderungen:
 - Die Hue-Ausführung bleibt phasenorientiert: Versorgungen für ON-Ziele vorbereiten, OFF-Ziele bearbeiten, gegebenenfalls einmal gemeinsam stabilisieren, anschließend ON-Ziele mit vollständigen Parametern ausführen.
 
 Die Änderungen sind Bestandteil des Branches `feature/dev-environment`. PHPStan meldete nach den Korrekturen 0 Fehler; PHPUnit und der Symbox-Test wurden vom Nutzer als erfolgreich bestätigt.
+
+
+## 10. Request-/Response-Vertrag der Modul-API
+
+### 10.1 Transport und allgemeine Regeln
+
+Alle Modulbefehle werden als JSON-Objekt über die Stringvariable APIRequest der konkreten HW20_HueBridge-Instanz übergeben. Die Antwort wird als JSON in APIResponse derselben Instanz geschrieben.
+
+Beispiel:
+
+    $BridgeInstanceID = 51040; // installationsabhängig
+    $Request = [
+        'bridge' => 'PENTHAUS',
+        'set_power_safe' => [
+            'object_id' => 35301,
+            'settings' => ['on' => true, 'brightness' => 65]
+        ]
+    ];
+    IPS_RequestAction($BridgeInstanceID, 'APIRequest',
+        json_encode($Request, JSON_THROW_ON_ERROR));
+    $ResponseID = IPS_GetObjectIDByIdent('APIResponse', $BridgeInstanceID);
+    $Result = json_decode(GetValueString($ResponseID), true);
+
+Wichtige Regeln:
+
+- bridge ist bei bridgebezogenen Befehlen der konfigurierte Bridge-Key, beispielsweise PENTHAUS. Er ist kein Anzeigename und keine Symcon-Objekt-ID.
+- Objekt-IDs müssen als JSON-Zahlen übergeben werden, nicht als numerische Strings.
+- Pro Request darf nur ein benannter Befehl enthalten sein. Enthält ein Request mehrere Befehlsfelder, wird das erste Feld gemäß der Reihenfolge in ProcessAPIRequest() verarbeitet. Auf dieses Verhalten sollte sich kein Anwendungsscript stützen.
+- Ein unbekannter bzw. nicht benannter Auftrag fällt auf die allgemeine Einzelabfrage (method, resource, optional payload) zurück.
+- APIResponse ist eine gemeinsame Variable pro Modulinstanz. Parallele Aufrufer können sich gegenseitig überschreiben; eine transaktionssichere Request-ID-/Response-Zuordnung ist derzeit nicht Teil des Vertrags.
+
+### 10.2 Befehle mit konkreten Request-Formen
+
+#### test_fetch_inventory – rohe Bridge-Daten lesen
+
+    ['bridge' => 'PENTHAUS', 'test_fetch_inventory' => true]
+
+Liest die Hue-Ressourcen der ausgewählten Bridge. Es werden weder das zentrale Inventory noch Symcon-Objekte geändert. Rückgabe ist das Ergebnis von FetchBridgeInventory(), einschließlich ok, Bridge-Informationen, Rohdaten und gegebenenfalls errors.
+
+#### test_normalize_inventory – normalisierte Daten prüfen
+
+    ['bridge' => 'PENTHAUS', 'test_normalize_inventory' => true]
+
+Liest die Bridge-Daten und führt die produktive Normalisierung aus, speichert das Ergebnis aber nicht. Erfolgsform:
+
+    {"ok":true,"bridge":"PENTHAUS","data":{"devices":[],"rooms":[],"zones":[]},"errors":[]}
+
+Die Arrays sind schematisch und enthalten im echten Ergebnis die erkannten Ressourcen.
+
+#### update_inventory – Inventory, Capabilities und vorhandene Objekte aktualisieren
+
+Alle konfigurierten Bridges:
+
+    ['update_inventory' => true]
+
+Nur eine Bridge:
+
+    ['bridge' => 'PENTHAUS', 'update_inventory' => true]
+
+Der Befehl ruft die Bridge-Ressourcen ab, normalisiert und validiert sie, aktualisiert den zentralen Capability-Bestand und speichert anschließend das zentrale Inventory. Danach wird die Provisionierung der bereits im Symcon-Baum vorhandenen Hue-Kategorien versucht und die HueProvisioningOverview neu erstellt.
+
+Beispiel der äußeren Erfolgsantwort (Werte beispielhaft):
+
+    {
+      "ok": true,
+      "saved": true,
+      "updated": "2027-01-01T03:00:00+01:00",
+      "bridges": {"PENTHAUS":{"devices":41,"rooms":8,"zones":20}},
+      "bridge_count": 1,
+      "provisioning_ok": true,
+      "provisioning": {"PENTHAUS":{"ok":true,"devices_created":0,"devices_updated":0,"devices_skipped":0,"zones_created":0,"zones_updated":0,"zones_skipped":0,"inventory":[]}},
+      "overview_saved": true,
+      "overview_errors": []
+    }
+
+Die Zahlen und Zeitangaben sind illustrativ. ok=true und saved=true bestätigen das Speichern von Inventory/Capabilities; sie bedeuten nicht automatisch, dass jede Objekt-Provisionierung erfolgreich war. Dafür ist zusätzlich provisioning_ok und der jeweilige Eintrag in provisioning[BRIDGE] auszuwerten. overview_saved ist ein weiterer unabhängiger Status.
+
+Bei einem Fehler vor dem Inventory-Speichern liefert der Befehl ok=false, saved=false und errors. Der bestehende Inventory-Inhalt wird bei den geprüften Fehlerfällen nicht durch einen unvollständigen Lauf ersetzt.
+
+#### provision_object – eine vorhandene Hue-Kategorie aktualisieren
+
+    [
+      'bridge' => 'PENTHAUS',
+      'provision_object' => ['object_id' => 35301]
+    ]
+
+Erwartete Erfolgsform:
+
+    {
+      "ok": true,
+      "bridge": "PENTHAUS",
+      "object_id": 35301,
+      "resource_type": "device",
+      "hue_id": "HUE-RESOURCE-ID",
+      "created": false,
+      "updated": true
+    }
+
+Für Zonen ist resource_type gleich zone. Die object_id ist die vorhandene Symcon-Kategorie. Das Objekt muss direkt unter der passenden verwalteten Bridge-Kategorie liegen und anhand seines Idents eindeutig einem Eintrag im gespeicherten HueInventory zugeordnet werden können. Der Befehl legt keine fehlende Kategorie an.
+
+#### set_power_safe, set_light_safe, set_zone_safe
+
+    [
+      'bridge' => 'PENTHAUS',
+      'set_power_safe' => [
+        'object_id' => 35301,
+        'settings' => ['on' => true, 'brightness' => 65, 'transition' => 750]
+      ]
+    ]
+
+    [
+      'bridge' => 'PENTHAUS',
+      'set_light_safe' => [
+        'light_object_id' => 35301,
+        'settings' => ['on' => false]
+      ]
+    ]
+
+    [
+      'bridge' => 'PENTHAUS',
+      'set_zone_safe' => [
+        'zone_object_id' => 55412,
+        'settings' => ['on' => true, 'brightness' => 50]
+      ]
+    ]
+
+Alle drei Befehle liefern das strukturierte Ergebnis des ControlManagers. Die gemeinsame Grundform ist ok, step, error und details; erfolgreiche Ergebnisse enthalten zusätzlich die konkreten Steuerungs-/Versorgungsdetails. Die exakten Details hängen vom Ressourcentyp und den konfigurierten PowerSupplies ab. set_power_safe ist für neue Aufrufer zu bevorzugen.
+
+#### set_power_supply_config
+
+    [
+      'set_power_supply_config' => [
+        'object_id' => 55412,
+        'power_supplies' => [
+          ['symcon_id' => 39812, 'switch_allowed' => 3]
+        ]
+      ]
+    ]
+
+Erfolgreich wird das Ergebnis von HW20_HueProvisioningManager::SetPowerSupplyConfig() zurückgegeben. Der Befehl ändert ausschließlich HueData.power_supplies; er schaltet keine Versorgung. Eine leere Liste entfernt die Zuordnungen.
+
+#### set_zone_limit_config
+
+    [
+      'set_zone_limit_config' => [
+        'object_id' => 55412,
+        'inhibit_limits' => false
+      ]
+    ]
+
+Erfolgreich wird das Ergebnis von SetZoneLimitConfig() zurückgegeben. Der Befehl ändert ausschließlich HueData.InhibitLimits einer vorhandenen Zone. Zulässig sind true, false und null.
+
+#### teach_groups, prepare_teach_participants, read_teach_states
+
+    ['teach_groups' => [58879]]
+    ['prepare_teach_participants' => [58879]]
+    ['bridge' => 'PENTHAUS', 'read_teach_states' => [58879]]
+
+Alle drei Befehle erwarten ein Array positiver HW20-Gruppen-Objekt-IDs. Sie liefern jeweils das strukturierte Ergebnis der gleichnamigen TeachManager-Methode. teach_groups löst Gruppen und Teilnehmer auf; prepare_teach_participants bereitet die Stammdaten vor; read_teach_states liest die Live-Zustände von Hue.
+
+#### teach_hue_scene
+
+    [
+      'bridge' => 'PENTHAUS',
+      'teach_hue_scene' => [
+        'scene_variable_id' => 25905,
+        'group_ids' => [58879],
+        'scene_name' => 'WohnzimmerEin',
+        'slot' => 1
+      ]
+    ]
+
+Ergebnis ist das strukturierte Ergebnis von TeachHueScene() mit Status, Teilnehmer-/Fehlerinformationen und Persistenzangaben. scene_variable_id muss auf eine vorhandene Stringvariable zeigen. group_ids ist ein Array von HW20-Gruppen-IDs. scene_name und slot dürfen gemäß Methodenvertrag optional sein; die Kombination muss aber eine eindeutige Zielszene bestimmen.
+
+#### apply_scene
+
+    [
+      'bridge' => 'PENTHAUS',
+      'apply_scene' => [
+        'scene_variable_id' => 25905,
+        'slot' => 1,
+        'mode' => 'dry_run'
+      ]
+    ]
+
+Für die reale Ausführung wird mode auf execute gesetzt. Die äußere Antwort enthält ok, saved, valid, message, errors, warnings und plan. Der Plan enthält hue_instructions, other_instructions, validation, timing und execution. Im Execute-Modus werden die Teilnehmerergebnisse in plan.execution.results protokolliert; außerdem stehen success_count und failure_count zur Verfügung. Ein gespeicherter, aber ungültiger Plan hat saved=true, valid=false und führt keine Schaltbefehle aus.
+
+#### resources – mehrere Hue-Ressourcen lesen
+
+    [
+      'bridge' => 'PENTHAUS',
+      'method' => 'GET',
+      'resources' => ['light/RESOURCE_ID', 'grouped_light/GROUP_ID']
+    ]
+
+Nur GET ist zulässig. Die Antwort ist das Ergebnis von HueRequestMultiple() mit ok, Bridge-Key, resources je Pfad und gegebenenfalls errors.
+
+#### Allgemeine Einzelabfrage
+
+    [
+      'bridge' => 'PENTHAUS',
+      'method' => 'GET',
+      'resource' => 'light/RESOURCE_ID'
+    ]
+
+Optional kann ein Array-payload übergeben werden. Dieser Weg delegiert an HueRequest(); die Antwort ist deren strukturiertes API-Ergebnis. Für Steuerungen keine allgemeinen Schreibrequests aus Visu-/Anwendungsscripten verwenden, sondern die Safe-Befehle.
+
+### 10.3 Allgemeine Fehlerbehandlung
+
+Die Modul-API liefert bei vielen Validierungs-/Initialisierungsfehlern ok=false und ein Feld error oder errors. Die Form ist nicht bei jedem Befehl identisch, da die Manager ihre fachlichen Ergebnisstrukturen zurückgeben. Aufrufer sollten deshalb mindestens prüfen:
+
+    if (!is_array($Result) || empty($Result['ok'])) {
+        $Error = $Result['error']
+            ?? (is_array($Result['errors'] ?? null)
+                ? implode('; ', $Result['errors'])
+                : 'Unbekannter HW20-API-Fehler');
+        // Fehler protokollieren bzw. dem Benutzer anzeigen.
+    }
+
+Bei apply_scene zusätzlich valid, saved und im Execute-Modus plan.execution.failure_count prüfen. Bei update_inventory die getrennten Stati saved, provisioning_ok und overview_saved auswerten. Ein pauschales ok=true allein ist nicht in allen mehrstufigen Abläufen gleichbedeutend mit vollständig erledigter Nachverarbeitung.
+
+## 11. Create- und Update-Methoden – tatsächliche Zuständigkeiten
+
+Die Begriffe Create und Update müssen bei HW20 in drei Ebenen unterschieden werden.
+
+### 11.1 HueInventory aktualisieren: update_inventory
+
+update_inventory legt keine Symcon-Hue-Kategorien neu an. Der Befehl aktualisiert zuerst die zentralen Datenbestände HueInventory und HueCapabilities. Danach werden vorhandene, passende Symcon-Kategorien provisioniert.
+
+Fehlende Kategorien werden in HueProvisioningOverview[BRIDGE].missing aufgeführt. Das automatische Anlegen der vollständigen Symcon-Kategoriestruktur ist ausdrücklich nicht Aufgabe des ProvisioningManagers.
+
+### 11.2 Vorhandene Hue-Objekte aktualisieren: provision_object
+
+provision_object aktualisiert genau eine bereits vorhandene Hue-Device- oder Hue-Zone-Kategorie. Es prüft die Kategorie, den direkten Bridge-Parent, den Ident und die Übereinstimmung mit dem gespeicherten Inventory. Anschließend werden Name, unterstützte Bedienvariablen, HueData und native Zustandswerte aktualisiert.
+
+Die Provisionierung erhält vorhandene HueData-Felder, soweit sie nicht ausdrücklich durch aktuelle Inventory-/Provisionierungsdaten ersetzt werden. Dazu gehören insbesondere benutzerdefinierte Konfigurationsfelder wie PowerSupply-Zuordnungen und Zoneneinstellungen; die konkreten Merge-Regeln sind im jeweiligen CreateOrUpdate-Verfahren implementiert. Die Identität wird vor dem Schreiben geprüft.
+
+### 11.3 Interne CreateOrUpdate-Methoden
+
+Die Methoden
+
+- HW20_HueProvisioningManager::CreateOrUpdateDevice()
+- HW20_HueProvisioningManager::CreateOrUpdateZone()
+
+sind private Methoden. Sie sind keine öffentliche Script-API und können von Anwendungsscripten nicht direkt aufgerufen werden.
+
+Der Name CreateOrUpdate beschreibt das Aktualisieren der Objektstruktur und Variablen. Im aktuellen Provisionierungsablauf müssen die Device-/Zone-Kategorien bereits existieren. Fehlt die Kategorie, brechen die Methoden mit einem Fehler ab; sie rufen nicht IPS_CreateCategory() auf. Sie aktualisieren die Kategorie und legen bei Bedarf die zugehörigen Bedienvariablen an bzw. bringen deren Variablenbestand auf die anhand der Capability-Maske erforderliche Form.
+
+### 11.4 Tatsächliche Create-Funktion für HW20-Gruppen
+
+Eine echte öffentliche Create-Methode gibt es im gemeinsamen HW20_GroupManager:
+
+    $GroupManager = new HW20_GroupManager();
+    $GroupID = $GroupManager->CreateGroup(
+        $ParentCategoryID,
+        'HW20_PH-Wohnzimmer',
+        [
+            ['object_id' => 35301, 'type' => 'hue'],
+            ['object_id' => 39812, 'type' => 'knx']
+        ]
+    );
+
+Sie erstellt eine neue Symcon-Kategorie unterhalb der angegebenen vorhandenen Parent-Kategorie und darin die Stringvariable GroupData. Die Mitglieder werden normalisiert und gespeichert. Die Methode gibt die neue Gruppen-Objekt-ID zurück und entfernt bei einem Fehler die neu erstellte Kategorie wieder.
+
+Weitere öffentliche Gruppenänderungen:
+
+- SetGroupName(): ändert Namen und GroupData, Mitglieder bleiben erhalten.
+- AddMember(): fügt ein Mitglied hinzu; liefert false, wenn es bereits identisch vorhanden ist.
+- RemoveMember(): entfernt ein Mitglied; liefert false, wenn es nicht vorhanden war.
+- SetMembers(): ersetzt die komplette Mitgliederliste.
+- DeleteGroup(): löscht eine HW20-Gruppe.
+
+Diese Methoden sind direkte Klassenmethoden und derzeit keine benannten Befehle von HW20_HueBridge::ProcessAPIRequest(). Für sie muss das aufrufende Script die gemeinsame Bibliotheksdatei laden und den GroupManager instanziieren. Es gibt aktuell keinen Modulbefehl create_group, update_group oder delete_group.
+
+### 11.5 Konsequenz und offene Architekturentscheidung
+
+Der aktuelle Stand unterstützt:
+- Create von HW20-Gruppen über HW20_GroupManager::CreateGroup().
+- Update von HW20-Gruppen über die Set-/Add-/Remove-Methoden.
+- Update des Hue-Inventars und der Capability-Daten über update_inventory.
+- Update vorhandener Hue-Device-/Zone-Kategorien über update_inventory bzw. provision_object.
+
+Der aktuelle Stand unterstützt nicht:
+- automatische Erstellung fehlender Hue-Device-/Zone-Kategorien durch update_inventory;
+- einen öffentlichen Modulbefehl zum Erstellen einer Hue-Kategorie;
+- einen öffentlichen Modulbefehl zum Anlegen oder Aktualisieren einer HW20-Gruppe.
+
+Das ist eine bewusste Architekturgrenze. Falls die Visu künftig Gruppen verwalten oder fehlende Hue-Kategorien direkt anlegen soll, wäre dafür eine ausdrücklich freizugebende API-Erweiterung erforderlich. Dabei müssten Parent-Kategorie, Ident-Konventionen, Duplikatverhalten, Rollback und Datenhoheit festgelegt werden. Diese Erweiterung wird hier nicht stillschweigend eingeführt.
