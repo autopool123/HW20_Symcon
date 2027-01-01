@@ -323,7 +323,7 @@ class HW20_HueApi
             'connect_ms' => round($ConnectMs, 2),
             'tls_ms' => round($TlsMs, 2),
             'start_transfer_ms' => round((float)$StartTransferSeconds * 1000, 2),
-            'curl_total_ms' => round((float)($TotalSeconds !== false ? $TotalSeconds : $CurlDurationMs / 1000) * 1000, 2)
+            'curl_total_ms' => round((float)$TotalSeconds * 1000, 2)
         ];
 
         unset($Curl);
