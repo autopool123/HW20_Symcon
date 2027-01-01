@@ -1,6 +1,6 @@
 # HW20 HueBridge – Script- und Schnittstellen-API
 
-**Stand: 26.12.2026**  
+**Stand: 01.01.2027**  
 **Repository:** `autopool123/HW20_Symcon`  
 **Branch:** `feature/dev-environment`
 
@@ -233,7 +233,23 @@ $Request = [
 
 Die Szenenvariable muss bereits existieren und vom Typ String sein. Der Teach aktualisiert die dort gespeicherten Szenendaten. Der Rückgabewert enthält unter anderem Status, aktualisierte/übersprungene Teilnehmer, JSON und Informationen zur Persistenz.
 
-**Apply-Ausführung:** `dry_run` führt keinerlei Schaltbefehle aus. `execute` startet nur, wenn der gesamte Szenenplan fehlerfrei validiert wurde. Hue-Teilnehmer werden in gemeinsamen Phasen über `HW20_HueControlManager` ausgeführt: Versorgungen der ON-Ziele, OFF-Befehle, eine optionale gemeinsame Stabilisierung und abschließend ON-Befehle mit Szenenparametern. Gemeinsame Versorgungen werden dedupliziert und bleiben eingeschaltet, wenn sie von einem ON-Ziel benötigt werden. KNX-/sonstige `otherObjects` werden weiterhin ausschließlich über `RequestAction($VariableID, $DesiredState)` angesteuert. Fehler eines einzelnen Teilnehmers werden protokolliert; die übrigen Teilnehmer werden weiterbearbeitet. `InstructionJson` wird vor der Ausführung und nach der Verarbeitung der Hue-Teilnehmer bzw. der einzelnen OtherObjects aktualisiert. Der Execute-Pfad wurde auf der Symbox erfolgreich praktisch getestet. Ein Testlauf für `WohnzimmerEin` (Szenenvariable 25905, Slot 1) führte zwei Teilnehmer erfolgreich aus (`success_count = 2`, `failure_count = 0`); die Hue-Bridge bestätigte den Hue-Schreibzugriff mit HTTP 200, und der KNX-Aufruf über `RequestAction()` war erfolgreich. Zusätzlich wurde der Gruppen-/Teach-/Apply-Lebenszyklus mit einer neu angelegten HW20-Gruppe vom Nutzer als funktionierend bestätigt; Details stehen in `HW20_PROJEKTSTATUS.md`, Abschnitt 75. Gespeicherte `transition`-Werte bleiben Warnungen und werden vom ControlManager weiterhin nicht umgesetzt.
+**Apply-Ausführung:** `dry_run` führt keinerlei Schaltbefehle aus. `execute` startet nur, wenn der gesamte Szenenplan fehlerfrei validiert wurde. Hue-Teilnehmer werden in gemeinsamen Phasen über `HW20_HueControlManager` ausgeführt: Versorgungen der ON-Ziele, OFF-Befehle, eine optionale gemeinsame Stabilisierung und abschließend ON-Befehle mit Szenenparametern. Gemeinsame Versorgungen werden dedupliziert und bleiben eingeschaltet, wenn sie von einem ON-Ziel benötigt werden. KNX-/sonstige `otherObjects` werden ausschließlich über `RequestAction($VariableID, $DesiredState)` angesteuert und **vor allen Hue-Teilnehmerphasen** ausgeführt. Fehler eines einzelnen OtherObjects werden protokolliert und brechen weder die übrigen OtherObjects noch die anschließende Hue-Ausführung ab. Danach werden die Hue-Teilnehmer phasenorientiert verarbeitet. `InstructionJson` wird vor der Ausführung und nach jedem einzelnen OtherObject sowie während der Hue-Ausführung aktualisiert. Der Execute-Pfad wurde auf der Symbox erfolgreich praktisch getestet. Ein Testlauf für `WohnzimmerEin` (Szenenvariable 25905, Slot 1) führte zwei Teilnehmer erfolgreich aus (`success_count = 2`, `failure_count = 0`); die Hue-Bridge bestätigte den Hue-Schreibzugriff mit HTTP 200, und der KNX-Aufruf über `RequestAction()` war erfolgreich. Zusätzlich wurde der Gruppen-/Teach-/Apply-Lebenszyklus mit einer neu angelegten HW20-Gruppe vom Nutzer als funktionierend bestätigt; Details stehen in `HW20_PROJEKTSTATUS.md`, Abschnitt 75. Gespeicherte `transition`-Werte werden beim Apply als nichtnegative Integer-Dauer in Millisekunden validiert und beim Hue-ON zusammen mit den übrigen Sollwerten übertragen. Der ControlManager bildet daraus Hue-API-v2 `dynamics.duration`. Der Wert wird sowohl beim Einzellicht (`light/{RID}`) als auch bei einer Zone (`grouped_light/{ID}`) im selben Schreibauftrag wie ON, Helligkeit und Farbe gesetzt. Für OFF-Ziele wird kein Transition-Wert übertragen. Szenen ohne gespeicherten Transition-Wert behalten ihr bisheriges Verhalten.
+
+### 2.5.1 Transition bei Szenen und Safe-Steuerung
+
+Das optionale Einstellungsfeld `transition` ist eine nichtnegative Integer-Dauer in **Millisekunden**. Beispiel:
+
+```php
+'settings' => [
+    'on' => true,
+    'brightness' => 65,
+    'transition' => 750
+]
+```
+
+Der Wert wird im `HW20_HueControlManager::BuildChanges()` auf einen Integer ab 0 geprüft und in der Hue-API-v2-Payload als `dynamics.duration` übertragen. Damit gilt die Unterstützung sowohl für einzelne Leuchten als auch für Hue-Zonen. Bei Szenen wird ein gespeicherter Transition-Wert beim Apply in den ON-Zielauftrag übernommen. Die Transition wird gemeinsam mit den übrigen ON-Parametern in einem Hue-Schreibauftrag gesendet. OFF-Aufträge erhalten keine Transition. Fehlt das Feld in einer älteren Szene, wird es nicht ergänzt und das bisherige Verhalten bleibt erhalten.
+
+Die Einheit ist Millisekunden; beispielsweise bedeutet `750` eine Übergangsdauer von 750 ms. Der Wert wird nicht in Sekunden umgerechnet.
 
 ### 2.6 Allgemeine Einzelabfrage
 
@@ -519,3 +535,16 @@ Die Skripte sind im Repository angelegt bzw. aktualisiert. Eine lokale PHP-Synta
 Der Modulbefehl `apply_scene` übergibt dem `HW20_TeachManager` den Capability-Provider der Modulinstanz. Der TeachManager reicht diesen Provider bei `mode = execute` an den `HW20_HueControlManager` weiter. Damit verwendet die Einzellichtsteuerung innerhalb eines Szenenlaufs denselben zentral gespeicherten `HueCapabilities`-Bestand wie die direkten sicheren Steuerungsbefehle.
 
 Der zweite Konstruktorparameter des `HW20_TeachManager` ist optional (`?callable $CapabilityProvider = null`) und rückwärtskompatibel. Bestehende Aufrufe für Teach- und Leseoperationen müssen nicht geändert werden. Für den Apply-Execute-Pfad mit Hue-Einzellichtern muss der Provider übergeben werden; ohne Provider bricht die sichere Einzellichtsteuerung kontrolliert mit `step = read_capabilities` ab. Der Dry-Run benötigt den Provider nicht.
+
+
+## 9. Aktualisierung 01.01.2027 – Transition und Apply-Reihenfolge
+
+Die auf GitHub implementierten und auf der Symbox bestätigten Änderungen:
+
+- `transition` wird als nichtnegative Integer-Dauer in Millisekunden verarbeitet und über `dynamics.duration` an die Hue Bridge v2 übertragen.
+- Die Transition wird sowohl für einzelne Lights als auch für `grouped_light`-Zonen unterstützt.
+- Der gespeicherte Transition-Wert wird beim Szenen-Apply in die ON-Zielparameter übernommen. Bei OFF-Zielen wird er nicht verwendet.
+- `other_instructions` (z. B. KNX) werden vor den Hue-Phasen über `RequestAction()` ausgeführt. Fehler werden je Teilnehmer protokolliert und stoppen die übrige Verarbeitung nicht.
+- Die Hue-Ausführung bleibt phasenorientiert: Versorgungen für ON-Ziele vorbereiten, OFF-Ziele bearbeiten, gegebenenfalls einmal gemeinsam stabilisieren, anschließend ON-Ziele mit vollständigen Parametern ausführen.
+
+Die Änderungen sind Bestandteil des Branches `feature/dev-environment`. PHPStan meldete nach den Korrekturen 0 Fehler; PHPUnit und der Symbox-Test wurden vom Nutzer als erfolgreich bestätigt.
