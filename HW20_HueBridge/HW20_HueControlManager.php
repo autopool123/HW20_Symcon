@@ -738,58 +738,22 @@ class HW20_HueControlManager
         $EffectiveSettings = $Settings;
         $Adjustments = [];
 
-        // Ohne automatische Anpassung muss der angeforderte Mirek-Wert
-        // weiterhin innerhalb jedes individuellen Lampenbereichs liegen.
-        if ($InhibitLimits && array_key_exists('mirek', $Settings)) {
-            $RangeProblems = [];
-            foreach ($Capabilities as $ResourceID => $Cap) {
-                $RequestedMirek = (float)$Settings['mirek'];
-                $Minimum = $Cap['mirek_minimum'] ?? null;
-                $Maximum = $Cap['mirek_maximum'] ?? null;
-
-                if (
-                    !is_numeric($Minimum)
-                    || !is_numeric($Maximum)
-                    || $RequestedMirek < (float)$Minimum
-                    || $RequestedMirek > (float)$Maximum
-                ) {
-                    $RangeProblems[] = [
-                        'resource_id' => $ResourceID,
-                        'name' => $Cap['name'],
-                        'requested' => $RequestedMirek,
-                        'minimum' => $Minimum,
-                        'maximum' => $Maximum,
-                        'reason' => 'Angeforderter Mirek-Wert liegt außerhalb des individuellen Lampenbereichs.'
-                    ];
-                }
-            }
-
-            if ($RangeProblems !== []) {
-                return $this->Failure(
-                    'validate_mirek',
-                    'Gruppenbefehl wegen eines individuellen Mirek-Grenzwerts abgebrochen. Es wurde nichts angepasst.',
-                    ['problems' => $RangeProblems]
-                );
-            }
-        }
-
-        if (!$InhibitLimits) {
-            $LimitResult = $this->ApplyCommonLimits($EffectiveSettings, $Capabilities);
-            if (empty($LimitResult['ok'])) {
-                return $this->Failure(
-                    'validate_limits',
-                    $LimitResult['error'] ?? 'Gemeinsame Grenzwerte konnten nicht ermittelt werden.',
-                    $LimitResult + [
-                        'timing' => $ZoneTiming + [
-                            'total_ms' => round((hrtime(true) - $ZoneStarted) / 1_000_000, 2)
-                        ]
+        // InhibitLimits=false: gemeinsame Grenzen aus allen Lampenfähigkeiten anwenden.
+        $LimitResult = $this->ApplyCommonLimits($EffectiveSettings, $Capabilities);
+        if (empty($LimitResult['ok'])) {
+            return $this->Failure(
+                'validate_limits',
+                $LimitResult['error'] ?? 'Gemeinsame Grenzwerte konnten nicht ermittelt werden.',
+                $LimitResult + [
+                    'timing' => $ZoneTiming + [
+                        'total_ms' => round((hrtime(true) - $ZoneStarted) / 1_000_000, 2)
                     ]
-                );
-            }
-
-            $EffectiveSettings = $LimitResult['settings'];
-            $Adjustments = $LimitResult['adjustments'];
+                ]
+            );
         }
+
+        $EffectiveSettings = $LimitResult['settings'];
+        $Adjustments = $LimitResult['adjustments'];
 
         $EffectiveBuild = $this->BuildChanges($EffectiveSettings);
         if (empty($EffectiveBuild['ok'])) {
