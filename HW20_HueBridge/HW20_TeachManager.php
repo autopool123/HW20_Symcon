@@ -1212,10 +1212,14 @@ class HW20_TeachManager
                     }
                 }
 
-                // Transition ist Szenenmetadatum; der aktuelle ControlManager setzt es noch nicht um.
+                // Transition wird in Millisekunden direkt an die Hue Bridge übergeben.
                 if (array_key_exists('transition', $Participant)) {
-                    $DesiredState['transition'] = $Participant['transition'];
-                    $EntryWarnings[] = 'transition ist gespeichert, wird vom aktuellen HueControlManager aber noch nicht unterstützt.';
+                    $Transition = $Participant['transition'];
+                    if (!is_int($Transition) || $Transition < 0) {
+                        $EntryErrors[] = 'transition muss eine nichtnegative Integer-Dauer in Millisekunden sein.';
+                    } else {
+                        $DesiredState['transition'] = $Transition;
+                    }
                 }
             }
 
@@ -1523,6 +1527,61 @@ class HW20_TeachManager
             $Plan['execution']['executed'] = true;
             $Plan['execution']['executed_at'] = date('Y-m-d H:i:s');
 
+            // Andere HW20-Teilnehmer (insbesondere KNX) vor den Hue-Teilnehmern ausführen.
+            // Fehler einzelner OtherObjects werden protokolliert; die übrigen Teilnehmer laufen weiter.
+            foreach ($Plan['other_instructions'] as $Instruction) {
+                $ParticipantStarted = hrtime(true);
+                try {
+                    if (!function_exists('RequestAction')) {
+                        throw new RuntimeException('RequestAction() ist in dieser Symcon-Umgebung nicht verfügbar.');
+                    }
+
+                    $ActionResult = RequestAction(
+                        (int)$Instruction['id_Symcon'],
+                        (bool)$Instruction['desired_state']
+                    );
+                    $Success = $ActionResult !== false;
+                    $Plan['execution']['results'][] = [
+                        'type' => 'other',
+                        'id_Symcon' => $Instruction['id_Symcon'],
+                        'name' => $Instruction['name'],
+                        'ok' => $Success,
+                        'result' => $ActionResult
+                    ];
+                    if ($Success) {
+                        $Plan['execution']['success_count']++;
+                    } else {
+                        $Plan['execution']['failure_count']++;
+                    }
+                } catch (Throwable $Exception) {
+                    $Plan['execution']['failure_count']++;
+                    $Plan['execution']['results'][] = [
+                        'type' => 'other',
+                        'id_Symcon' => $Instruction['id_Symcon'],
+                        'name' => $Instruction['name'],
+                        'ok' => false,
+                        'error' => $Exception->getMessage()
+                    ];
+                }
+
+                $LastResultIndex = array_key_last($Plan['execution']['results']);
+                if ($LastResultIndex !== null) {
+                    $ParticipantDuration = round((hrtime(true) - $ParticipantStarted) / 1_000_000, 2);
+                    $Plan['execution']['results'][$LastResultIndex]['duration_ms'] = $ParticipantDuration;
+                    $Plan['timing']['participant_execution_ms'] += $ParticipantDuration;
+                }
+
+                $ProgressSaveStarted = hrtime(true);
+                SetValueString(
+                    $InstructionVariableID,
+                    json_encode($Plan, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                );
+                $Plan['timing']['progress_save_ms'] += round(
+                    (hrtime(true) - $ProgressSaveStarted) / 1_000_000,
+                    2
+                );
+            }
+
             // Scene Apply wird in gemeinsame Phasen aufgeteilt:
             // 1. benötigte Versorgungen einschalten (noch ohne Wartezeit),
             // 2. alle OFF-Ziele ausschalten und deren nicht gemeinsam genutzte
@@ -1709,6 +1768,9 @@ class HW20_TeachManager
                 } elseif (($Desired['color_mode'] ?? 'none') === 'mirek') {
                     $Settings['mirek'] = $Desired['mirek'];
                 }
+                if (array_key_exists('transition', $Desired)) {
+                    $Settings['transition'] = $Desired['transition'];
+                }
 
                 $UsesNewSupply = array_intersect(
                     $ControlManager->GetPowerSupplyIDs($ObjectID),
@@ -1781,59 +1843,6 @@ class HW20_TeachManager
                 );
             }
 
-            // Andere HW20-Teilnehmer (insbesondere KNX): ausschließlich RequestAction.
-            foreach ($Plan['other_instructions'] as $Instruction) {
-                $ParticipantStarted = hrtime(true);
-                try {
-                    if (!function_exists('RequestAction')) {
-                        throw new RuntimeException('RequestAction() ist in dieser Symcon-Umgebung nicht verfügbar.');
-                    }
-
-                    $ActionResult = RequestAction(
-                        (int)$Instruction['id_Symcon'],
-                        (bool)$Instruction['desired_state']
-                    );
-                    $Success = $ActionResult !== false;
-                    $Plan['execution']['results'][] = [
-                        'type' => 'other',
-                        'id_Symcon' => $Instruction['id_Symcon'],
-                        'name' => $Instruction['name'],
-                        'ok' => $Success,
-                        'result' => $ActionResult
-                    ];
-                    if ($Success) {
-                        $Plan['execution']['success_count']++;
-                    } else {
-                        $Plan['execution']['failure_count']++;
-                    }
-                } catch (Throwable $Exception) {
-                    $Plan['execution']['failure_count']++;
-                    $Plan['execution']['results'][] = [
-                        'type' => 'other',
-                        'id_Symcon' => $Instruction['id_Symcon'],
-                        'name' => $Instruction['name'],
-                        'ok' => false,
-                        'error' => $Exception->getMessage()
-                    ];
-                }
-
-                $LastResultIndex = array_key_last($Plan['execution']['results']);
-                if ($LastResultIndex !== null) {
-                    $ParticipantDuration = round((hrtime(true) - $ParticipantStarted) / 1_000_000, 2);
-                    $Plan['execution']['results'][$LastResultIndex]['duration_ms'] = $ParticipantDuration;
-                    $Plan['timing']['participant_execution_ms'] += $ParticipantDuration;
-                }
-
-                $ProgressSaveStarted = hrtime(true);
-                SetValueString(
-                    $InstructionVariableID,
-                    json_encode($Plan, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
-                );
-                $Plan['timing']['progress_save_ms'] += round(
-                    (hrtime(true) - $ProgressSaveStarted) / 1_000_000,
-                    2
-                );
-            }
 
             $Plan['execution']['completed_at'] = date('Y-m-d H:i:s');
             $Plan['execution']['duration_ms'] = round((hrtime(true) - $ApplyStarted) / 1_000_000, 2);
