@@ -1,6 +1,6 @@
 # HW20 – Projektstatus
 
-**Stand:** 31.12.2026  
+**Stand:** 01.01.2027  
 **Status:** Arbeitsgrundlage für die weitere Entwicklung
 
 > Diese Datei ist der zentrale Einstiegspunkt für den aktuellen Entwicklungsstand.
@@ -4928,3 +4928,57 @@ Die Messung ist ein erster positiver Praxisvergleich, aber kein belastbarer Benc
 - PHP-Syntax, PHPStan und PHPUnit für den aktuellen lokalen Stand weiterhin separat ausführen; aus dem Symbox-Protokoll allein wird kein statischer Testnachweis abgeleitet.
 
 **Aktueller Projektstand:** Die phasenorientierte Hue-Apply-Ausführung ist implementiert und auf der Symbox in einem vollständigen Szenenlauf mit 13 erfolgreichen Teilnehmern praktisch bestätigt. Die switch_allowed-Berechtigungen bleiben für physische Versorgungsschaltungen wirksam. Weitere gezielte Grenz- und Fehlerfalltests stehen aus.
+
+
+### 1.0 Letzte Arbeitssitzung – 01.01.2027
+
+**Transition-Unterstützung ergänzt, Apply-Reihenfolge für OtherObjects festgelegt und auf der Symbox erfolgreich geprüft.**
+
+#### Umgesetzte Änderungen
+
+1. **Transition für Hue-Szenen**
+   - Ein gespeicherter Transition-Wert wird als nichtnegative Integer-Dauer in Millisekunden validiert.
+   - Der Wert wird beim Apply in die Sollparameter eines ON-Ziels übernommen.
+   - `HW20_HueControlManager::BuildChanges()` bildet das Feld auf Hue API v2 `dynamics.duration` ab.
+   - Der Übergang wird direkt an die Hue Bridge gesendet; es wird kein Fremdmodul (z. B. PhilipsHUE) zur Steuerung verwendet.
+   - Einzelne Leuchten und Hue-Zonen verwenden denselben Payload-Aufbau. Die Transition wird zusammen mit ON, Helligkeit und Farbparametern übertragen.
+   - OFF-Ziele erhalten keine Transition. Szenen ohne Transition bleiben rückwärtskompatibel und verhalten sich unverändert.
+
+2. **Ausführungsreihenfolge der OtherObjects**
+   - KNX-/sonstige `other_instructions` werden im Execute-Pfad vor den Hue-Teilnehmerphasen verarbeitet.
+   - Die Ausführung erfolgt über `RequestAction($VariableID, $DesiredState)`.
+   - Fehler einzelner OtherObjects werden im Ergebnis protokolliert; sie stoppen weder weitere OtherObjects noch die anschließende Hue-Verarbeitung.
+   - Danach folgt die phasenorientierte Hue-Ausführung mit Versorgungsvorbereitung, OFF-Phase, bedingter gemeinsamer Stabilisierung und ON-Phase.
+   - Die Teilnehmerergebnisse und Fortschrittsspeicherung bleiben erhalten.
+
+3. **PHPStan-Korrekturen**
+   - Die Rückgabeform von `HW20_HueApi::ExecuteHttpRequest()` wurde um die optionale Timing-Struktur ergänzt.
+   - cURL-Zeitwerte werden über die passenden `CURLINFO_*`-Konstanten abgefragt.
+   - Nicht erreichbare bzw. redundante `InhibitLimits`-Bedingungen im verbleibenden Zonen-Prüfpfad wurden entfernt. Der frühe Fast-Path für `InhibitLimits = true` bleibt davon unberührt.
+   - Die redundante Prüfung `$TotalSeconds !== false` wurde entfernt, da PHPStan den Wert an dieser Stelle als `float` typisiert.
+
+#### GitHub-Stand
+
+Branch: `feature/dev-environment`
+
+Relevante Commits:
+- `88c4d2f` – Transition beim Teach/Apply übernehmen und OtherObjects vor Hue ausführen.
+- `74e58af` – Transition als `dynamics.duration` im Hue-Control-Payload unterstützen.
+- `3791dfc` – PHPStan-/cURL-Timing-Typisierung in `HW20_HueApi` korrigieren.
+- `2a35f98` – redundante Bedingungen im Zonen-Prüfpfad entfernen.
+- `31b7bb6` – redundante Float/False-Prüfung beim cURL-Gesamttiming entfernen.
+
+`main` wurde nicht geändert.
+
+#### Verifikation
+
+- PHPStan: **0 Fehler** (vom Nutzer lokal ausgeführt und bestätigt).
+- PHPUnit: **erfolgreich** (vom Nutzer lokal bestätigt).
+- Symbox: aktualisierter Stand eingespielt; der Nutzer bestätigt den anschließenden Test mit „alles bingo“.
+- Die konkrete Symbox-Bestätigung umfasst den neuen Entwicklungsstand einschließlich Transition- und OtherObjects-Änderung. Es werden hier keine nicht übermittelten Einzelmesswerte oder zusätzlichen Testfälle behauptet.
+
+#### Ergebnis und nächster Schritt
+
+Der aktuelle Entwicklungsstand ist statisch geprüft, durch PHPUnit gelaufen und auf der Symbox praktisch bestätigt. Transition und die Ausführungsreihenfolge der OtherObjects gelten für den geprüften Stand als umgesetzt.
+
+Als nächster Dokumentations-/Architekturpunkt bleibt die Überprüfung der vorberechneten Zone-Capabilities. Die Datenstruktur und Aggregationsregeln sind weiterhin separat festzulegen; diese Arbeit ist durch die Transition-Änderung nicht vorweggenommen.
