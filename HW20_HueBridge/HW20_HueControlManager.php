@@ -1069,6 +1069,13 @@ class HW20_HueControlManager
                     $Changes['color_temperature'] = ['mirek' => (int)$Value];
                     break;
 
+                case 'transition':
+                    if (!is_int($Value) || $Value < 0) {
+                        return ['ok' => false, 'error' => "'transition' muss eine nichtnegative Integer-Dauer in Millisekunden sein."];
+                    }
+                    $Changes['dynamics'] = ['duration' => $Value];
+                    break;
+
                 default:
                     return ['ok' => false, 'error' => 'Unbekannte Einstellung: ' . $Key];
             }
